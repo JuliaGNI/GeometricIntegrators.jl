@@ -55,13 +55,14 @@ ref = exact_solution(odeproblem())
         tableau(RK4()), TableauRK4(Rational{BigInt}), TableauLobattoIII(BigFloat, 2))
         guard = Regex("^ArgumentError: the projection parameters? R\\(∞\\) of " *
                       "(the tableaus q and p of |tableau )$(tab.name) .*; " *
-                      "pass the projection parameter as the keyword R∞\$")
+                      "pass the projection parameter as the keyword R∞ of " *
+                      "SymmetricProjection, MidpointProjection or SymplecticProjection\$")
         @test_throws guard projection_parameter(tab)
     end
 
     # a pair whose two tableaus give finite values that differ, 1 and 0
     mixed = PartitionedTableau(:GaussLobattoIIIC, TableauGauss(2), TableauLobattoIIIC(2))
-    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞$" projection_parameter(mixed)
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection or SymplecticProjection$" projection_parameter(mixed)
 
     # the bound 32 * eps(T) on the difference of a pair: a midpoint rule with the coefficient
     # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = eps() gives 4 eps and δ = 1e-12 gives 4e-12
@@ -80,7 +81,7 @@ end
 @testset "$(rpad("Projection parameter as a keyword",80))" begin
     onestep = daeproblem(; timespan = (0.0, 0.1), timestep = 0.1)
 
-    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞$"
+    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection or SymplecticProjection$"
     @test_throws infinite SymmetricProjection(IRK(TableauLobattoIII(2)))
     @test_throws infinite SymmetricProjection(LobattoIII(2))
     @test_throws infinite MidpointProjection(LobattoIII(2))
