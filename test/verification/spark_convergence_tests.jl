@@ -108,7 +108,7 @@ function ref_ho(prob)
     HarmonicOscillator.exact_solution(HarmonicOscillator.podeproblem(;
         timespan = (0.0, T_ho), timestep = timestep(prob)))
 end
-emq_abs(sol, ref) = maximum(n -> maximum(abs.(sol.q[n] .- ref.q[n])), eachtimestep(sol))
+emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimestep(sol))
 
 @testset "SPARK convergence" begin
     @testset "SLRK (LDAE)" begin
