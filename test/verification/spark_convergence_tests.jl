@@ -201,7 +201,8 @@ end
     # reason (category B): a residual singularity in the ω secondary-constraint block.
     # ---------------------------------------------------------------------------
     @testset "Known deficiencies (broken)" begin
-        # R(∞) = -1 order reduction 2s → 2
+        # order reduction 2s → 2; R(∞) of Gauss(2) is 1, and neither tableau reads a projection
+        # parameter: HPARK has none, and SPARKVPRK ignores its keyword R∞ (KNOWN_ISSUES K32)
         broken_order(build_idae, SPARKGLVPRK(2), steps(20, 3), 4; label = "SPARKGLVPRK(2)")
         broken_order(
             build_pdae, TableauHPARKGLRK(2), steps(20, 3), 4; label = "HPARKGLRK(2)")

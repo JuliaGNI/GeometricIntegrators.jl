@@ -500,3 +500,12 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   keyword is used as given and is checked only for zero, as the projection-parameter spec decides.
 - kind: found late
 - found: 2026-12-01, the decision "an explicit keyword is used as given"
+
+### K32 · `SPARKLobatto` and `SPARKVPRK` accept the keyword `R∞` and never read it
+
+- location: `src/spark/tableaus_spark.jl:84`, and `:115` for `SPARKVPRK`
+- evidence: neither function body reads `R∞`, so the values that `SPARKLobABC` (`:103`) and
+  `SPARKLobABD` (`:111`) pass, `(-1)^(s+1)`, and that `SPARKGLVPRK` (`:136`) passes, `(-1)^s`,
+  change no coefficient of the tableau.
+- kind: dead code
+- found: #289

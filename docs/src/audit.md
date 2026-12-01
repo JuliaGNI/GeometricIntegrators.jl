@@ -439,10 +439,6 @@ test port. They are left disabled with explanatory comments:
   solution-step layout — the projection integrators are not fully wired into the
   current architecture. Only `VPRKpVariationalQ`/`VPRKpVariationalP` and the
   standard/symplectic/midpoint/symmetric projections work. Left disabled and flagged.
-* **`MidpointProjection(RK4())` / `SymmetricProjection(RK4())`** throw an
-  `ArgumentError`, because R(∞) of RK4 is infinite; with the keyword `R∞` they
-  error in `initial_guess!` (explicit RK4 supplies no vector field for the
-  projection guess); left disabled.
 
 ---
 

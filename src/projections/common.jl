@@ -39,6 +39,15 @@ function _projection_weights(RU, RG, R∞ = 1)
     return (DT, RU, RG)
 end
 
+# Copy the initial guess of the parent method into the parent part `x̄` of the solution vector of
+# the projection. An explicit parent method solves no nonlinear system: its `nlsolution` is
+# `missing` and its `solversize` is zero, so `x̄` is empty and there is nothing to copy.
+_copy_parent_nlsolution!(x̄, x::AbstractVector) = x̄ .= x
+function _copy_parent_nlsolution!(x̄, ::Missing)
+    @assert isempty(x̄)
+    return x̄
+end
+
 function project!(
         solstep::SolutionStep{ODE}, problem::EquationProblem, ::ProjectionMethod, U, G, λ)
     update!(solstep, U, timestep(problem))

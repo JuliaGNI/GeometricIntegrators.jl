@@ -60,6 +60,20 @@ remain a gap.
   were `@test_broken` at order 4, and audit finding 2 is resolved. No change to the coefficients
   or to the results.
 
+* **`MidpointProjection` and `SymmetricProjection` of an explicit Runge-Kutta method integrate
+  with an explicit projection parameter.** `MidpointProjection(RK4(); R∞ = 1)` and
+  `SymmetricProjection(RK4(); R∞ = 1)` build and integrate, where they failed in the first step:
+  in `initial_guess!`, which copied the `nlsolution` of the parent method, `missing` for an
+  explicit method; then for want of the `residual!` and `update!` methods of `ERK` as the parent
+  of a projection; then on the `Float64` stage cache of `ERK`, which the dual numbers of the
+  projection's Jacobian cannot be stored in. The stages now use the cache of the element type of
+  the solution. Without the keyword the constructors still throw the `ArgumentError` above,
+  because R(∞) of an explicit method is not finite. The two RK4 tests of
+  `test/projections/projections_tests.jl` run again with `R∞ = 1`, at the error bound 2E-7
+  (1.238E-7 measured on Julia 1.13.4, passing on 1.12.7) and the energy drift below `2eps()`, and
+  `docs/src/audit.md` no longer lists them as disabled. No change to the results of any method
+  that integrated before.
+
 ### Compatibility
 
 * RungeKutta 0.7 is required, where 0.6.4 was the floor: 0.7 has

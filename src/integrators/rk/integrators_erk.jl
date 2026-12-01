@@ -77,9 +77,10 @@ function copy_internal_variables!(solstep::SolutionStep, cache::ERKCache)
 end
 
 function components!(_, sol, params, int::GeometricIntegrator{<:ERK, <:AbstractProblemODE})
-    # obtain cache
-    local Q = cache(int).Q
-    local V = cache(int).V
+    # obtain cache of the element type of the solution, which is a dual number when a projection
+    # differentiates its residual
+    local Q = cache(int, eltype(sol.q)).Q
+    local V = cache(int, eltype(sol.q)).V
 
     # compute internal stages
     for i in eachstage(int)
@@ -95,12 +96,24 @@ function components!(_, sol, params, int::GeometricIntegrator{<:ERK, <:AbstractP
     end
 end
 
+# An explicit method solves no nonlinear system: as the parent of a projection its part of the
+# solution vector and of the residual is empty, and its update uses the stages of `components!`.
+function residual!(b::AbstractVector, sol, params,
+        int::GeometricIntegrator{<:ERK, <:AbstractProblemODE})
+    @assert isempty(b)
+    return b
+end
+
+function update!(sol, params, int::GeometricIntegrator{<:ERK, <:AbstractProblemODE}, DT)
+    update!(sol.q, cache(int, DT).V, tableau(int), timestep(int))
+end
+
 function update!(sol, params, _, int::GeometricIntegrator{<:ERK})
     # compute vector field at internal stages
     components!(nothing, sol, params, int)
 
     # compute final update
-    update!(sol.q, cache(int).V, tableau(int), timestep(int))
+    update!(sol.q, cache(int, eltype(sol.q)).V, tableau(int), timestep(int))
 end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{

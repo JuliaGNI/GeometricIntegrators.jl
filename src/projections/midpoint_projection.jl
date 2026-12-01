@@ -55,7 +55,7 @@ function initial_guess!(sol, history, params, int::MidpointProjectionIntegrator)
     initial_guess!(sol, history, params, subint(int))
 
     # copy initial guess for parent method to common solution vector
-    cache(int).x̄ .= nlsolution(subint(int))
+    _copy_parent_nlsolution!(cache(int).x̄, nlsolution(subint(int)))
 
     # compute initial guess for projected solution
     soltmp = (
