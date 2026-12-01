@@ -9,8 +9,9 @@ struct MidpointProjection{DT} <: ProjectionMethod
 end
 
 MidpointProjection(method::GeometricMethod) = ProjectedMethod(MidpointProjection(), method)
-function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod})
-    ProjectedMethod(MidpointProjection(tableau(method).R∞), method)
+function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
+        R∞ = projection_parameter(tableau(method)))
+    ProjectedMethod(MidpointProjection(R∞), method)
 end
 
 const MidpointProjectionIntegrator{PT} = ProjectionIntegrator{

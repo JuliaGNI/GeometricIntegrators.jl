@@ -13,6 +13,32 @@ remain a gap.
 
 ## [Unreleased]
 
+### Breaking Changes
+
+* **The projections compute their parameter R(∞) from the tableau, and take it as the keyword
+  `R∞`.** `SymmetricProjection` and `MidpointProjection` of a Runge-Kutta, partitioned
+  Runge-Kutta or VPRK method, and `SymplecticProjection` of a partitioned Runge-Kutta or VPRK
+  method, read the field `R∞` of the tableau no more. The default of the new keyword `R∞` is
+  R(∞), the limit of the stability function, which `RungeKutta.stability_at_infinity` computes
+  from the coefficients; for a partitioned tableau the two tableaus must give the same value
+  within `32 * eps(T)`. The keyword is the factor of the second projection weight, as the
+  positional argument of `SymmetricProjection(R∞)` is. A method without a tableau keeps the
+  parameter 1.
+
+  Three kinds of method now throw an `ArgumentError` at construction, which names the tableau
+  and asks for the keyword `R∞`: a tableau whose R(∞) is infinite, such as Lobatto III, Lobatto
+  IIIC̄ and the explicit tableaus (`SymmetricProjection(LobattoIII(2))`); a pair whose two
+  tableaus give different values, such as Lobatto IIIC–IIIC̄; and `SymplecticProjection` with a
+  parameter of zero, computed or passed, as for a partitioned Lobatto IIIC method, because the
+  symplectic projection cannot be solved for it. `SymmetricProjection` and `MidpointProjection`
+  accept a parameter of zero.
+
+  Two results change on purpose, because the stored field and R(∞) differ for these tableaus in
+  RungeKutta 0.6: the symmetric and midpoint projections of the Lobatto IIIC methods use 0 where
+  they used (−1)^(s+1), and the projected Radau IB and IIB methods use (−1)^s where they used 0. The parameter of Gauss, SRK3
+  and the Lobatto IIIA–IIIB pairs is the same value as before, computed in the element type of
+  the tableau, so a projected Gauss result can move at round-off level.
+
 ### Fixes
 
 * **`order` gives `"2s-2"` for the Lobatto IIIF, IIIF̄ and IIIG methods.** It gave `"2s"` for
@@ -28,6 +54,9 @@ remain a gap.
   or to the results.
 
 ### Compatibility
+
+* RungeKutta 0.7 is required, for `RungeKutta.stability_at_infinity`, which the projections
+  above call; 0.6 is no longer admitted.
 
 * The RungeKutta floor rises from 0.6.4 to 0.6.8, so that `order` of a Lobatto IIIF, IIIF̄ or
   IIIG method instance agrees with `order` of its type. The PrettyTables floor rises from 3.0.0

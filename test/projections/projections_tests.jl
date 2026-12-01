@@ -1,9 +1,137 @@
 using GeometricIntegrators
+using GeometricIntegrators.Integrators: projection_parameter
 using GeometricProblems.HarmonicOscillator
+using RungeKutta
 using Test
 
 dae = daeproblem()
 ref = exact_solution(odeproblem())
+
+@testset "$(rpad("Projection parameter of a tableau",80))" begin
+    tol(T) = 32 * eps(T)
+
+    for s in 1:4
+        R = projection_parameter(TableauGauss(s))
+        @test R isa Float64
+        @test R≈(-1)^s atol=tol(Float64)
+
+        R = projection_parameter(TableauGauss(BigFloat, s))
+        @test R isa BigFloat
+        @test R≈(-1)^s atol=tol(BigFloat)
+    end
+
+    for s in 2:3, pair in (TableauLobattoIIIAIIIB, TableauLobattoIIIBIIIA)
+
+        R = projection_parameter(pair(s))
+        @test R isa Float64
+        @test R≈(-1)^(s + 1) atol=tol(Float64)
+
+        R = projection_parameter(pair(BigFloat, s))
+        @test R isa BigFloat
+        @test R≈(-1)^(s + 1) atol=tol(BigFloat)
+    end
+
+    R = projection_parameter(TableauLobattoIIIC(2))
+    @test R isa Float64
+    @test R≈0 atol=tol(Float64)
+
+    R = projection_parameter(TableauRadauIB(2))
+    @test R isa Float64
+    @test R≈1 atol=tol(Float64)
+
+    R = projection_parameter(SymplecticPartitionedTableau(TableauGauss(2)))
+    @test R isa Float64
+    @test R≈1 atol=tol(Float64)
+
+    # exact element type: R(∞) of the implicit midpoint rule is -1
+    R = projection_parameter(TableauImplicitMidpoint(Rational{BigInt}))
+    @test R isa Rational{BigInt}
+    @test R == -1
+    R = projection_parameter(PartitionedTableau(TableauImplicitMidpoint(Rational{BigInt})))
+    @test R isa Rational{BigInt}
+    @test R == -1
+
+    for tab in (TableauLobattoIII(2), TableauLobattoIIIC̄(2), TableauLobattoIIICIIIC̄(2),
+        tableau(RK4()), TableauRK4(Rational{BigInt}), TableauLobattoIII(BigFloat, 2))
+        guard = Regex("^ArgumentError: the projection parameters? R\\(∞\\) of " *
+                      "(the tableaus q and p of |tableau )$(tab.name) .*; " *
+                      "pass the projection parameter as the keyword R∞\$")
+        @test_throws guard projection_parameter(tab)
+    end
+
+    # a pair whose two tableaus give finite values that differ, 1 and 0
+    mixed = PartitionedTableau(:GaussLobattoIIIC, TableauGauss(2), TableauLobattoIIIC(2))
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞$" projection_parameter(mixed)
+
+    # the bound 32 * eps(T) on the difference of a pair: a midpoint rule with the coefficient
+    # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = eps() gives 4 eps and δ = 1e-12 gives 4e-12
+    perturbed(δ) = Tableau(:PerturbedMidpoint, 2, fill(0.5 + δ, 1, 1), [1.0], [0.5])
+    @test projection_parameter(PartitionedTableau(
+        :Close, TableauImplicitMidpoint(), perturbed(eps())))≈-1 atol=tol(Float64)
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of Apart are" projection_parameter(PartitionedTableau(
+        :Apart, TableauImplicitMidpoint(), perturbed(1e-12)))
+
+    # an exact element type compares the two values of a pair exactly: -1 and 0
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of MidpointEuler are -1//1 and 0//1, which differ" projection_parameter(PartitionedTableau(
+        :MidpointEuler, TableauImplicitMidpoint(Rational{BigInt}),
+        TableauImplicitEuler(Rational{BigInt})))
+end
+
+@testset "$(rpad("Projection parameter as a keyword",80))" begin
+    onestep = daeproblem(; timespan = (0.0, 0.1), timestep = 0.1)
+
+    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞$"
+    @test_throws infinite SymmetricProjection(IRK(TableauLobattoIII(2)))
+    @test_throws infinite SymmetricProjection(LobattoIII(2))
+    @test_throws infinite MidpointProjection(LobattoIII(2))
+
+    differ = r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of LobattoIIICIIIC̄2 are 0.0 and Inf, which differ"
+    @test_throws differ SymmetricProjection(PRK(TableauLobattoIIICIIIC̄(2)))
+    @test_throws differ MidpointProjection(PRK(TableauLobattoIIICIIIC̄(2)))
+    @test_throws differ SymplecticProjection(PRK(TableauLobattoIIICIIIC̄(2)))
+
+    # the explicit trapezoidal rule, as an implicit method: the explicit RK integrator gives the
+    # symmetric projection no vector field for its initial guess
+    method = SymmetricProjection(IRK(TableauLobattoIII(2)); R∞ = 1)
+    @test projection(method).RU == [1 // 2, 1 // 2]
+    @test projection(method).RG == [1 // 2, 1 // 2]
+    sol = integrate(onestep, method)
+    @test length(sol.q) == 2
+    @test all(isfinite, sol.q[end])
+    @test sol.q[end] != sol.q[begin]
+    @test abs(hamiltonian(sol[end].t, sol[end].q, onestep.parameters) -
+              hamiltonian(sol[begin].t, sol[begin].q, onestep.parameters)) < 2eps()
+
+    # the keyword is the factor of the second weight
+    @test projection(SymmetricProjection(Gauss(1); R∞ = 3)).RU == [1 // 2, 3 // 2]
+    @test projection(MidpointProjection(Gauss(1); R∞ = 3)).RG == [1 // 2, 3 // 2]
+    @test projection(SymplecticProjection(PRK(TableauGauss(1)); R∞ = 3)).RU == [0, 3]
+
+    # the computed value is the default
+    @test projection(SymmetricProjection(Gauss(1))).RU≈[1 // 2, -1 // 2] atol=32eps()
+    @test projection(MidpointProjection(Gauss(2))).RG≈[1 // 2, 1 // 2] atol=32eps()
+    @test projection(SymplecticProjection(PRK(TableauLobattoIIIAIIIB(2)))).RG≈[0, -1] atol=32eps()
+    @test projection(SymmetricProjection(VPRKGauss(1))).RU≈[1 // 2, -1 // 2] atol=32eps()
+    @test projection(SymplecticProjection(VPSRK3())).RU≈[0, -1] atol=32eps()
+end
+
+@testset "$(rpad("Symplectic projection with a projection parameter of zero",80))" begin
+    zero_parameter = r"^ArgumentError: SymplecticProjection cannot be solved for a projection parameter of zero, got R∞ = "
+    @test_throws zero_parameter SymplecticProjection(PRK(TableauLobattoIIIC(2)))
+    @test_throws zero_parameter SymplecticProjection(PRK(TableauGauss(2)); R∞ = 0)
+    @test_throws zero_parameter SymplecticProjection(PRK(TableauGauss(2)); R∞ = 1e-17)
+    @test_throws zero_parameter SymplecticProjection(PRK(TableauGauss(2)); R∞ = -32eps())
+    @test projection(SymplecticProjection(PRK(TableauGauss(2)); R∞ = 33eps())).RU ==
+          [0, 33eps()]
+    @test_throws zero_parameter SymplecticProjection(PRK(TableauGauss(BigFloat, 2)); R∞ = 1e-80)
+    @test projection(SymplecticProjection(PRK(TableauGauss(2)); R∞ = 1e-3)).RU == [0, 1e-3]
+    @test projection(SymplecticProjection(PRK(TableauGauss(BigFloat, 2)); R∞ = 1e-17)).RU ==
+          [0, 1e-17]
+
+    # the symmetric and midpoint projections accept a parameter of zero
+    @test projection(SymmetricProjection(LobattoIIIC(2))).RU ≈ [1 // 2, 0] atol=32eps()
+    @test projection(MidpointProjection(LobattoIIIC(2))).RU ≈ [1 // 2, 0] atol=32eps()
+end
 
 @testset "$(rpad("Post-projection with Runge-Kutta integrators",80))" begin
     sol = integrate(dae, PostProjection(RK4()))
@@ -34,7 +162,7 @@ end
 
 @testset "$(rpad("Midpoint projection with Runge-Kutta integrators",80))" begin
 
-    # disabled: MidpointProjection(RK4()) errors (initial_guess! Missing->Float64; explicit RK4 provides no vector field for the midpoint projection)
+    # disabled: MidpointProjection(RK4()) throws an ArgumentError, because R(∞) of RK4 is infinite; with the keyword R∞ it errors in initial_guess! (Missing->Float64; explicit RK4 provides no vector field for the midpoint projection)
     # sol = integrate(dae, MidpointProjection(RK4()))
     # @test relative_maximum_error(sol.q, ref.q) < 2E-7
     # @test abs(hamiltonian(sol[end].t, sol[end].q, dae.parameters) - hamiltonian(sol[begin].t, sol[begin].q, dae.parameters)) < eps()
@@ -62,7 +190,7 @@ end
 
 @testset "$(rpad("Symmetric projection with Runge-Kutta integrators",80))" begin
 
-    # disabled: SymmetricProjection(RK4()) errors (initial_guess! Missing->Float64; explicit RK4 provides no vector field for the symmetric projection)
+    # disabled: SymmetricProjection(RK4()) throws an ArgumentError, because R(∞) of RK4 is infinite; with the keyword R∞ it errors in initial_guess! (Missing->Float64; explicit RK4 provides no vector field for the symmetric projection)
     # sol = integrate(dae, SymmetricProjection(RK4()))
     # @test relative_maximum_error(sol.q, ref.q) < 2E-7
     # @test abs(hamiltonian(sol[end].t, sol[end].q, dae.parameters) - hamiltonian(sol[begin].t, sol[begin].q, dae.parameters)) < eps()

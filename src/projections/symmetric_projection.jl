@@ -11,8 +11,9 @@ end
 function SymmetricProjection(method::GeometricMethod)
     ProjectedMethod(SymmetricProjection(), method)
 end
-function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod})
-    ProjectedMethod(SymmetricProjection(tableau(method).R∞), method)
+function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
+        R∞ = projection_parameter(tableau(method)))
+    ProjectedMethod(SymmetricProjection(R∞), method)
 end
 
 const SymmetricProjectionIntegrator{PT} = ProjectionIntegrator{
