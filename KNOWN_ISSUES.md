@@ -480,3 +480,22 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `CHANGELOG.md`.
 - kind: docs
 - found: #288
+
+### K30 · The projection parameter of a tableau with a non-finite coefficient fails with an error that names neither the tableau nor the keyword `R∞`
+
+- location: `src/projections/common.jl:20`
+- evidence: `projection_parameter(Tableau(:NaNMid, 2, fill(NaN, 1, 1), [1.0], [0.5]))` throws
+  "ArgumentError: the tableau has a coefficient that is not finite" from
+  `RungeKutta.stability_at_infinity`, before the check of the projection parameter runs. The
+  parameter is the value of `stability_at_infinity`, as the projection-parameter spec decides.
+- kind: found late
+- found: 2026-12-01, the clause "projection_parameter returns RungeKutta.stability_at_infinity(tab)"
+
+### K31 · `SymplecticProjection` with the keyword `R∞ = missing` throws a `TypeError`, not an `ArgumentError`
+
+- location: `src/projections/standard_projection.jl:23`
+- evidence: `SymplecticProjection(PRK(TableauGauss(2)); R∞ = missing)` throws "TypeError:
+  non-boolean (Missing) used in boolean context" from the zero check `abs(R∞) ≤ …`. An explicit
+  keyword is used as given and is checked only for zero, as the projection-parameter spec decides.
+- kind: found late
+- found: 2026-12-01, the decision "an explicit keyword is used as given"

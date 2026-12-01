@@ -65,12 +65,23 @@ ref = exact_solution(odeproblem())
     @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection or SymplecticProjection$" projection_parameter(mixed)
 
     # the bound 32 * eps(T) on the difference of a pair: a midpoint rule with the coefficient
-    # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = eps() gives 4 eps and δ = 1e-12 gives 4e-12
-    perturbed(δ) = Tableau(:PerturbedMidpoint, 2, fill(0.5 + δ, 1, 1), [1.0], [0.5])
-    @test projection_parameter(PartitionedTableau(
-        :Close, TableauImplicitMidpoint(), perturbed(eps())))≈-1 atol=tol(Float64)
-    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of Apart are" projection_parameter(PartitionedTableau(
-        :Apart, TableauImplicitMidpoint(), perturbed(1e-12)))
+    # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = 6 eps(T) gives a difference of 24 eps(T), inside
+    # the bound, and δ = 10 eps(T) gives 40 eps(T), outside it
+    perturbed(T, δ) = Tableau(:PerturbedMidpoint, 2, fill(one(T) / 2 + δ, 1, 1), [one(T)],
+        [one(T) / 2])
+    apart = r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of Apart are"
+    for T in (Float64, BigFloat)
+        for δ in (eps(T), 6eps(T))
+            R = projection_parameter(PartitionedTableau(
+                :Close, TableauImplicitMidpoint(T), perturbed(T, δ)))
+            @test R isa T
+            @test R≈-1 atol=tol(T)
+        end
+        for δ in (10eps(T), T(1e-12))
+            @test_throws apart projection_parameter(PartitionedTableau(
+                :Apart, TableauImplicitMidpoint(T), perturbed(T, δ)))
+        end
+    end
 
     # an exact element type compares the two values of a pair exactly: -1 and 0
     @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of MidpointEuler are -1//1 and 0//1, which differ" projection_parameter(PartitionedTableau(
