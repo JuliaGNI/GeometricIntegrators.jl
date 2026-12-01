@@ -41,9 +41,10 @@ remain a gap.
 
   Two results change on purpose, because the stored field and R(∞) differ for these tableaus in
   RungeKutta 0.6: the symmetric and midpoint projections of the Lobatto IIIC methods use 0 where
-  they used (−1)^(s+1), and the projected Radau IB and IIB methods use (−1)^s where they used 0. The parameter of Gauss, SRK3
-  and the Lobatto IIIA–IIIB pairs is the same value as before, computed in the element type of
-  the tableau, so a projected Gauss result can move at round-off level.
+  they used (−1)^(s+1), and the projected Radau IB and IIB methods use (−1)^s where they used 0.
+  The parameter of Gauss, SRK3 and the Lobatto IIIA–IIIB pairs is the same value as before,
+  computed in the element type of the tableau, so a projected Gauss result can move at round-off
+  level.
 
 ### Fixes
 
