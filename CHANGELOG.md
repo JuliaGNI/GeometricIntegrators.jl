@@ -33,11 +33,11 @@ remain a gap.
   cannot be solved for it. The first two errors name the tableau. `SymmetricProjection` and
   `MidpointProjection` accept a parameter of zero.
 
-  The wrappers `VPRKpMidpoint`, `VPRKpSymmetric` and `VPRKpSymplectic` take no keyword `R∞`: a
-  keyword given to them goes to `VPRK`, which ignores it beside a VPRK method, so
-  `VPRKpSymmetric(VPRKLobattoIII(2); R∞ = 1)` still throws the error above, and raises a
-  `MethodError` beside a tableau. Pass the parameter to the projection instead, as in
-  `SymmetricProjection(VPRKLobattoIII(2); R∞ = 1)`.
+  The wrappers `VPRKpMidpoint`, `VPRKpSymmetric` and `VPRKpSymplectic` take the keyword `R∞` and
+  pass it to the projection, with the same default, the computed R(∞), and the same errors. The
+  keyword goes to the projection and none goes to `VPRK`, which takes no keyword, so
+  `VPRKpSymmetric(TableauGauss(2); R∞ = 3)` and `VPRKpSymmetric(VPRKLobattoIII(2); R∞ = 1)` both
+  build the projection.
 
   Two results change on purpose, because the stored field and R(∞) differ for these tableaus in
   RungeKutta 0.6: the symmetric and midpoint projections of the Lobatto IIIC methods use 0 where

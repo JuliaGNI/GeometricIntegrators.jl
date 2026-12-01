@@ -12,7 +12,8 @@ function _check_projection_parameter(R, name)
     isfinite(R) || throw(ArgumentError(
         "the projection parameter R(∞) of tableau $(name) is $(R), which is not finite; " *
         "pass the projection parameter as the keyword R∞ of SymmetricProjection, " *
-        "MidpointProjection or SymplecticProjection"))
+        "MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or " *
+        "VPRKpSymplectic"))
     return R
 end
 
@@ -26,7 +27,8 @@ function projection_parameter(tab::PartitionedTableau{T}) where {T}
     abs(Rq - Rp) ≤ _projection_tolerance(T) || throw(ArgumentError(
         "the projection parameters R(∞) of the tableaus q and p of $(tab.name) are $(Rq) " *
         "and $(Rp), which differ; pass the projection parameter as the keyword R∞ of " *
-        "SymmetricProjection, MidpointProjection or SymplecticProjection"))
+        "SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, " *
+        "VPRKpMidpoint or VPRKpSymplectic"))
     return Rq
 end
 

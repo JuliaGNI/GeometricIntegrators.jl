@@ -56,13 +56,14 @@ ref = exact_solution(odeproblem())
         guard = Regex("^ArgumentError: the projection parameters? R\\(∞\\) of " *
                       "(the tableaus q and p of |tableau )$(tab.name) .*; " *
                       "pass the projection parameter as the keyword R∞ of " *
-                      "SymmetricProjection, MidpointProjection or SymplecticProjection\$")
+                      "SymmetricProjection, MidpointProjection, SymplecticProjection, " *
+                      "VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic\$")
         @test_throws guard projection_parameter(tab)
     end
 
     # a pair whose two tableaus give finite values that differ, 1 and 0
     mixed = PartitionedTableau(:GaussLobattoIIIC, TableauGauss(2), TableauLobattoIIIC(2))
-    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection or SymplecticProjection$" projection_parameter(mixed)
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic$" projection_parameter(mixed)
 
     # the bound 32 * eps(T) on the difference of a pair: a midpoint rule with the coefficient
     # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = 6 eps(T) gives a difference of 24 eps(T), inside
@@ -92,7 +93,7 @@ end
 @testset "$(rpad("Projection parameter as a keyword",80))" begin
     onestep = daeproblem(; timespan = (0.0, 0.1), timestep = 0.1)
 
-    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection or SymplecticProjection$"
+    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic$"
     @test_throws infinite SymmetricProjection(IRK(TableauLobattoIII(2)))
     @test_throws infinite SymmetricProjection(LobattoIII(2))
     @test_throws infinite MidpointProjection(LobattoIII(2))
@@ -132,6 +133,18 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 1E-3
     sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1))
     @test relative_maximum_error(sol.q, ref.q) ≥ 1E-3
+
+    # the VPRK wrappers pass the keyword to the projection, for a VPRK method and for a tableau;
+    # the computed parameter of Gauss(2) is 1
+    for method in (VPRKGauss(2), TableauGauss(2))
+        @test projection(VPRKpSymmetric(method; R∞ = 3)).RU == [1 // 2, 3 // 2]
+        @test projection(VPRKpSymmetric(method; R∞ = 3)).RG == [1 // 2, 3 // 2]
+        @test projection(VPRKpMidpoint(method; R∞ = 3)).RU == [1 // 2, 3 // 2]
+        @test projection(VPRKpMidpoint(method; R∞ = 3)).RG == [1 // 2, 3 // 2]
+        @test projection(VPRKpSymplectic(method; R∞ = 3)).RU == [0, 3]
+        @test projection(VPRKpSymplectic(method; R∞ = 3)).RG == [0, 3]
+    end
+    @test projection(VPRKpSymmetric(VPRKLobattoIII(2); R∞ = 1)).RU == [1 // 2, 1 // 2]
 end
 
 @testset "$(rpad("Symplectic projection with a projection parameter of zero",80))" begin
