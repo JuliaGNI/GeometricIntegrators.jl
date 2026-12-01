@@ -125,6 +125,13 @@ end
     @test projection(SymplecticProjection(PRK(TableauLobattoIIIAIIIB(2)))).RG≈[0, -1] atol=32eps()
     @test projection(SymmetricProjection(VPRKGauss(1))).RU≈[1 // 2, -1 // 2] atol=32eps()
     @test projection(SymplecticProjection(VPSRK3())).RU≈[0, -1] atol=32eps()
+
+    # the parameter reaches the integration: R(∞) of Lobatto IIIC(2) is 0, and the midpoint
+    # projection with it is accurate to 1E-3 on the harmonic oscillator, with R∞ = -1 it is not
+    sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2))))
+    @test relative_maximum_error(sol.q, ref.q) < 1E-3
+    sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1))
+    @test relative_maximum_error(sol.q, ref.q) ≥ 1E-3
 end
 
 @testset "$(rpad("Symplectic projection with a projection parameter of zero",80))" begin

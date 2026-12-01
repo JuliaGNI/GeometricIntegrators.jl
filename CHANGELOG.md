@@ -30,8 +30,8 @@ remain a gap.
   tableaus (`SymmetricProjection(LobattoIII(2))`); a pair whose two tableaus give different
   values, such as Lobatto IIIC–IIIC̄; and `SymplecticProjection` with a parameter of zero,
   computed or passed, as for a partitioned Lobatto IIIC method, because the symplectic projection
-  cannot be solved for it. The first two errors name the tableau. `SymmetricProjection` and `MidpointProjection`
-  accept a parameter of zero.
+  cannot be solved for it. The first two errors name the tableau. `SymmetricProjection` and
+  `MidpointProjection` accept a parameter of zero.
 
   The wrappers `VPRKpMidpoint`, `VPRKpSymmetric` and `VPRKpSymplectic` take no keyword `R∞`: a
   keyword given to them goes to `VPRK`, which ignores it beside a VPRK method, so
