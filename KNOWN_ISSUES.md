@@ -483,11 +483,12 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K30 · The projection parameter of a tableau with a non-finite coefficient fails with an error that names neither the tableau nor the keyword `R∞`
 
-- location: `src/projections/common.jl:20`
+- location: `src/projections/common.jl:20`, and `:24-25` for a partitioned tableau
 - evidence: `projection_parameter(Tableau(:NaNMid, 2, fill(NaN, 1, 1), [1.0], [0.5]))` throws
   "ArgumentError: the tableau has a coefficient that is not finite" from
   `RungeKutta.stability_at_infinity`, before the check of the projection parameter runs. The
-  parameter is the value of `stability_at_infinity`, as the projection-parameter spec decides.
+  parameter is the value of `stability_at_infinity`, as the projection-parameter spec decides;
+  a tableau with a non-finite coefficient has no R(∞), so the code stays as it is.
 - kind: found late
 - found: 2026-12-01, the clause "projection_parameter returns RungeKutta.stability_at_infinity(tab)"
 
