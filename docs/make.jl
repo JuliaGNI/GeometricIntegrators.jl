@@ -14,6 +14,14 @@ bib = CitationBibliography(joinpath(@__DIR__, "src", "GeometricIntegrators.bib")
 
 links = InterLinks(
     "GeometricEquations" => "https://JuliaGNI.github.io/GeometricEquations.jl/stable/",
+    "RungeKutta" => "https://juliagni.github.io/RungeKutta.jl/stable/"
+)
+
+# The docstring of `RungeKutta.Tableau`, which the manual renders, links `stability_at_infinity`,
+# which the manual does not document; resolve that link in RungeKutta's own manual.
+fallbacks = ExternalFallbacks(
+    "stability_at_infinity" => "@extref RungeKutta.stability_at_infinity";
+    automatic = false
 )
 
 DocMeta.setdocmeta!(GeometricIntegrators, :DocTestSetup, :(using GeometricIntegrators); recursive = true)
@@ -22,7 +30,7 @@ weave(joinpath(@__DIR__, "src", "methods.jmd"), out_path = joinpath(@__DIR__, "s
 
 makedocs(
     sitename = "GeometricIntegrators.jl",
-    plugins = [bib, links],
+    plugins = [bib, links, fallbacks],
     warnonly = Documenter.except(:autodocs_block, :cross_references, :docs_block, :doctest,
         :eval_block, :example_block, :footnote, :linkcheck_remotes,
         :linkcheck, :meta_block, :parse_error, :setup_block),
