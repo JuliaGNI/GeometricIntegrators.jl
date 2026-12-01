@@ -25,12 +25,12 @@ remain a gap.
   positional argument of `SymmetricProjection(R∞)` is. A method without a tableau keeps the
   parameter 1.
 
-  Three kinds of method now throw an `ArgumentError` at construction, which names the tableau
-  and asks for the keyword `R∞`: a tableau whose R(∞) is infinite, such as Lobatto III, Lobatto
-  IIIC̄ and the explicit tableaus (`SymmetricProjection(LobattoIII(2))`); a pair whose two
-  tableaus give different values, such as Lobatto IIIC–IIIC̄; and `SymplecticProjection` with a
-  parameter of zero, computed or passed, as for a partitioned Lobatto IIIC method, because the
-  symplectic projection cannot be solved for it. `SymmetricProjection` and `MidpointProjection`
+  Three kinds of method now throw an `ArgumentError` at construction, which asks for the keyword
+  `R∞`: a tableau whose R(∞) is infinite, such as Lobatto III, Lobatto IIIC̄ and the explicit
+  tableaus (`SymmetricProjection(LobattoIII(2))`); a pair whose two tableaus give different
+  values, such as Lobatto IIIC–IIIC̄; and `SymplecticProjection` with a parameter of zero,
+  computed or passed, as for a partitioned Lobatto IIIC method, because the symplectic projection
+  cannot be solved for it. The first two errors name the tableau. `SymmetricProjection` and `MidpointProjection`
   accept a parameter of zero.
 
   The wrappers `VPRKpMidpoint`, `VPRKpSymmetric` and `VPRKpSymplectic` take no keyword `R∞`: a
