@@ -43,19 +43,38 @@ function TableauHSPARKSymmetricProjection(
         ω_λ, δ_λ, d))
 end
 
-"Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and symmetric projection."
+"""
+Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and symmetric projection.
+
+The projection parameter `R∞` is 1, also for even s, where R(∞) of the tableau is -1. The
+projection sets its second multiplier to the first divided by `R∞`. For a constraint
+`ϕ = p - ϑ(q)`, its share of the update of q is then `h (1 + 1/R∞) Λ₁ / 2`, which is zero for
+`R∞ = -1`. On a degenerate system whose dynamics the projection carries, such as
+`LotkaVolterra2d.pdaeproblem`, q then stays constant. On the harmonic oscillator, R(∞) and 1 give
+the same order.
+"""
 function TableauHSPARKLobattoIIIAIIIBpSymmetric(s)
     TableauHSPARKSymmetricProjection(Symbol("HSPARKLobattoIIIAIIIB($s)pSymmetric"),
         TableauLobattoIIIA(s), TableauLobattoIIIĀ(s))
 end
 
-"Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and symmetric projection."
+"""
+Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and symmetric projection.
+
+The projection parameter `R∞` is 1, also for even s, where R(∞) of the tableau is -1; the
+docstring of `TableauHSPARKLobattoIIIAIIIBpSymmetric` gives the reason.
+"""
 function TableauHSPARKLobattoIIIBIIIApSymmetric(s)
     TableauHSPARKSymmetricProjection(Symbol("HSPARKLobattoIIIBIIIA($s)pSymmetric"),
         TableauLobattoIIIB(s), TableauLobattoIIIB̄(s))
 end
 
-"Tableau for Gauss-Legendre method with s stages and symplectic projection."
+"""
+Tableau for Gauss-Legendre method with s stages and symmetric projection.
+
+The projection parameter `R∞` is 1, also for odd s, where R(∞) of the tableau is -1; the
+docstring of `TableauHSPARKLobattoIIIAIIIBpSymmetric` gives the reason.
+"""
 function TableauHSPARKGLRKpSymmetric(s)
     glrk = TableauGauss(s)
     TableauHSPARKSymmetricProjection(Symbol("HSPARKGLRK($s)"), glrk, glrk)

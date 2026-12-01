@@ -1,6 +1,7 @@
 using GeometricIntegrators
 using GeometricIntegrators.SPARK
 using GeometricProblems.LotkaVolterra2d
+using GeometricProblems: HarmonicOscillator
 using Logging
 using RungeKutta
 using Test
@@ -97,6 +98,18 @@ function conv(builder, method, tsteps, expected; label)
         errormetric = emq, expected = expected, atol = 0.4, plateau = 5e-13, label = label)
 end
 
+# The harmonic-oscillator PDAE, against its exact solution. On Lotka–Volterra the internal
+# stages of an HSPARK primary projection carry no velocity, and all HSPARK primary symmetric
+# methods agree to round-off; here each method shows its own order. The error is absolute,
+# because q passes through zero and a relative error there measures nothing.
+const T_ho = 10.0
+build_ho(Δt) = HarmonicOscillator.pdaeproblem(; timespan = (0.0, T_ho), timestep = Δt)
+function ref_ho(prob)
+    HarmonicOscillator.exact_solution(HarmonicOscillator.podeproblem(;
+        timespan = (0.0, T_ho), timestep = timestep(prob)))
+end
+emq_abs(sol, ref) = maximum(n -> maximum(abs.(sol.q[n] .- ref.q[n])), eachtimestep(sol))
+
 @testset "SPARK convergence" begin
     @testset "SLRK (LDAE)" begin
         conv(build_ldae_slrk, SLRKLobattoIIIAB(2),
@@ -190,10 +203,37 @@ end
             steps(20, 3), 2; label = "HSPARKLobattoIIIAIIIBpSymmetric(2)")
     end
 
+    # Each bound is at least 10 times the error at the finest step, measured on Julia 1.13.4 and
+    # 1.12.7 with RungeKutta 0.7.0 and GeometricProblems 0.10.2 (the same on both): 6.53e-5,
+    # 3.40e-10, 5.20e-5, 4.09e-11, 4.87e-12, 2.25e-5, 1.73e-10 and 1.30e-12, in the order below.
+    @testset "HSPARK primary symmetric (harmonic-oscillator PDAE)" begin
+        st24 = [0.2, 0.1, 0.05, 0.025]
+        st6 = [1.0, 0.5, 0.25, 0.125]
+        cases = [
+            (TableauHSPARKGLRKpSymmetric(1), st24, 2, 7e-4),
+            (TableauHSPARKGLRKpSymmetric(2), st24, 4, 4e-9),
+            (TableauHSPARKLobattoIIIAIIIBpSymmetric(2), st24, 2, 6e-4),
+            (TableauHSPARKLobattoIIIAIIIBpSymmetric(3), st24, 4, 5e-10),
+            (TableauHSPARKLobattoIIIAIIIBpSymmetric(4), st6, 6, 5e-11),
+            (TableauHSPARKLobattoIIIBIIIApSymmetric(2), st24, 2, 3e-4),
+            (TableauHSPARKLobattoIIIBIIIApSymmetric(3), st24, 4, 2e-9),
+            (TableauHSPARKLobattoIIIBIIIApSymmetric(4), st6, 6, 2e-11)
+        ]
+        for (method, tsteps, expected, bound) in cases
+            r = test_convergence_order(build_ho, method, tsteps; reference = ref_ho,
+                errormetric = emq_abs, expected = expected, atol = 0.4, plateau = 5e-13,
+                label = string(method.tableau.name))
+            @test r.errs[end] < bound
+        end
+    end
+
     # ---------------------------------------------------------------------------
     # Known deficiencies (see docs/src/audit.md, SPARK submodule pass). These
     # are inherent properties of the methods (category A), not implementation bugs:
-    #   * R(∞) ≠ 1 at even σ̃ reduces the GL-VPRK / GL-HPARK order 2s → 2;
+    #   * GL-VPRK and GL-HPARK impose the constraint at every internal stage, as Gauss
+    #     collocation of an index-2 DAE does, and have order s + 1 for odd s and s for
+    #     even s, not 2s (measured 2, 2, 4, 4 for both at s = 1:4, and 6, 6 for GL-VPRK
+    #     at s = 5, 6);
     #   * symplectic Lobatto pairs enforcing the constraint at the solution reduce
     #     order or diverge on the degenerate Lagrangian (papers, Sec. 3.4);
     #   * the s = 2 pairs give a degenerate (singular) stage system.
@@ -201,8 +241,9 @@ end
     # reason (category B): a residual singularity in the ω secondary-constraint block.
     # ---------------------------------------------------------------------------
     @testset "Known deficiencies (broken)" begin
-        # order reduction 2s → 2; R(∞) of Gauss(2) is 1, and neither tableau reads a projection
-        # parameter: HPARK has none, and SPARKVPRK ignores its keyword R∞ (KNOWN_ISSUES K32)
+        # order s = 2, not 2s = 4: the constraint holds at every internal stage, and the two
+        # methods agree to eight digits; neither tableau reads a projection parameter: HPARK has
+        # none, and SPARKVPRK ignores its keyword R∞ (KNOWN_ISSUES K32)
         broken_order(build_idae, SPARKGLVPRK(2), steps(20, 3), 4; label = "SPARKGLVPRK(2)")
         broken_order(
             build_pdae, TableauHPARKGLRK(2), steps(20, 3), 4; label = "HPARKGLRK(2)")

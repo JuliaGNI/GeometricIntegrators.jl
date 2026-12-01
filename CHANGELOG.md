@@ -46,6 +46,18 @@ remain a gap.
   computed in the element type of the tableau, so a projected Gauss result can move at round-off
   level.
 
+  The SPARK constructors `TableauHSPARKLobattoIIIAIIIBpSymmetric(s)`,
+  `TableauHSPARKLobattoIIIBIIIApSymmetric(s)` and `TableauHSPARKGLRKpSymmetric(s)` are a separate
+  code path. They do not read the projection parameter of the RungeKutta tableau, and they keep
+  `R∞ = 1`, as before, although R(∞) of their tableau is -1 for even s (the two Lobatto pairs) and
+  for odd s (Gauss). The reason is that the projection sets its second multiplier stage to the first
+  divided by `R∞`. For a constraint `ϕ = p - ϑ(q)`, the projection's share of the update of q is
+  then `h (1 + 1/R∞) Λ₁ / 2`, which is zero for `R∞ = -1`. On a degenerate system whose dynamics the
+  projection carries, such as `LotkaVolterra2d.pdaeproblem`, whose internal stages have no velocity,
+  `R∞ = -1` leaves q constant: it stays exactly at its initial value over 10 steps. On the
+  harmonic-oscillator PDAE, R(∞) and 1 give the same order. No result changes; the three docstrings
+  now state the parameter and the reason.
+
 ### Fixes
 
 * **`order` gives `"2s-2"` for the Lobatto IIIF, IIIF̄ and IIIG methods.** It gave `"2s"` for
@@ -124,6 +136,15 @@ remain a gap.
   `order(M(s)) == 2s - 2` for the six single and partitioned ones at s = 2, 3, 4. The two
   remaining `@test_broken` order tests of issue #247, `LobattoIIIB(2)` and
   `VPRKLobattoIIIAIIIB(3)`, name their audit findings 3 and 5. No change to `src/`.
+
+* **The eight HSPARK methods with the primary symmetric projection are tested for their order on
+  the harmonic-oscillator PDAE.** `test/verification/spark_convergence_tests.jl` integrates
+  `TableauHSPARKGLRKpSymmetric(s)` for s = 1, 2 and `TableauHSPARKLobattoIIIAIIIBpSymmetric(s)` and
+  `TableauHSPARKLobattoIIIBIIIApSymmetric(s)` for s = 2, 3, 4, measures the error against the exact
+  solution, and asserts the order 2, 4 for Gauss and 2, 4, 6 for each Lobatto pair, with an error
+  bound at the finest step for each method. The harmonic oscillator gives the same order for
+  R(∞) and for the parameter 1 that these methods use, so the tests do not fix that choice. No
+  change to the results.
 
 
 ## [0.19.1] — 2026-11-14
