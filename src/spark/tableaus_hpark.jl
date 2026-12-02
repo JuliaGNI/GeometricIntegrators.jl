@@ -29,7 +29,13 @@ function TableauHPARKLobattoIIIBIIIA(s)
     getTableauHPARK(Symbol("HPARKLobattoIIIBIIIA($s)"), TableauLobattoIIIB(s), TableauLobattoIIIA(s))
 end
 
-"Tableau for Gauss-Legendre HPARK method with s stages."
+"""
+Tableau for Gauss-Legendre HPARK method with s stages.
+
+The order `o = 2s` of the tableau is the order on an ODE. On a DAE the method imposes the
+constraint at every internal stage, and its order measured on the Lotka–Volterra DAE is s + 1
+for odd s and s for even s.
+"""
 function TableauHPARKGLRK(s)
     glrk = TableauGauss(s)
     getTableauHPARK(Symbol("HPARKGLRK", s), glrk, glrk)

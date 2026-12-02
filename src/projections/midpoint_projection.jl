@@ -9,8 +9,9 @@ struct MidpointProjection{DT} <: ProjectionMethod
 end
 
 MidpointProjection(method::GeometricMethod) = ProjectedMethod(MidpointProjection(), method)
-function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod})
-    ProjectedMethod(MidpointProjection(tableau(method).R∞), method)
+function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
+        R∞ = projection_parameter(tableau(method)))
+    ProjectedMethod(MidpointProjection(R∞), method)
 end
 
 const MidpointProjectionIntegrator{PT} = ProjectionIntegrator{
@@ -54,7 +55,7 @@ function initial_guess!(sol, history, params, int::MidpointProjectionIntegrator)
     initial_guess!(sol, history, params, subint(int))
 
     # copy initial guess for parent method to common solution vector
-    cache(int).x̄ .= nlsolution(subint(int))
+    _copy_parent_nlsolution!(cache(int).x̄, nlsolution(subint(int)))
 
     # compute initial guess for projected solution
     soltmp = (

@@ -11,8 +11,19 @@ end
 function PostProjection(method::GeometricMethod)
     ProjectedMethod(StandardProjection([0, 1], [0, 1]), method)
 end
-function SymplecticProjection(method::Union{PRKMethod, VPRKMethod})
-    ProjectedMethod(StandardProjection([0, 1], [0, 1], tableau(method).R∞), method)
+function SymplecticProjection(method::Union{PRKMethod, VPRKMethod};
+        R∞ = projection_parameter(tableau(method)))
+    _check_symplectic_projection_parameter(R∞, tableau(method))
+    ProjectedMethod(StandardProjection([0, 1], [0, 1], R∞), method)
+end
+
+# The symplectic projection has the weights RU = RG = [0, R∞], so a parameter of zero removes the
+# Lagrange multiplier from the equations of the projection and leaves it undetermined.
+function _check_symplectic_projection_parameter(R∞, ::PartitionedTableau{T}) where {T}
+    abs(R∞) ≤ _projection_tolerance(T) && throw(ArgumentError(
+        "SymplecticProjection cannot be solved for a projection parameter of zero, " *
+        "got R∞ = $(R∞); pass a nonzero projection parameter as the keyword R∞"))
+    return R∞
 end
 function VariationalProjectionOnP(method::GeometricMethod)
     ProjectedMethod(StandardProjection([0, 1], [1, 0]), method)

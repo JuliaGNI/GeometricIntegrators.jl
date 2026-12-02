@@ -229,11 +229,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
   Most are inherent properties of the methods rather than implementation defects: symplectic plus
   constraint-at-solution reduces order or diverges for the Lobatto IIIA-IIIB and IIIB-IIIA
-  SPARK/HPARK families; R(∞) = (-1)^(s+1) ≠ 1 drops GLVPRK and HPARKGLRK from order 2s to 2 at
-  s = 2; coinciding tableau pairs give a singular stage system at s = 2. The SPARK cases left
-  as `@test_broken`, rather than asserting a specific failure mechanism, are the *marginally*
-  singular ones, which converge or zero-pivot depending on rounding, so that no single assertion is
-  reliable for them.
+  SPARK/HPARK families; coinciding tableau pairs give a singular stage system at s = 2. The SPARK
+  cases left as `@test_broken`, rather than asserting a specific failure mechanism, are the
+  *marginally* singular ones, which converge or zero-pivot depending on rounding, so that no single
+  assertion is reliable for them.
 - kind: defect
 - found: 2026-08-15
 
@@ -480,3 +479,32 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `CHANGELOG.md`.
 - kind: docs
 - found: #288
+
+### K30 · The projection parameter of a tableau with a non-finite coefficient fails with an error that names neither the tableau nor the keyword `R∞`
+
+- location: `src/projections/common.jl:20`, and `:24-25` for a partitioned tableau
+- evidence: `projection_parameter(Tableau(:NaNMid, 2, fill(NaN, 1, 1), [1.0], [0.5]))` throws
+  "ArgumentError: the tableau has a coefficient that is not finite" from
+  `RungeKutta.stability_at_infinity`, before the check of the projection parameter runs. The
+  parameter is the value of `stability_at_infinity`, as the projection-parameter spec decides;
+  a tableau with a non-finite coefficient has no R(∞), so the code stays as it is.
+- kind: found late
+- found: 2026-12-01, the clause "projection_parameter returns RungeKutta.stability_at_infinity(tab)"
+
+### K31 · `SymplecticProjection` with the keyword `R∞ = missing` throws a `TypeError`, not an `ArgumentError`
+
+- location: `src/projections/standard_projection.jl:23`
+- evidence: `SymplecticProjection(PRK(TableauGauss(2)); R∞ = missing)` throws "TypeError:
+  non-boolean (Missing) used in boolean context" from the zero check `abs(R∞) ≤ …`. An explicit
+  keyword is used as given and is checked only for zero, as the projection-parameter spec decides.
+- kind: found late
+- found: 2026-12-01, the decision "an explicit keyword is used as given"
+
+### K32 · `SPARKLobatto` and `SPARKVPRK` accept the keyword `R∞` and never read it
+
+- location: `src/spark/tableaus_spark.jl:84`, and `:115` for `SPARKVPRK`
+- evidence: neither function body reads `R∞`, so the values that `SPARKLobABC` (`:103`) and
+  `SPARKLobABD` (`:111`) pass, `(-1)^(s+1)`, and that `SPARKGLVPRK` (`:142`) passes, `(-1)^s`,
+  change no coefficient of the tableau.
+- kind: dead code
+- found: #289

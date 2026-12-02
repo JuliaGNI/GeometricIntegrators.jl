@@ -13,6 +13,51 @@ remain a gap.
 
 ## [Unreleased]
 
+### Breaking Changes
+
+* **The projections compute their parameter R(∞) from the tableau, and take it as the keyword
+  `R∞`.** `SymmetricProjection` and `MidpointProjection` of a Runge-Kutta, partitioned
+  Runge-Kutta or VPRK method, and `SymplecticProjection` of a partitioned Runge-Kutta or VPRK
+  method, read the field `R∞` of the tableau no more. The default of the new keyword `R∞` is
+  R(∞), the limit of the stability function, which `RungeKutta.stability_at_infinity` computes
+  from the coefficients; for a partitioned tableau the two tableaus must give the same value
+  within `32 * eps(T)`. The keyword is the factor of the second projection weight, as the
+  positional argument of `SymmetricProjection(R∞)` is. A method without a tableau keeps the
+  parameter 1.
+
+  Three kinds of method now throw an `ArgumentError` at construction, which asks for the keyword
+  `R∞`: a tableau whose R(∞) is infinite, such as Lobatto III, Lobatto IIIC̄ and the explicit
+  tableaus (`SymmetricProjection(LobattoIII(2))`); a pair whose two tableaus give different
+  values, such as Lobatto IIIC–IIIC̄; and `SymplecticProjection` with a parameter of zero,
+  computed or passed, as for a partitioned Lobatto IIIC method, because the symplectic projection
+  cannot be solved for it. The first two errors name the tableau. `SymmetricProjection` and
+  `MidpointProjection` accept a parameter of zero.
+
+  The wrappers `VPRKpMidpoint`, `VPRKpSymmetric` and `VPRKpSymplectic` take the keyword `R∞` and
+  pass it to the projection, with the same default, the computed R(∞), and the same errors. The
+  keyword goes to the projection and none goes to `VPRK`, which takes no keyword, so
+  `VPRKpSymmetric(TableauGauss(2); R∞ = 3)` and `VPRKpSymmetric(VPRKLobattoIII(2); R∞ = 1)` both
+  build the projection.
+
+  Two results change on purpose, because the stored field and R(∞) differ for these tableaus in
+  RungeKutta 0.6: the symmetric and midpoint projections of the Lobatto IIIC methods use 0 where
+  they used (−1)^(s+1), and the projected Radau IB and IIB methods use (−1)^s where they used 0.
+  The parameter of Gauss, SRK3 and the Lobatto IIIA–IIIB pairs is the same value as before,
+  computed in the element type of the tableau, so a projected Gauss result can move at round-off
+  level.
+
+  The SPARK constructors `TableauHSPARKLobattoIIIAIIIBpSymmetric(s)`,
+  `TableauHSPARKLobattoIIIBIIIApSymmetric(s)` and `TableauHSPARKGLRKpSymmetric(s)` are a separate
+  code path. They do not read the projection parameter of the RungeKutta tableau, and they keep
+  `R∞ = 1`, as before, although R(∞) of their tableau is -1 for even s (the two Lobatto pairs) and
+  for odd s (Gauss). The reason is that the projection sets its second multiplier stage to the first
+  divided by `R∞`. For a constraint `ϕ = p - ϑ(q)`, the projection's share of the update of q is
+  then `h (1 + 1/R∞) Λ₁ / 2`, which is zero for `R∞ = -1`. On a degenerate system whose dynamics the
+  projection carries, such as `LotkaVolterra2d.pdaeproblem`, whose internal stages have no velocity,
+  `R∞ = -1` leaves q constant: it stays exactly at its initial value over 10 steps. On the
+  harmonic-oscillator PDAE, R(∞) and 1 give the same order. No result changes; the three docstrings
+  now state the parameter and the reason.
+
 ### Fixes
 
 * **`order` gives `"2s-2"` for the Lobatto IIIF, IIIF̄ and IIIG methods.** It gave `"2s"` for
@@ -27,12 +72,27 @@ remain a gap.
   were `@test_broken` at order 4, and audit finding 2 is resolved. No change to the coefficients
   or to the results.
 
+* **`MidpointProjection` and `SymmetricProjection` of an explicit Runge-Kutta method integrate
+  with an explicit projection parameter.** `MidpointProjection(RK4(); R∞ = 1)` and
+  `SymmetricProjection(RK4(); R∞ = 1)` build and integrate, where they failed in the first step:
+  in `initial_guess!`, which copied the `nlsolution` of the parent method, `missing` for an
+  explicit method; then for want of the `residual!` and `update!` methods of `ERK` as the parent
+  of a projection; then on the `Float64` stage cache of `ERK`, which the dual numbers of the
+  projection's Jacobian cannot be stored in. The stages now use the cache of the element type of
+  the solution. Without the keyword the constructors still throw the `ArgumentError` above,
+  because R(∞) of an explicit method is not finite. The two RK4 tests of
+  `test/projections/projections_tests.jl` run again with `R∞ = 1`, at the error bound 2E-7
+  (1.238E-7 measured on Julia 1.13.4, passing on 1.12.7) and the energy drift below `2eps()`, and
+  `docs/src/audit.md` no longer lists them as disabled. No change to the results of any method
+  that integrated before.
+
 ### Compatibility
 
-* The RungeKutta floor rises from 0.6.4 to 0.6.8, so that `order` of a Lobatto IIIF, IIIF̄ or
-  IIIG method instance agrees with `order` of its type. The PrettyTables floor rises from 3.0.0
-  to 3.0.9, the floor of RungeKutta 0.6.8, so that the lowest versions resolve together. No API
-  changes.
+* RungeKutta 0.7 is required, where 0.6.4 was the floor: 0.7 has
+  `RungeKutta.stability_at_infinity`, which the projections above call, and its `order` of a
+  Lobatto IIIF, IIIF̄ or IIIG method instance agrees with `order` of its type. The PrettyTables
+  floor rises from 3.0.0 to 3.0.9, the floor of RungeKutta 0.7, so that the lowest versions
+  resolve together.
 
 * The floors rise to GeometricBase 0.15.5 and GeometricIntegratorsBase 0.7.2 for the
   conformance check below. GeometricIntegratorsBase 0.7.2 adds the method of
@@ -40,7 +100,27 @@ remain a gap.
   formula strings, such as `"2s"`, that `order` answers on many method types of this package;
   0.15.4 reports each of them as a violation. No API changes.
 
+### Documentation
+
+* **`SPARKGLVPRK` and `TableauHPARKGLRK` have order s + 1 for odd s and s for even s on a DAE,
+  and the docs and tests say so.** Both methods impose the constraint at every internal stage,
+  and that is their own order on a DAE, not a defect. The tableau field `o = 2s` is kept: it is
+  the order on an ODE. The docstrings of the two methods, the manual page on SPARK methods
+  ("Order and stability caveats") and audit finding S5 state this, and `KNOWN_ISSUES.md` K12 no
+  longer lists them. The earlier explanation, that R(∞) = (-1)^(s+1) drops the order at s = 2,
+  was wrong: HPARK reads no projection parameter, `SPARKVPRK` ignores its keyword `R∞`, and R(∞)
+  of Gauss(2) is +1. No change to the coefficients or to the results.
+
 ### Tests
+
+* **The order of `SPARKGLVPRK(s)` and `TableauHPARKGLRK(s)` is asserted for s = 2, 3, 4.**
+  `test/verification/spark_convergence_tests.jl` asserts order 2 at s = 2, where the two cases
+  were `@test_broken` at order 4 in the "Known deficiencies" testset, and adds the order 4 at
+  s = 3 and s = 4 of both methods. Each test integrates the Lotka–Volterra IDAE (`SPARKGLVPRK`) or
+  PDAE (`TableauHPARKGLRK`) with steps 1/20 to 1/160 against a Gauss(8) reference and accepts the
+  order within 0.4. The measured orders are 2.000, 3.999, 3.997 for `SPARKGLVPRK` and 2.000,
+  3.999, 3.999 for `TableauHPARKGLRK`, the same on Julia 1.13.4 and 1.12.7 with RungeKutta 0.7.0.
+  No change to the results.
 
 * **Three SPARK cases whose outcome depends on rounding are asserted as rates.** Each runs from
   50 starts that differ from q₀ by up to 24 ULPs in one component (`test/helpers/rounding_sweep.jl`),
@@ -76,6 +156,15 @@ remain a gap.
   `order(M(s)) == 2s - 2` for the six single and partitioned ones at s = 2, 3, 4. The two
   remaining `@test_broken` order tests of issue #247, `LobattoIIIB(2)` and
   `VPRKLobattoIIIAIIIB(3)`, name their audit findings 3 and 5. No change to `src/`.
+
+* **The eight HSPARK methods with the primary symmetric projection are tested for their order on
+  the harmonic-oscillator PDAE.** `test/verification/spark_convergence_tests.jl` integrates
+  `TableauHSPARKGLRKpSymmetric(s)` for s = 1, 2 and `TableauHSPARKLobattoIIIAIIIBpSymmetric(s)` and
+  `TableauHSPARKLobattoIIIBIIIApSymmetric(s)` for s = 2, 3, 4, measures the error against the exact
+  solution, and asserts the order 2, 4 for Gauss and 2, 4, 6 for each Lobatto pair, with an error
+  bound at the finest step for each method. The harmonic oscillator gives the same order for
+  R(∞) and for the parameter 1 that these methods use, so the tests do not fix that choice. No
+  change to the results.
 
 
 ## [0.19.1] — 2026-11-14

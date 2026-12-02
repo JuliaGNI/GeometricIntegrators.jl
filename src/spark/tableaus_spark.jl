@@ -130,7 +130,13 @@ function SPARKVPRK(name, q::Tableau{T}, p::Tableau{T}, d = nothing; R∞ = 1) wh
         ω, δ, d))
 end
 
-"Tableau for Variational Gauss-Legendre method with s stages."
+"""
+Tableau for Variational Gauss-Legendre method with s stages.
+
+The order `o = 2s` of the tableau is the order on an ODE. On a DAE the method imposes the
+constraint at every internal stage, and its order measured on the Lotka–Volterra DAE is s + 1
+for odd s and s for even s.
+"""
 function SPARKGLVPRK(s)
     glrk = TableauGauss(s)
     SPARKVPRK(Symbol("GLVPRK($s)"), glrk, glrk; R∞ = (-1)^s)

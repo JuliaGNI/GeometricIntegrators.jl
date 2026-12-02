@@ -11,8 +11,9 @@ end
 function SymmetricProjection(method::GeometricMethod)
     ProjectedMethod(SymmetricProjection(), method)
 end
-function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod})
-    ProjectedMethod(SymmetricProjection(tableau(method).R∞), method)
+function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
+        R∞ = projection_parameter(tableau(method)))
+    ProjectedMethod(SymmetricProjection(R∞), method)
 end
 
 const SymmetricProjectionIntegrator{PT} = ProjectionIntegrator{
@@ -56,7 +57,7 @@ function initial_guess!(sol, history, params, int::SymmetricProjectionIntegrator
     initial_guess!(sol, history, params, subint(int))
 
     # copy initial guess for parent method to common solution vector
-    cache(int).x̄ .= nlsolution(subint(int))
+    _copy_parent_nlsolution!(cache(int).x̄, nlsolution(subint(int)))
 
     # compute initial guess for projected solution
     soltmp = (
