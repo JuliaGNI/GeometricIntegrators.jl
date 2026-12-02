@@ -110,7 +110,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   starts that differ from q₀ by up to 24 ULPs in one component, on aarch64 with Julia 1.12 and
   1.13, 68 % give an error below 1E-6, 22 % raise `SingularException` and 10 % give errors up to
   3.1E-3 (`scripts/spark_rounding_sweep.jl`); an x86 CI runner gave 5.8E-4 at q₀. The test asserts
-  that at least 3/4 of these starts give one of the first two outcomes. What stays open is the
+  that at least half of these starts give one of the first two outcomes. What stays open is the
   method: `s = 2` is audit finding S8, degenerate at the
   lowest stage count, and the answer it sometimes returns is one produced by a Newton direction
   solved out of a rank-deficient matrix. It should not be treated as a supported configuration.
