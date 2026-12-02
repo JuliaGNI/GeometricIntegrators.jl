@@ -90,6 +90,19 @@ ref = exact_solution(odeproblem())
         TableauImplicitEuler(Rational{BigInt})))
 end
 
+@testset "$(rpad("Projection parameter of Gauss tableaus in low precision",80))" begin
+    # R(∞) of the s-stage Gauss method is (-1)^s. The leading coefficients of its stability
+    # function are small: 1/120 for s = 3 lies below 16 eps(Float16), and 1/665280 for s = 6
+    # below 16 eps(Float32). A computation of R(∞) that counts them as zero gets the sign wrong.
+    for (T, stages) in ((Float16, 1:4), (Float32, 1:6)), s in stages
+
+        R = projection_parameter(TableauGauss(T, s))
+        @test R isa T
+        @test sign(R) == (-1)^s
+        @test R≈(-1)^s atol=sqrt(eps(T))
+    end
+end
+
 @testset "$(rpad("Projection parameter as a keyword",80))" begin
     onestep = daeproblem(; timespan = (0.0, 0.1), timestep = 0.1)
 
