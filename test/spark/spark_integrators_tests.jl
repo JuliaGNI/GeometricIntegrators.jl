@@ -231,8 +231,6 @@ end
     sol = integrate(idae, SPARKGLRK(2))
     @test relative_maximum_error(sol.q, ref.q) < 1E-11
 
-    # TODO: Check Errors !!!  GLVPRK should do much better ! (maybe problem with R∞?)
-
     sol = integrate(idae, SPARKGLVPRK(1))
     # println(relative_maximum_error(sol.q, ref.q))
     @test relative_maximum_error(sol.q, ref.q) < 2E-6
