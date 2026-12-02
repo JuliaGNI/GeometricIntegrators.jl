@@ -229,11 +229,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
   Most are inherent properties of the methods rather than implementation defects: symplectic plus
   constraint-at-solution reduces order or diverges for the Lobatto IIIA-IIIB and IIIB-IIIA
-  SPARK/HPARK families; R(∞) = (-1)^(s+1) ≠ 1 drops GLVPRK and HPARKGLRK from order 2s to 2 at
-  s = 2; coinciding tableau pairs give a singular stage system at s = 2. The SPARK cases left
-  as `@test_broken`, rather than asserting a specific failure mechanism, are the *marginally*
-  singular ones, which converge or zero-pivot depending on rounding, so that no single assertion is
-  reliable for them.
+  SPARK/HPARK families; coinciding tableau pairs give a singular stage system at s = 2. The SPARK
+  cases left as `@test_broken`, rather than asserting a specific failure mechanism, are the
+  *marginally* singular ones, which converge or zero-pivot depending on rounding, so that no single
+  assertion is reliable for them.
 - kind: defect
 - found: 2026-08-15
 
@@ -505,7 +504,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 - location: `src/spark/tableaus_spark.jl:84`, and `:115` for `SPARKVPRK`
 - evidence: neither function body reads `R∞`, so the values that `SPARKLobABC` (`:103`) and
-  `SPARKLobABD` (`:111`) pass, `(-1)^(s+1)`, and that `SPARKGLVPRK` (`:136`) passes, `(-1)^s`,
+  `SPARKLobABD` (`:111`) pass, `(-1)^(s+1)`, and that `SPARKGLVPRK` (`:142`) passes, `(-1)^s`,
   change no coefficient of the tableau.
 - kind: dead code
 - found: #289

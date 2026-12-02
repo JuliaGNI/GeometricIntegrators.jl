@@ -13,7 +13,8 @@ include("../helpers/rounding_sweep.jl")
 # other test/verification/*_convergence_tests.jl suites. SPARK methods integrate the
 # degenerate Lotka–Volterra system in its various DAE formulations; the reference is
 # a high-order Gauß collocation of the ODE form at the matching Δt. Expected orders
-# are the tableau `o` fields (Gauß 2s, Lobatto-pair 2s−2). Confirmed order
+# are the tableau `o` fields (Gauß 2s, Lobatto-pair 2s−2), except for GL-VPRK and
+# GL-HPARK, whose order on these DAEs is s + 1 for odd s and s for even s. Confirmed order
 # deficiencies / divergent / singular methods are recorded as @test_broken at the
 # documented order with a root-cause tag — see the "SPARK submodule" pass in
 # docs/src/audit.md for the A/B/C classification.
@@ -142,6 +143,14 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
         conv(build_idae, SPARKGLRK(1), steps(20, 3), 2; label = "SPARKGLRK(1)")
         conv(build_idae, SPARKGLRK(2), steps(20, 3), 4; label = "SPARKGLRK(2)")
         conv(build_idae, SPARKGLVPRK(1), steps(20, 3), 2; label = "SPARKGLVPRK(1)")
+        # GL-VPRK and GL-HPARK impose the constraint at every internal stage, and their order on
+        # these DAEs is s + 1 for odd s and s for even s, not the order 2s of the tableau field
+        # `o`, which holds on an ODE. At s = 2 the two methods agree to eight digits. Neither
+        # reads a projection parameter: HPARK has none, and SPARKVPRK ignores its keyword R∞
+        # (KNOWN_ISSUES K32).
+        conv(build_idae, SPARKGLVPRK(2), steps(20, 3), 2; label = "SPARKGLVPRK(2)")
+        conv(build_idae, SPARKGLVPRK(3), steps(20, 3), 4; label = "SPARKGLVPRK(3)")
+        conv(build_idae, SPARKGLVPRK(4), steps(20, 3), 4; label = "SPARKGLVPRK(4)")
         conv(build_idae, SPARKLobABC(2), steps(20, 3), 2; label = "SPARKLobABC(2)")
         conv(build_idae, SPARKLobABC(3), steps(20, 3), 4; label = "SPARKLobABC(3)")
         conv(build_idae, SPARKLobABD(2), steps(20, 3), 2; label = "SPARKLobABD(2)")
@@ -191,6 +200,10 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
 
     @testset "HPARK / HSPARK (PDAE)" begin
         conv(build_pdae, TableauHPARKGLRK(1), steps(20, 3), 2; label = "HPARKGLRK(1)")
+        # order s + 1 for odd s and s for even s, as GL-VPRK in "SPARK (IDAE)" above
+        conv(build_pdae, TableauHPARKGLRK(2), steps(20, 3), 2; label = "HPARKGLRK(2)")
+        conv(build_pdae, TableauHPARKGLRK(3), steps(20, 3), 4; label = "HPARKGLRK(3)")
+        conv(build_pdae, TableauHPARKGLRK(4), steps(20, 3), 4; label = "HPARKGLRK(4)")
         conv(build_pdae, HSPARK(SPARKGLRK(1)), steps(20, 3),
             2; label = "HSPARK(SPARKGLRK(1))")
         conv(build_pdae, HSPARK(SPARKGLRK(2)), steps(20, 3),
@@ -230,10 +243,6 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
     # ---------------------------------------------------------------------------
     # Known deficiencies (see docs/src/audit.md, SPARK submodule pass). These
     # are inherent properties of the methods (category A), not implementation bugs:
-    #   * GL-VPRK and GL-HPARK impose the constraint at every internal stage, as Gauss
-    #     collocation of an index-2 DAE does, and have order s + 1 for odd s and s for
-    #     even s, not 2s (measured 2, 2, 4, 4 for both at s = 1:4, and 6, 6 for GL-VPRK
-    #     at s = 5, 6);
     #   * symplectic Lobatto pairs enforcing the constraint at the solution reduce
     #     order or diverge on the degenerate Lagrangian (papers, Sec. 3.4);
     #   * the s = 2 pairs give a degenerate (singular) stage system.
@@ -241,13 +250,6 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
     # reason (category B): a residual singularity in the ω secondary-constraint block.
     # ---------------------------------------------------------------------------
     @testset "Known deficiencies (broken)" begin
-        # order s = 2, not 2s = 4: the constraint holds at every internal stage, and the two
-        # methods agree to eight digits; neither tableau reads a projection parameter: HPARK has
-        # none, and SPARKVPRK ignores its keyword R∞ (KNOWN_ISSUES K32)
-        broken_order(build_idae, SPARKGLVPRK(2), steps(20, 3), 4; label = "SPARKGLVPRK(2)")
-        broken_order(
-            build_pdae, TableauHPARKGLRK(2), steps(20, 3), 4; label = "HPARKGLRK(2)")
-
         # symplectic Lobatto-pair order reduction / divergence on the degenerate system
         broken_order(build_idae, SPARKLobattoIIIAIIIB(3), steps(20, 3),
             4; label = "SPARKLobattoIIIAIIIB(3)")

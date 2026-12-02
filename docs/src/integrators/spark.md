@@ -252,9 +252,9 @@ properties of the methods**, not implementation defects:
   ``\phi(q_{n+1},p_{n+1}) = 0`` at the solution. Methods that do so (e.g. the
   Lobatto `IIIA-IIIB` / `IIIB-IIIA` `SPARK`/`HPARK` pairs) exhibit reduced order or
   divergence on the degenerate Lotka–Volterra system.
-* The projection symplecticity conditions require ``R(\infty) = 1``. Since the
-  implementation uses ``R(\infty) = (-1)^{s+1}``, the Gauß-based `SPARKGLVPRK` and
-  `HPARKGLRK` methods drop from order ``2s`` to order ``2`` at ``s = 2``.
+* The Gauß-based `SPARKGLVPRK` and `HPARKGLRK` methods impose the constraint at every
+  internal stage. On the Lotka–Volterra DAE their order is ``s+1`` for odd ``s`` and
+  ``s`` for even ``s``, not the order ``2s`` of their tableau, which holds on an ODE.
 * Tableau pairs that coincide give a degenerate (singular) stage system, most
   visibly at ``s = 2`` (`VSPARK(SPARK…(2))`).
 

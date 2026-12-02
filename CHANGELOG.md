@@ -100,7 +100,27 @@ remain a gap.
   formula strings, such as `"2s"`, that `order` answers on many method types of this package;
   0.15.4 reports each of them as a violation. No API changes.
 
+### Documentation
+
+* **`SPARKGLVPRK` and `TableauHPARKGLRK` have order s + 1 for odd s and s for even s on a DAE,
+  and the docs and tests say so.** Both methods impose the constraint at every internal stage,
+  and that is their own order on a DAE, not a defect. The tableau field `o = 2s` is kept: it is
+  the order on an ODE. The docstrings of the two methods, the manual page on SPARK methods
+  ("Order and stability caveats") and audit finding S5 state this, and `KNOWN_ISSUES.md` K12 no
+  longer lists them. The earlier explanation, that R(∞) = (-1)^(s+1) drops the order at s = 2,
+  was wrong: HPARK reads no projection parameter, `SPARKVPRK` ignores its keyword `R∞`, and R(∞)
+  of Gauss(2) is +1. No change to the coefficients or to the results.
+
 ### Tests
+
+* **The order of `SPARKGLVPRK(s)` and `TableauHPARKGLRK(s)` is asserted for s = 2, 3, 4.**
+  `test/verification/spark_convergence_tests.jl` asserts order 2 at s = 2, where the two cases
+  were `@test_broken` at order 4 in the "Known deficiencies" testset, and adds the order 4 at
+  s = 3 and s = 4 of both methods. Each test integrates the Lotka–Volterra IDAE (`SPARKGLVPRK`) or
+  PDAE (`TableauHPARKGLRK`) with steps 1/20 to 1/160 against a Gauss(8) reference and accepts the
+  order within 0.4. The measured orders are 2.000, 3.999, 3.997 for `SPARKGLVPRK` and 2.000,
+  3.999, 3.999 for `TableauHPARKGLRK`, the same on Julia 1.13.4 and 1.12.7 with RungeKutta 0.7.0.
+  No change to the results.
 
 * **Three SPARK cases whose outcome depends on rounding are asserted as rates.** Each runs from
   50 starts that differ from q₀ by up to 24 ULPs in one component (`test/helpers/rounding_sweep.jl`),
