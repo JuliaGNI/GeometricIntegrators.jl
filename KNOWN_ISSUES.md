@@ -511,7 +511,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K33 · The symmetric and midpoint projections do not store the multiplier λ in the solution
 
-- location: `src/projections/symmetric_projection.jl:206`, and `midpoint_projection.jl:201`
+- location: `src/projections/symmetric_projection.jl:238`, and `midpoint_projection.jl:226`
 - evidence: `update!` of either projection writes no λ into `sol`, so the λ of the solution
   stays at its initial zero. For `int = GeometricIntegrator(daeproblem(),
   SymmetricProjection(RK4(); R∞ = 1))` of `GeometricProblems.HarmonicOscillator`,
@@ -531,16 +531,3 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   parent method into the parent part of the solution vector of the projection.
 - kind: defect
 - found: 2026-12-03
-
-### K35 · `SymmetricProjection` of Gauss(1) and Gauss(3) with R∞ = -1 leaves q of the Lotka-Volterra DAE at its initial value
-
-- location: `src/projections/symmetric_projection.jl:15`
-- evidence: `SymmetricProjection(Gauss(1))` and `SymmetricProjection(Gauss(3))` take R∞ = -1,
-  R(∞) of the tableau, by default. On `LotkaVolterra2d.daeproblem` of GeometricProblems 0.10.2,
-  with λ₀ = `zeros(2)`, q stays within 2.3e-16 of q₀ in every run, so the relative error is
-  0.742 at Δt = 0.1, 0.05, 0.025 and 0.0125, and max |λ| is 4/Δt. With `R∞ = 1` both methods
-  give the observed orders 1.98–2.00. Reproducer:
-  `julia --project=scripts scripts/projection_weight_dae.jl`, the rows `R∞ = -1 (default)` of
-  the Lotka-Volterra table. Open as JuliaGNI/GeometricIntegrators.jl#293.
-- kind: defect
-- found: #292

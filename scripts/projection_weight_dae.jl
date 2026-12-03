@@ -1,13 +1,15 @@
-# The projection weight of the symmetric projection on a DAE: R∞ = 1 against the default
-# parameter R(∞) of the basic integrator.
+# The projection weight of the symmetric projection on a DAE: R∞ = 1 and R∞ = -1 against the
+# default.
 #
 #     julia --project=scripts scripts/projection_weight_dae.jl
 #
 # The symmetric projection multiplies the second of its two weights by the projection parameter
-# R∞. Its default is R(∞) of the tableau, computed by `projection_parameter`, which is -1 for the
-# Gauss methods with an odd number of stages s. This script integrates two DAEs with
-# `SymmetricProjection(Gauss(s))` for s = 1 and 3, once with R∞ = 1 and once with the default,
-# over the timespan (0, 1), and prints one table per problem:
+# R∞. A parameter given as the keyword `R∞` is used as given. Without the keyword the method takes
+# R(∞) of the tableau, computed by `projection_parameter`, which is -1 for the Gauss methods with
+# an odd number of stages s, and on a `DAEProblem` the integrator replaces this default by 1 when
+# it is built (#293). This script integrates two DAEs with `SymmetricProjection(Gauss(s))` for
+# s = 1 and 3, with R∞ = 1, with R∞ = -1 and with the default, over the timespan (0, 1), and
+# prints one table per problem. Each row names the parameter that the integrator uses:
 #
 # 1. The DAE of `test/projections/projections_tests.jl`, the harmonic oscillator with its energy
 #    as constraint (`GeometricProblems.HarmonicOscillator.daeproblem`). The reference is the exact
@@ -43,8 +45,8 @@
 # the defaults.
 
 using GeometricIntegrators
-using GeometricIntegrators.Integrators: SymmetricProjectionIntegrator, cache, nlsolution,
-                                        split_nlsolution
+using GeometricIntegrators.Integrators: SymmetricProjectionIntegrator, cache, method,
+                                        nlsolution, split_nlsolution
 using GeometricIntegratorsBase
 using GeometricProblems: GeometricProblems, LotkaVolterra2d
 using GeometricProblems.HarmonicOscillator
@@ -132,7 +134,7 @@ const LOTKA_VOLTERRA = (
 const PROBLEMS = [OSCILLATOR, LOTKA_VOLTERRA]
 
 # The weights: `nothing` leaves the keyword out, so the projection takes its default.
-const WEIGHTS = [1, nothing]
+const WEIGHTS = [1, -1, nothing]
 
 # The status of the first projection step that does not converge in the current run.
 const SOLVER_FAILURE = Ref{Union{Nothing, String}}(nothing)
@@ -233,21 +235,22 @@ Integrate the DAE `problem.dae(Δt)` with `SymmetricProjection(basic)` at step s
 the projection parameter `R∞`, or with the default where `R∞` is `nothing`, and take the error
 `problem.error(sol, Δt)`. The keywords go to the integrator, as options of its solver. Return
 the fields of `outcome` and the field `weight`, the factor of the second projection weight that
-the method holds.
+the integrator uses. For the default this is the parameter after the integrator has resolved it
+for the problem, not R(∞) of the method.
 """
 function measure(problem, basic, R∞, Δt; options...)
     dae = problem.dae(Δt)
-    method = isnothing(R∞) ? SymmetricProjection(basic) :
-             SymmetricProjection(basic; R∞ = R∞)
+    projected = isnothing(R∞) ? SymmetricProjection(basic) :
+                SymmetricProjection(basic; R∞ = R∞)
 
     SOLVER_FAILURE[] = nothing
     MULTIPLIER[] = 0.0
     logger = HermiteWarningCounter(current_logger())
-    sol = with_logger(logger) do
-        integrate(GeometricIntegrator(dae, method; options...))
-    end
+    integrator = GeometricIntegrator(dae, projected; options...)
+    sol = with_logger(() -> integrate(integrator), logger)
+    weights = projection(method(integrator)).RU
 
-    (weight = method.projection.RU[2] / method.projection.RU[1],
+    (weight = weights[2] / weights[1],
         outcome(dae, sol, s -> problem.error(s, Δt), SOLVER_FAILURE[], MULTIPLIER[],
             logger.count)...)
 end

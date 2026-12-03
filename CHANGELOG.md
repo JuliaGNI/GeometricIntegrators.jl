@@ -59,7 +59,7 @@ remain a gap.
   now state the parameter and the reason.
 
 * **On a `DAEProblem`, `SymmetricProjection` and `MidpointProjection` of a Runge-Kutta method
-  with a finite R(∞) use the parameter 1 unless `R∞` is given** (#293). A tableau with an
+  with a finite R(∞) use the parameter 1 unless `R∞` is given** (#293, K35). A tableau with an
   infinite R(∞), such as RK4 or Lobatto III, still throws when the method is built and needs
   `R∞` on every problem. The Runge-Kutta step on a `DAEProblem` evaluates only the vector field
   `v`, not the multiplier, so the projection is Hairer's for an ODE on a manifold, with the same
@@ -67,8 +67,9 @@ remain a gap.
   and Murua (Numer. Math. 97, 2004, Eq. (28)) belongs to a step whose stages carry the
   multiplier. With R(∞) = −1 and a term `u` that does not depend on the state, the two
   corrections cancel: on `LotkaVolterra2d.daeproblem`, whose projection alone moves the
-  velocity, Gauss(1) and Gauss(3) left the state at its initial value, with an error of 0.69 at
-  Δt = 0.1 and 0.05. With 1 they converge with order 2 (errors 5.7e-3 and 1.4e-3).
+  velocity, Gauss(1) and Gauss(3) left the state at its initial value, with a relative error of
+  0.742 at every step size of `scripts/projection_weight_dae.jl`. With 1 they converge with
+  order 2 (errors 5.8e-3 at Δt = 0.1 and 9.2e-5 at Δt = 0.0125).
 
   The integrator decides the parameter when it is built, also from a method passed as the
   keyword `method`: the method keeps R(∞) and records that it was not given, so `show` and the
@@ -144,14 +145,17 @@ remain a gap.
   `projection_parameter`, the rule for a partitioned tableau, the cases that throw an
   `ArgumentError`, and the keyword `R∞`; it no longer states |R(∞)| = 1, which fails for
   Lobatto III, IIIC and IIIC̄. `scripts/projection_weight_dae.jl` integrates two DAEs with
-  `SymmetricProjection` of Gauss(1) and Gauss(3), with `R∞ = 1` and with the default -1, at four
-  step sizes each, and prints one table per DAE. The projection does not store λ in the solution,
-  so the script reads λ from the nonlinear solver after each step.
+  `SymmetricProjection` of Gauss(1) and Gauss(3), with `R∞ = 1`, with `R∞ = -1` and with the
+  default, at four step sizes each, and prints one table per DAE. Each row names the parameter
+  that the integrator uses, which for the default on a DAE is 1 (see the entry on #293 above).
+  The projection does not store λ in the solution, so the script reads λ from the nonlinear
+  solver after each step.
 
-  On the harmonic-oscillator DAE of the projection tests, both weights give the observed orders
-  2.00 and 5.98–6.00 and the same errors to three digits, because the Gauss methods conserve the
-  quadratic energy that this DAE constrains: the multiplier λ stays below 2e-13 with `R∞ = 1` and
-  below 2e-10 with the default, so the weight has no effect on this problem.
+  The rows of the default equal those of `R∞ = 1` in every printed digit on both DAEs. On the
+  harmonic-oscillator DAE of the projection tests, both weights give the observed orders 2.00 and
+  5.98–6.00 and the same errors to three digits, because the Gauss methods conserve the quadratic
+  energy that this DAE constrains: the multiplier λ stays below 2e-13 with `R∞ = 1` and below
+  2e-10 with `R∞ = -1`, so the weight has no effect on this problem.
 
   On `LotkaVolterra2d.daeproblem`, whose constraint v = v(q) is not quadratic, the script passes
   the initial multiplier `zeros(2)`: with the default of the problem in GeometricProblems 0.10.2,
@@ -162,11 +166,11 @@ remain a gap.
   method integrates exactly, so the rows of Gauss(1) and Gauss(3) measure the projection only.
   With `R∞ = 1`, Gauss(1) and Gauss(3) give the same q to within 3e-15, the observed orders
   1.98–2.00, and relative errors of q from 5.8e-3 at Δt = 0.1 to 9.2e-5 at Δt = 0.0125. With
-  the default -1, q stays within 2.3e-16 of its initial value in every run of either method, so
+  `R∞ = -1`, q stays within 2.3e-16 of its initial value in every run of either method, so
   the relative error is 0.742 at every step size, and max |λ| is 4/Δt to four digits (40 at
   Δt = 0.1, 320 at Δt = 0.0125). In six of these eight runs the Hermite extrapolation warns that
   the last two points of its history are identical, 32 to 312 times per run; the script counts
-  these warnings per run and does not print them. No change to the defaults.
+  these warnings per run and does not print them.
 
 ### Tests
 
