@@ -280,6 +280,21 @@ function print_table(io, problem, methods = problem.methods; options...)
     errors
 end
 
+"""
+Print to `io` the largest relative difference `d` between the two references and its ratio to
+the smallest of `errors`, or a note where `errors` holds no converged error.
+"""
+function print_reference(io, d, errors)
+    @printf(io, "\nreference at Δt/%d against Δt/%d: largest relative difference %.3e,",
+        LV_REFINE, 2LV_REFINE, d)
+    if isempty(errors)
+        println(io, " no converged error to compare with")
+    else
+        @printf(io, " %.3e of the smallest error %.3e\n", d / minimum(errors),
+            minimum(errors))
+    end
+end
+
 function main()
     commit = readchomp(Cmd(`git rev-parse --short HEAD`; dir = @__DIR__))
     dirty = isempty(readchomp(Cmd(`git status --porcelain`; dir = @__DIR__))) ? "" :
@@ -291,11 +306,7 @@ function main()
         errors = print_table(stdout, problem)
         if problem === LOTKA_VOLTERRA
             steps = unique(vcat((m.steps for m in problem.methods)...))
-            d = reference_difference(steps)
-            @printf("\nreference at Δt/%d against Δt/%d: largest relative difference %.3e,",
-                LV_REFINE, 2LV_REFINE, d)
-            @printf(" %.3e of the smallest error %.3e\n", d / minimum(errors),
-                minimum(errors))
+            print_reference(stdout, reference_difference(steps), errors)
         end
     end
     println()
