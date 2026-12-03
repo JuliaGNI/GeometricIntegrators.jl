@@ -115,6 +115,36 @@ remain a gap.
   was wrong: HPARK reads no projection parameter, `SPARKVPRK` ignores its keyword `R∞`, and R(∞)
   of Gauss(2) is +1. No change to the coefficients or to the results.
 
+* **The manual states how the projections get their parameter R(∞), and a script measures the
+  weight on two DAEs.** The section "Projection Methods" of the VPRK page states that the
+  symmetric, midpoint and symplectic projections compute R(∞) of the tableau with
+  `projection_parameter`, the rule for a partitioned tableau, the cases that throw an
+  `ArgumentError`, and the keyword `R∞`; it no longer states |R(∞)| = 1, which fails for
+  Lobatto III, IIIC and IIIC̄. `scripts/projection_weight_dae.jl` integrates two DAEs with
+  `SymmetricProjection` of Gauss(1) and Gauss(3), with `R∞ = 1` and with the default -1, at four
+  step sizes each, and prints one table per DAE. The projection does not store λ in the solution,
+  so the script reads λ from the nonlinear solver after each step.
+
+  On the harmonic-oscillator DAE of the projection tests, both weights give the observed orders
+  2.00 and 5.98–6.00 and the same errors to three digits, because the Gauss methods conserve the
+  quadratic energy that this DAE constrains: the multiplier λ stays below 2e-13 with `R∞ = 1` and
+  below 2e-10 with the default, so the weight has no effect on this problem.
+
+  On `LotkaVolterra2d.daeproblem`, whose constraint v = v(q) is not quadratic, the script passes
+  the initial multiplier `zeros(2)`: with the default of the problem in GeometricProblems 0.10.2,
+  which has the four components of the state, both methods throw a `SingularException` at
+  Δt = 0.1 with either weight. The reference is Gauss(4) on `LotkaVolterra2d.odeproblem` at 1/8
+  of the step size; it differs from the one at 1/16 by at most 5.5e-15, relative, over the step
+  sizes of the table. The vector field of this DAE is (v, 0), which every consistent Runge-Kutta
+  method integrates exactly, so the rows of Gauss(1) and Gauss(3) measure the projection only.
+  With `R∞ = 1`, Gauss(1) and Gauss(3) give the same q to within 3e-15, the observed orders
+  1.98–2.00, and relative errors of q from 5.8e-3 at Δt = 0.1 to 9.2e-5 at Δt = 0.0125. With
+  the default -1, q stays within 2.3e-16 of its initial value in every run of either method, so
+  the relative error is 0.742 at every step size, and max |λ| is 4/Δt to four digits (40 at
+  Δt = 0.1, 320 at Δt = 0.0125). In six of these eight runs the Hermite extrapolation warns that
+  the last two points of its history are identical, 32 to 312 times per run; the script counts
+  these warnings per run and does not print them. No change to the defaults.
+
 ### Tests
 
 * **The projection parameter of the Gauss tableaus is tested in `Float16` and `Float32`.**
