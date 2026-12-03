@@ -124,8 +124,10 @@ remain a gap.
   tests with `SymmetricProjection` of Gauss(1) and Gauss(3), with `R∞ = 1` and with the default
   -1, at four step sizes each. Both weights give the observed orders 2.00 and 5.98–6.00 and the
   same errors to three digits, because the Gauss methods conserve the quadratic energy that this
-  DAE constrains: the multiplier λ is zero at every step, so the weight has no effect on this
-  problem. No change to the defaults.
+  DAE constrains: the multiplier λ stays below 2e-13 with `R∞ = 1` and below 2e-10 with the
+  default, so the weight has no effect on this problem. The projection does not store λ in the
+  solution, so the script reads λ from the nonlinear solver after each step. No change to the
+  defaults.
 
 ### Tests
 

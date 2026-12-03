@@ -508,3 +508,25 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   change no coefficient of the tableau.
 - kind: dead code
 - found: #289
+
+### K33 · The symmetric and midpoint projections do not store the multiplier λ in the solution
+
+- location: `src/projections/symmetric_projection.jl:206`, and `midpoint_projection.jl:201`
+- evidence: `update!` of either projection writes no λ into `sol`, so the λ of the solution
+  stays at its initial zero. For `int = GeometricIntegrator(daeproblem(),
+  SymmetricProjection(RK4(); R∞ = 1))` of `GeometricProblems.HarmonicOscillator`,
+  `integrate(int).λ` is zero at every step, while `cache(int).λ` after the last step is
+  `[1.2503693215654518e-8]`. Measured for the symmetric projection; the midpoint projection has
+  the same `update!`, read and not run.
+- kind: defect
+- found: 2026-12-03
+
+### K34 · `SymmetricProjection(RadauIIA(2))` on a `DAEProblem` throws a `DimensionMismatch`
+
+- location: `src/projections/common.jl:45`
+- evidence: `integrate(daeproblem(), SymmetricProjection(RadauIIA(2)))` of
+  `GeometricProblems.HarmonicOscillator` throws "DimensionMismatch: array could not be broadcast
+  to match destination" from `_copy_parent_nlsolution!`, which copies the initial guess of the
+  parent method into the parent part of the solution vector of the projection.
+- kind: defect
+- found: 2026-12-03

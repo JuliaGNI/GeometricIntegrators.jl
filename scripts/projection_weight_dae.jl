@@ -12,7 +12,10 @@
 #
 # For each method and weight it prints, per step size Δt, the relative maximum error of q against
 # the exact solution on the same time grid, the observed order between consecutive step sizes,
-# the maximum constraint residual |ϕ| over the run, and the maximum |λ| of the multiplier.
+# the maximum constraint residual |ϕ| over the run, and the maximum |λ| of the multiplier of the
+# projection over the steps of the run. The projection does not write λ into the solution, whose
+# λ stays zero, so the script reads λ from the solution vector of the nonlinear solver after
+# each projection step.
 #
 # The step sizes halve in turn. Gauss(1) starts at the step size of the test, Δt = 0.1; Gauss(3)
 # starts at Δt = 1, so that its error stays above the round-off level of about 1e-14 down to the
@@ -23,7 +26,8 @@
 # The tolerances of the solver are the defaults.
 
 using GeometricIntegrators
-using GeometricIntegrators.Integrators: SymmetricProjectionIntegrator
+using GeometricIntegrators.Integrators: SymmetricProjectionIntegrator, cache, nlsolution,
+                                        split_nlsolution
 using GeometricIntegratorsBase
 using GeometricProblems.HarmonicOscillator
 using Printf
@@ -31,8 +35,8 @@ using RungeKutta
 using SimpleSolvers
 
 const METHODS = [
-    (name = "Gauss(1)", stages = 1, steps = 0.1 ./ 2 .^ (0:3)),
-    (name = "Gauss(3)", stages = 3, steps = 1.0 ./ 2 .^ (0:3))
+    (name = "Gauss(1)", method = Gauss(1), steps = 0.1 ./ 2 .^ (0:3)),
+    (name = "Gauss(3)", method = Gauss(3), steps = 1.0 ./ 2 .^ (0:3))
 ]
 
 # The weights: `nothing` leaves the keyword out, so the projection takes its default.
@@ -41,10 +45,18 @@ const WEIGHTS = [1, nothing]
 # The status of the first projection step that does not converge in the current run.
 const SOLVER_FAILURE = Ref{Union{Nothing, String}}(nothing)
 
-function GeometricIntegratorsBase.check_solver_status(status, ::SymmetricProjectionIntegrator)
+# The maximum |λ| of the projection over the steps of the current run.
+const MULTIPLIER = Ref(0.0)
+
+function GeometricIntegratorsBase.check_solver_status(
+        status, int::SymmetricProjectionIntegrator)
     if !SimpleSolvers.isconverged(status) && isnothing(SOLVER_FAILURE[])
         SOLVER_FAILURE[] = replace(sprint(show, status), "\n" => " ")
     end
+    # the solution vector of the projection holds the projected q, then λ
+    _, x̃ = split_nlsolution(nlsolution(int), int)
+    λ = @view x̃[(ndims(cache(int)) + 1):end]
+    MULTIPLIER[] = max(MULTIPLIER[], maximum(abs, λ))
     return status
 end
 
@@ -73,37 +85,37 @@ end
 """
 The outcome of the run `sol` of `problem`: its number of steps, whether it converged, the
 message of a run that did not, and for a run that did, the relative maximum error of q against
-`reference`, the maximum constraint residual and the maximum |λ|. `failure` is the status of the
-solver at the first step that did not converge, or `nothing`.
+`reference`, the maximum constraint residual and `multiplier`, the maximum |λ| of the run.
+`failure` is the status of the solver at the first step that did not converge, or `nothing`.
 """
-function outcome(problem, sol, reference, failure)
+function outcome(problem, sol, reference, failure, multiplier)
     message = something(failure,
         all(n -> all(isfinite, sol.q[n]), eachindex(sol.t)) ? "" : "non-finite solution")
     converged = isempty(message)
     (steps = ntime(sol), converged = converged, message = message,
         error = converged ? relative_maximum_error(sol.q, reference.q) : NaN,
         residual = converged ? constraint_residual(problem, sol) : NaN,
-        multiplier = converged ? maximum(n -> maximum(abs, sol.λ[n]), eachindex(sol.t)) :
-                     NaN)
+        multiplier = converged ? multiplier : NaN)
 end
 
 """
-Integrate the DAE with `SymmetricProjection(Gauss(stages))` at step size `Δt`, with the
-projection parameter `R∞`, or with the default where `R∞` is `nothing`. The keywords go to the
-integrator, as options of its solver. `weight` is the factor of the second projection weight
-that the method holds.
+Integrate the DAE with `SymmetricProjection(basic)` at step size `Δt`, with the projection
+parameter `R∞`, or with the default where `R∞` is `nothing`. The keywords go to the integrator,
+as options of its solver. `weight` is the factor of the second projection weight that the method
+holds.
 """
-function measure(stages, R∞, Δt; options...)
+function measure(basic, R∞, Δt; options...)
     problem = daeproblem(timestep = Δt)
     reference = exact_solution(odeproblem(timestep = Δt))
-    method = isnothing(R∞) ? SymmetricProjection(Gauss(stages)) :
-             SymmetricProjection(Gauss(stages); R∞ = R∞)
+    method = isnothing(R∞) ? SymmetricProjection(basic) :
+             SymmetricProjection(basic; R∞ = R∞)
 
     SOLVER_FAILURE[] = nothing
+    MULTIPLIER[] = 0.0
     sol = integrate(GeometricIntegrator(problem, method; options...))
 
     (weight = method.projection.RU[2] / method.projection.RU[1],
-        outcome(problem, sol, reference, SOLVER_FAILURE[])...)
+        outcome(problem, sol, reference, SOLVER_FAILURE[], MULTIPLIER[])...)
 end
 
 function print_table(io, methods = METHODS; options...)
@@ -112,7 +124,7 @@ function print_table(io, methods = METHODS; options...)
     println(io, "-"^91)
     for m in methods, R∞ in WEIGHTS
 
-        runs = [measure(m.stages, R∞, Δt; options...) for Δt in m.steps]
+        runs = [measure(m.method, R∞, Δt; options...) for Δt in m.steps]
         orders = observed_orders(m.steps, [r.error for r in runs])
         for (Δt, r, o) in zip(m.steps, runs, orders)
             label = @sprintf("R∞ = %g%s", r.weight, isnothing(R∞) ? " (default)" : "")
