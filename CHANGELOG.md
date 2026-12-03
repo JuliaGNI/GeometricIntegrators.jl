@@ -88,9 +88,13 @@ remain a gap.
 
 ### Compatibility
 
-* RungeKutta 0.7 is required, where 0.6.4 was the floor: 0.7 has
+* RungeKutta 0.7.1 is required, where 0.6.4 was the floor: 0.7 has
   `RungeKutta.stability_at_infinity`, which the projections above call, and its `order` of a
-  Lobatto IIIF, IIIF̄ or IIIG method instance agrees with `order` of its type. The PrettyTables
+  Lobatto IIIF, IIIF̄ or IIIG method instance agrees with `order` of its type. With 0.7.0,
+  `stability_at_infinity` of a Gauss tableau in `Float16` or `Float32` can return the wrong sign:
+  it counts the small leading coefficients of the stability function as zero, so the projection
+  parameter of `TableauGauss(Float16, 3)` is 1.001 and that of `TableauGauss(Float32, 6)` is
+  -1.0000007, where R(∞) is (-1)^s. 0.7.1 keeps these coefficients. The PrettyTables
   floor rises from 3.0.0 to 3.0.9, the floor of RungeKutta 0.7, so that the lowest versions
   resolve together.
 
@@ -112,6 +116,12 @@ remain a gap.
   of Gauss(2) is +1. No change to the coefficients or to the results.
 
 ### Tests
+
+* **The projection parameter of the Gauss tableaus is tested in `Float16` and `Float32`.**
+  `test/projections/projections_tests.jl` asserts that `projection_parameter(TableauGauss(T, s))`
+  is of type `T`, has the sign (-1)^s and lies within `sqrt(eps(T))` of (-1)^s, for `Float16` with
+  s = 1 to 4 and `Float32` with s = 1 to 6. With RungeKutta 0.7.0 the cases `Float16`, s = 3, and
+  `Float32`, s = 6, fail. No change to `src/`.
 
 * **The order of `SPARKGLVPRK(s)` and `TableauHPARKGLRK(s)` is asserted for s = 2, 3, 4.**
   `test/verification/spark_convergence_tests.jl` asserts order 2 at s = 2, where the two cases
