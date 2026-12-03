@@ -2,9 +2,9 @@
     MidpointProjection(R∞ = 1)
     MidpointProjection(method; R∞)
 
-The midpoint projection with the projection parameter `R∞`. The default of the parameter is
-that of [`SymmetricProjection`](@ref): R(∞) of the method's tableau on an `IODEProblem` or an
-`LODEProblem`, and 1 on a `DAEProblem`.
+The midpoint projection with the projection parameter `R∞`. For a Runge-Kutta, partitioned
+Runge-Kutta or VPRK `method`, the parameter defaults as for [`SymmetricProjection`](@ref): to
+R(∞) of the method's tableau on an `IODEProblem` or an `LODEProblem`, and to 1 on a `DAEProblem`.
 """
 struct MidpointProjection{DT} <: ProjectionMethod
     RU::Vector{DT}

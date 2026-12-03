@@ -76,8 +76,9 @@ remain a gap.
   problem. On an `IODEProblem` and an `LODEProblem` the default stays R(∞). Results change on a
   `DAEProblem` for every tableau with R(∞) ≠ 1, such as Gauss with odd s. On the harmonic
   oscillator, whose quadratic energy constraint the Gauss methods conserve, both parameters give
-  the same errors to round-off (at Δt = 0.1, Gauss(1) 2.515e-4 with both; Gauss(3) 7.5e-13 and
-  7.8e-13), and the existing projection tests pass unchanged. `SymmetricProjection` and
+  the same errors to round-off (at Δt = 0.1, Gauss(1) 2.515e-4 with both; Gauss(3) 7.5e-13,
+  except 7.8e-13 for `MidpointProjection` with R(∞)), and the existing projection tests pass
+  unchanged. `SymmetricProjection` and
   `MidpointProjection` have docstrings that state the default.
 
 ### Fixes
