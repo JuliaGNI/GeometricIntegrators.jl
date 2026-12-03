@@ -28,9 +28,10 @@ end
 # doi:10.1007/s00211-003-0499-0, Eq. (28)) belongs to a step whose stages carry the algebraic
 # variable. With R(∞) = -1 and a multiplier term u that does not depend on the state, the two
 # corrections cancel, and a state that only the projection moves does not move.
-function resolve_projection(::DAEProblem, method::ProjectedMethod{<:SymmetricProjection})
-    projection(method).defaulted ? ProjectedMethod(SymmetricProjection(1), parent(method)) :
-    method
+function resolve_projection(
+        ::DAEProblem, method::ProjectedMethod{<:SymmetricProjection{DT}}) where {DT}
+    projection(method).defaulted ?
+    ProjectedMethod(SymmetricProjection(one(DT)), parent(method)) : method
 end
 
 const SymmetricProjectionIntegrator{PT} = ProjectionIntegrator{

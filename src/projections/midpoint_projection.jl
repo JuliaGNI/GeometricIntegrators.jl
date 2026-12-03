@@ -20,9 +20,10 @@ end
 
 # On a `DAEProblem` a defaulted parameter is 1, for the reason given at the `resolve_projection`
 # method of `SymmetricProjection`.
-function resolve_projection(::DAEProblem, method::ProjectedMethod{<:MidpointProjection})
-    projection(method).defaulted ? ProjectedMethod(MidpointProjection(1), parent(method)) :
-    method
+function resolve_projection(
+        ::DAEProblem, method::ProjectedMethod{<:MidpointProjection{DT}}) where {DT}
+    projection(method).defaulted ?
+    ProjectedMethod(MidpointProjection(one(DT)), parent(method)) : method
 end
 
 const MidpointProjectionIntegrator{PT} = ProjectionIntegrator{
