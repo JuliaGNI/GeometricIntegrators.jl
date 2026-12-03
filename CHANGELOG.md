@@ -115,6 +115,18 @@ remain a gap.
   was wrong: HPARK reads no projection parameter, `SPARKVPRK` ignores its keyword `R∞`, and R(∞)
   of Gauss(2) is +1. No change to the coefficients or to the results.
 
+* **The manual states how the projections get their parameter R(∞), and a script measures the
+  weight on a DAE.** The section "Projection Methods" of the VPRK page states that the symmetric,
+  midpoint and symplectic projections compute R(∞) of the tableau with `projection_parameter`,
+  the rule for a partitioned tableau, the cases that throw an `ArgumentError`, and the keyword
+  `R∞`; it no longer states |R(∞)| = 1, which fails for Lobatto III, IIIC and IIIC̄.
+  `scripts/projection_weight_dae.jl` integrates the harmonic-oscillator DAE of the projection
+  tests with `SymmetricProjection` of Gauss(1) and Gauss(3), with `R∞ = 1` and with the default
+  -1, at four step sizes each. Both weights give the observed orders 2.00 and 5.98–6.00 and the
+  same errors to three digits, because the Gauss methods conserve the quadratic energy that this
+  DAE constrains: the multiplier λ is zero at every step, so the weight has no effect on this
+  problem. No change to the defaults.
+
 ### Tests
 
 * **The projection parameter of the Gauss tableaus is tested in `Float16` and `Float32`.**
