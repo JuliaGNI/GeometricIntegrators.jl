@@ -1,12 +1,25 @@
-# `defaulted` as for `SymmetricProjection`.
+"""
+    MidpointProjection(R∞ = 1)
+    MidpointProjection(method; R∞)
+
+The midpoint projection with the projection parameter `R∞`. The default of the parameter is
+that of [`SymmetricProjection`](@ref): R(∞) of the method's tableau on an `IODEProblem` or an
+`LODEProblem`, and 1 on a `DAEProblem`.
+"""
 struct MidpointProjection{DT} <: ProjectionMethod
     RU::Vector{DT}
     RG::Vector{DT}
+    # true when the parameter is R(∞) of the tableau, not a value the caller gave
     defaulted::Bool
 
-    function MidpointProjection(R∞ = 1; defaulted = false)
+    function MidpointProjection(R∞ = 1)
         DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
-        new{DT}(RU, RG, defaulted)
+        new{DT}(RU, RG, false)
+    end
+
+    function MidpointProjection(R∞, ::TableauParameter)
+        DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
+        new{DT}(RU, RG, true)
     end
 end
 
@@ -14,7 +27,7 @@ MidpointProjection(method::GeometricMethod) = ProjectedMethod(MidpointProjection
 function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod}; R∞ = nothing)
     isnothing(R∞) ?
     ProjectedMethod(
-        MidpointProjection(projection_parameter(tableau(method)); defaulted = true), method) :
+        MidpointProjection(projection_parameter(tableau(method)), TableauParameter()), method) :
     ProjectedMethod(MidpointProjection(R∞), method)
 end
 

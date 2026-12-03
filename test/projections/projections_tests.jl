@@ -289,6 +289,9 @@ end
         @test weights(iodeproblem(), P(VPRKGauss(s)))≈[1 // 2, (-1)^s / 2] atol=32eps()
         # an explicit parameter is kept
         @test weights(lvdae(0.1), P(Gauss(s); R∞ = -1)) == [1 // 2, -1 // 2]
+        # a method passed as the keyword `method` is resolved too
+        @test projection(integrator_method(GeometricIntegrator(
+            lvdae(0.1), P(Gauss(s)); method = P(Gauss(s))))).RU == [1 // 2, 1 // 2]
 
         # the default converges with order 2 (measured 1.987, errors 5.7e-3 and 1.4e-3); the
         # stationary run has the error of q₀, 0.69, at every step size

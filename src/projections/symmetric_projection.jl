@@ -1,13 +1,27 @@
-# `defaulted` is true when the parameter is the R(∞) of the method's tableau rather than a value
-# the caller gave; `resolve_projection` replaces such a parameter by 1 on a `DAEProblem`.
+"""
+    SymmetricProjection(R∞ = 1)
+    SymmetricProjection(method; R∞)
+
+The symmetric projection with the projection parameter `R∞`. For a Runge-Kutta, partitioned
+Runge-Kutta or VPRK `method`, the parameter defaults to R(∞) of the method's tableau on an
+`IODEProblem` or an `LODEProblem`, and to 1 on a `DAEProblem`. The integrator picks the value
+when it is built, so before that the weights of the method show R(∞). A parameter given as `R∞`
+is used on every problem.
+"""
 struct SymmetricProjection{DT} <: ProjectionMethod
     RU::Vector{DT}
     RG::Vector{DT}
+    # true when the parameter is R(∞) of the tableau, not a value the caller gave
     defaulted::Bool
 
-    function SymmetricProjection(R∞ = 1; defaulted = false)
+    function SymmetricProjection(R∞ = 1)
         DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
-        new{DT}(RU, RG, defaulted)
+        new{DT}(RU, RG, false)
+    end
+
+    function SymmetricProjection(R∞, ::TableauParameter)
+        DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
+        new{DT}(RU, RG, true)
     end
 end
 
@@ -17,7 +31,7 @@ end
 function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod}; R∞ = nothing)
     isnothing(R∞) ?
     ProjectedMethod(
-        SymmetricProjection(projection_parameter(tableau(method)); defaulted = true), method) :
+        SymmetricProjection(projection_parameter(tableau(method)), TableauParameter()), method) :
     ProjectedMethod(SymmetricProjection(R∞), method)
 end
 

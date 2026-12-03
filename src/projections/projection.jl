@@ -49,10 +49,12 @@ function ProjectionIntegrator(
         solvermethod::SolverMethod,
         iguess::Union{InitialGuess, Extrapolation},
         subint::AbstractIntegrator;
-        method = resolve_projection(problem, initmethod(projectionmethod)),
-        caches = CacheDict(problem, method),
+        method = initmethod(projectionmethod),
+        caches = nothing,
         options...
 )
+    method = resolve_projection(problem, method)
+    caches = something(caches, CacheDict(problem, method))
     solver = initsolver(solvermethod, method, caches;
         (isempty(options) ? default_options(projectionmethod, problem) : options)...)
     ProjectionIntegrator(problem, method, caches, solver, iguess, subint)

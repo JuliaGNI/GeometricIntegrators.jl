@@ -61,21 +61,24 @@ remain a gap.
 * **On a `DAEProblem`, `SymmetricProjection` and `MidpointProjection` of a Runge-Kutta method
   with a finite R(∞) use the parameter 1 unless `R∞` is given** (#293). A tableau with an
   infinite R(∞), such as RK4 or Lobatto III, still throws when the method is built and needs
-  `R∞` on every problem, because the default is computed before the problem is known. The
-  Runge-Kutta step on a `DAEProblem` evaluates only the vector field `v`, not the multiplier, so
-  the projection is Hairer's for an ODE on a manifold, with the same multiplier at both ends
-  (BIT 40, 2000, Eqs. (2.1)–(2.3)). The weight R(∞) of Chan, Chartier and Murua (Numer. Math. 97, 2004, Eq. (28)) belongs to a step
-  whose stages carry the multiplier. With R(∞) = −1 and a term `u` that does not depend on the
-  state, the two corrections cancel: on `LotkaVolterra2d.daeproblem`, whose projection alone moves
-  the velocity, Gauss(1) and Gauss(3) left the state at its initial value, with an error of 0.69
-  at Δt = 0.1 and 0.05. With 1 they converge with order 2 (errors 5.7e-3 and 1.4e-3). The
-  integrator decides the parameter when it is built: the method keeps R(∞) and records that it
-  was not given, and an explicit `R∞` is used as given on every problem. On an `IODEProblem` and
-  an `LODEProblem` the default stays R(∞). Results change on a `DAEProblem` for every tableau
-  with R(∞) ≠ 1, such as Gauss with odd s. On the harmonic oscillator, whose quadratic energy
-  constraint the Gauss methods conserve, both parameters give the same errors to round-off
-  (Gauss(1) identical, 2.795e-4 at Δt = 0.1; Gauss(3) about 1e-12 and below), and the existing
-  projection tests pass unchanged.
+  `R∞` on every problem. The Runge-Kutta step on a `DAEProblem` evaluates only the vector field
+  `v`, not the multiplier, so the projection is Hairer's for an ODE on a manifold, with the same
+  multiplier at both ends (BIT 40, 2000, Eqs. (2.1)–(2.3)). The weight R(∞) of Chan, Chartier
+  and Murua (Numer. Math. 97, 2004, Eq. (28)) belongs to a step whose stages carry the
+  multiplier. With R(∞) = −1 and a term `u` that does not depend on the state, the two
+  corrections cancel: on `LotkaVolterra2d.daeproblem`, whose projection alone moves the
+  velocity, Gauss(1) and Gauss(3) left the state at its initial value, with an error of 0.69 at
+  Δt = 0.1 and 0.05. With 1 they converge with order 2 (errors 5.7e-3 and 1.4e-3).
+
+  The integrator decides the parameter when it is built, also from a method passed as the
+  keyword `method`: the method keeps R(∞) and records that it was not given, so `show` and the
+  weights of the method give R(∞) until then. An explicit `R∞` is used as given on every
+  problem. On an `IODEProblem` and an `LODEProblem` the default stays R(∞). Results change on a
+  `DAEProblem` for every tableau with R(∞) ≠ 1, such as Gauss with odd s. On the harmonic
+  oscillator, whose quadratic energy constraint the Gauss methods conserve, both parameters give
+  the same errors to round-off (at Δt = 0.1, Gauss(1) 2.515e-4 with both; Gauss(3) 7.5e-13 and
+  7.8e-13), and the existing projection tests pass unchanged. `SymmetricProjection` and
+  `MidpointProjection` have docstrings that state the default.
 
 ### Fixes
 
