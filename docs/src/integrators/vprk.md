@@ -447,6 +447,7 @@ For the methods we are interested in, namely Runge-Kutta methods, the stability 
 For a partitioned tableau, the parameter is $R(\infty)$ of the tableau of $q$, and $R(\infty)$ of the tableau of $p$ must agree with it, within `32 * eps(T)` for a floating-point element type `T` and exactly for any other element type.
 `projection_parameter` throws an `ArgumentError` where $R(\infty)$ of the tableau, or of the tableau of $q$ of a partitioned tableau, is not finite, as for Lobatto III, Lobatto IIIC̄ and the explicit tableaus, and where the two values of a partitioned tableau differ, as for Lobatto IIIC-IIIC̄.
 `SymplecticProjection` also throws an `ArgumentError` for a parameter of zero, computed or passed, as for a partitioned Lobatto IIIC method, because the Lagrange multiplier then drops out of the equations of the projection; the symmetric and midpoint projections accept zero.
+It counts as zero every parameter with `abs(R∞) ≤ 32 * eps(T)` for a floating-point element type `T` of the tableau, whatever the type of a passed value, and only `R∞ == 0` for any other element type, so that a `Float32` tableau rejects `R∞ = 1e-6`.
 In these cases, or to use another value, pass the parameter as the keyword `R∞`, as in `SymmetricProjection(RK4(); R∞ = 1)`; `VPRKpSymmetric`, `VPRKpMidpoint` and `VPRKpSymplectic` pass the keyword to the projection.
 The symmetric and midpoint projections of any other method use the parameter 1.
 
