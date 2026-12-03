@@ -62,7 +62,7 @@ end
 
 """
 The observed order between each step size and the one before it; `NaN` for the first step size
-and where either error is not finite.
+and where either error is `NaN`, as for a run that does not converge.
 """
 function observed_orders(steps, errors)
     [n == firstindex(errors) ? NaN :
