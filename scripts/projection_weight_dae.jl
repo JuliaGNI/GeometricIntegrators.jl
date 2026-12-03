@@ -16,14 +16,16 @@
 #    down to the smallest step size.
 #
 # 2. The Lotka-Volterra DAE (`GeometricProblems.LotkaVolterra2d.daeproblem`), whose state is
-#    (q, v) with q̇ = v, v̇ = λ and the constraint v = v(q), which is not quadratic. The script
-#    passes the initial multiplier λ₀ = zeros(2), one component per constraint: the default λ₀
-#    of the problem has the four components of the state, and the projection then throws a
-#    `SingularException`. No exact solution exists. The reference is q of
-#    `LotkaVolterra2d.odeproblem` with the same initial q, integrated with Gauss(4) at 1/8 of the
-#    step size of the row and sampled at every 8th point. Below the table the script prints the
-#    largest relative difference between this reference and one at 1/16 of the step size, over
-#    the step sizes of the table. Both methods start at Δt = 0.1.
+#    (q, v) with q̇ = v, v̇ = λ and the constraint v = v(q), which is not quadratic. The vector
+#    field (v, 0) without the multiplier is integrated exactly by every consistent Runge-Kutta
+#    method, so the rows of Gauss(1) and Gauss(3) measure the projection only. The script
+#    passes the initial multiplier λ₀ = zeros(2), one component per constraint: in
+#    GeometricProblems 0.10.2 the default λ₀ of the problem has the four components of the
+#    state, and the projection then throws a `SingularException`. No exact solution exists. The
+#    reference is q of `LotkaVolterra2d.odeproblem` with the same initial q, integrated with
+#    Gauss(4) at 1/8 of the step size of the row and sampled at every 8th point. Below the table
+#    the script prints the largest relative difference between this reference and one at 1/16 of
+#    the step size, over the step sizes of the table. Both methods start at Δt = 0.1.
 #
 # For each method and weight the tables print, per step size Δt, the relative maximum error of q
 # against the reference on the same time grid (of the first two components of the state for
@@ -216,7 +218,7 @@ constraint residual and `multiplier`, the maximum |λ| of the run. `failure` is 
 solver at the first step that did not converge, or `nothing`. `warnings` is the number of
 Hermite warnings of the run.
 """
-function outcome(problem, sol, error, failure, multiplier, warnings = 0)
+function outcome(problem, sol, error, failure, multiplier, warnings)
     message = something(failure,
         all(n -> all(isfinite, sol.q[n]), eachindex(sol.t)) ? "" : "non-finite solution")
     converged = isempty(message)
@@ -229,8 +231,9 @@ end
 """
 Integrate the DAE `problem.dae(Δt)` with `SymmetricProjection(basic)` at step size `Δt`, with
 the projection parameter `R∞`, or with the default where `R∞` is `nothing`, and take the error
-`problem.error(sol, Δt)`. The keywords go to the integrator, as options of its solver. `weight`
-is the factor of the second projection weight that the method holds.
+`problem.error(sol, Δt)`. The keywords go to the integrator, as options of its solver. Return
+the fields of `outcome` and the field `weight`, the factor of the second projection weight that
+the method holds.
 """
 function measure(problem, basic, R∞, Δt; options...)
     dae = problem.dae(Δt)

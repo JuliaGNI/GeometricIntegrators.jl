@@ -131,10 +131,12 @@ remain a gap.
   below 2e-10 with the default, so the weight has no effect on this problem.
 
   On `LotkaVolterra2d.daeproblem`, whose constraint v = v(q) is not quadratic, the script passes
-  the initial multiplier `zeros(2)`: with the default of the problem, which has the four
-  components of the state, both methods throw a `SingularException` at Δt = 0.1 with either
-  weight. The reference is Gauss(4) on `LotkaVolterra2d.odeproblem` at 1/8 of the step size; it
-  differs from the one at 1/16 by at most 5.5e-15, relative, over the step sizes of the table.
+  the initial multiplier `zeros(2)`: with the default of the problem in GeometricProblems 0.10.2,
+  which has the four components of the state, both methods throw a `SingularException` at
+  Δt = 0.1 with either weight. The reference is Gauss(4) on `LotkaVolterra2d.odeproblem` at 1/8
+  of the step size; it differs from the one at 1/16 by at most 5.5e-15, relative, over the step
+  sizes of the table. The vector field of this DAE is (v, 0), which every consistent Runge-Kutta
+  method integrates exactly, so the rows of Gauss(1) and Gauss(3) measure the projection only.
   With `R∞ = 1`, Gauss(1) and Gauss(3) give the same q to within 3e-15, the observed orders
   1.98–2.00, and relative errors of q from 5.8e-3 at Δt = 0.1 to 9.2e-5 at Δt = 0.0125. With
   the default -1, q stays within 2.3e-16 of its initial value in every run of either method, so
