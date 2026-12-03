@@ -1,17 +1,28 @@
+# `defaulted` as for `SymmetricProjection`.
 struct MidpointProjection{DT} <: ProjectionMethod
     RU::Vector{DT}
     RG::Vector{DT}
+    defaulted::Bool
 
-    function MidpointProjection(R∞ = 1)
+    function MidpointProjection(R∞ = 1; defaulted = false)
         DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
-        new{DT}(RU, RG)
+        new{DT}(RU, RG, defaulted)
     end
 end
 
 MidpointProjection(method::GeometricMethod) = ProjectedMethod(MidpointProjection(), method)
-function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
-        R∞ = projection_parameter(tableau(method)))
+function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod}; R∞ = nothing)
+    isnothing(R∞) ?
+    ProjectedMethod(
+        MidpointProjection(projection_parameter(tableau(method)); defaulted = true), method) :
     ProjectedMethod(MidpointProjection(R∞), method)
+end
+
+# On a `DAEProblem` a defaulted parameter is 1, for the reason given at the `resolve_projection`
+# method of `SymmetricProjection`.
+function resolve_projection(::DAEProblem, method::ProjectedMethod{<:MidpointProjection})
+    projection(method).defaulted ? ProjectedMethod(MidpointProjection(1), parent(method)) :
+    method
 end
 
 const MidpointProjectionIntegrator{PT} = ProjectionIntegrator{

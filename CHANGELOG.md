@@ -20,7 +20,7 @@ remain a gap.
   Runge-Kutta or VPRK method, and `SymplecticProjection` of a partitioned Runge-Kutta or VPRK
   method, read the field `R∞` of the tableau no more. The default of the new keyword `R∞` is
   R(∞), the limit of the stability function, which `RungeKutta.stability_at_infinity` computes
-  from the coefficients; for a partitioned tableau the two tableaus must give the same value
+  from the coefficients, except on a `DAEProblem` (see the next entry); for a partitioned tableau the two tableaus must give the same value
   within `32 * eps(T)`. The keyword is the factor of the second projection weight, as the
   positional argument of `SymmetricProjection(R∞)` is. A method without a tableau keeps the
   parameter 1.
@@ -57,6 +57,22 @@ remain a gap.
   `R∞ = -1` leaves q constant: it stays exactly at its initial value over 10 steps. On the
   harmonic-oscillator PDAE, R(∞) and 1 give the same order. No result changes; the three docstrings
   now state the parameter and the reason.
+
+* **On a `DAEProblem`, `SymmetricProjection` and `MidpointProjection` of a Runge-Kutta method
+  use the parameter 1 unless `R∞` is given** (#293). The Runge-Kutta step on a `DAEProblem`
+  evaluates only the vector field `v`, not the multiplier, so the projection is Hairer's for an
+  ODE on a manifold, with the same multiplier at both ends (BIT 40, 2000, Eqs. (2.1)–(2.3)). The
+  weight R(∞) of Chan, Chartier and Murua (Numer. Math. 97, 2004, Eq. (28)) belongs to a step
+  whose stages carry the multiplier. With R(∞) = −1 and a term `u` that does not depend on the
+  state, the two corrections cancel: on `LotkaVolterra2d.daeproblem`, whose projection alone moves
+  the velocity, Gauss(1) and Gauss(3) left the state at its initial value, with an error of 0.69
+  at Δt = 0.1 and 0.05. With 1 they converge with order 2 (errors 5.7e-3 and 1.4e-3). The
+  integrator decides the parameter when it is built: the method keeps R(∞) and records that it
+  was not given, and an explicit `R∞` is used as given on every problem. On an `IODEProblem` and
+  an `LODEProblem` the default stays R(∞). Results change on a `DAEProblem` for every tableau
+  with R(∞) ≠ 1, such as Gauss with odd s. On the harmonic oscillator, whose quadratic energy
+  constraint the Gauss methods conserve, both parameters give the same errors to three digits
+  (the measurement of #292), and the existing projection tests pass unchanged.
 
 ### Fixes
 

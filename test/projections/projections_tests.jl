@@ -1,6 +1,8 @@
 using GeometricIntegrators
-using GeometricIntegrators.Integrators: projection_parameter
+using GeometricIntegrators.Integrators: projection_parameter, method as integrator_method
 using GeometricProblems.HarmonicOscillator
+using GeometricProblems: LotkaVolterra2d
+using LinearAlgebra: norm
 using RungeKutta
 using Test
 
@@ -263,4 +265,35 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 4E-15
     @test abs(hamiltonian(sol[end].t, sol[end].q, dae.parameters) -
               hamiltonian(sol[begin].t, sol[begin].q, dae.parameters)) < 2eps()
+end
+
+@testset "$(rpad("Projection parameter on a DAEProblem",80))" begin
+    # The Lotka–Volterra DAE has the state (q, v), the vector field (v, 0) and u(λ) = (0, λ), so
+    # the projection alone moves v. The Runge–Kutta step on a DAEProblem evaluates only the
+    # vector field, so with R∞ = -1 the two corrections cancel on v and the state stays at q₀.
+    lvdae(Δt) = LotkaVolterra2d.daeproblem(
+        [2.0, 1.0, 2.0, 1.0], zeros(2); timestep = Δt, timespan = (0.0, 1.0))
+    lvref(Δt) = integrate(
+        LotkaVolterra2d.odeproblem(; timestep = Δt, timespan = (0.0, 1.0)),
+        Gauss(8))
+    function lverror(method, Δt)
+        sol, ref = integrate(lvdae(Δt), method), lvref(Δt)
+        maximum(norm(sol.q[n][1:2] - ref.q[n]) / norm(ref.q[n]) for n in eachindex(ref.q))
+    end
+
+    weights(problem, m) = projection(integrator_method(GeometricIntegrator(problem, m))).RU
+
+    for P in (SymmetricProjection, MidpointProjection), s in (1, 3)
+        # a defaulted parameter is 1 on a DAEProblem and R(∞) on an IODEProblem
+        @test weights(lvdae(0.1), P(Gauss(s))) == [1 // 2, 1 // 2]
+        @test weights(iodeproblem(), P(VPRKGauss(s)))≈[1 // 2, (-1)^s / 2] atol=32eps()
+        # an explicit parameter is kept
+        @test weights(lvdae(0.1), P(Gauss(s); R∞ = -1)) == [1 // 2, -1 // 2]
+
+        # the default converges with order 2 (measured 1.987, errors 5.7e-3 and 1.4e-3); the
+        # stationary run has the error of q₀, 0.69, at every step size
+        e₁, e₂ = lverror(P(Gauss(s)), 0.1), lverror(P(Gauss(s)), 0.05)
+        @test e₁ < 1e-2
+        @test log2(e₁ / e₂)≈2 atol=0.1
+    end
 end
