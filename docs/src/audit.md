@@ -423,16 +423,17 @@ test port. They are left disabled with explanatory comments:
 
 ## Additional findings (not fixed)
 
-* **`order(VPRKGauss(s))` / `order(VPSRK3())` metadata is wrong.** `VPRK(Gauss(1))`
-  and `VPRK(VPRKGauss(1))` have **identical** Butcher coefficients, but the
-  VPRK-alias tableau reports the wrong order: `order(VPRKGauss(1)) = 1` (vs
-  `order(Gauss(1)) = 2`) and `order(VPSRK3()) = 3` (vs `order(SRK3()) = 4`). The
-  root cause is RungeKutta.jl's `SymplecticPartitionedTableau` (the `o` field of
-  the symplectic-conjugate partitioned tableau), analogous to findings 1–3/5. The
+* **`VPRK(Gauss(1)) == VPRK(VPRKGauss(1))` and `VPRK(SRK3()) == VPRK(VPSRK3())`
+  are `false`.** With RungeKutta 0.7, the alias tableaus report the order of the
+  plain methods, `order(VPRKGauss(1)) = 2` and `order(VPSRK3()) = 4`. The tableau
+  `==` compares `R∞`, and RungeKutta.jl's `SymplecticPartitionedTableau` leaves
+  `R∞` `missing` on the partitioned tableau and on its `p` tableau, where the plain
+  path sets `-1`. For `SRK3`, one entry of `a` in the `p` tableau also differs by
+  2 ULP, and the alias has zero compensated-summation parts `â`, `b̂`, `ĉ`. The
   `test/verification` convergence tests pass **explicit** expected orders, so they
-  are unaffected; the disabled `VPRK(X) == VPRK(Y)` equivalence checks in
-  `test/integrators/vi/vprk_methods_tests.jl` legitimately fail on this (and on the
-  tableau `name`) metadata and are left disabled with a note.
+  are unaffected; the two equivalence checks in
+  `test/integrators/vi/vprk_methods_tests.jl` stay disabled, with a comment that
+  states this cause.
 * **Several VPRK projection wrappers are non-functional.** `VPRKpInternal`,
   `VPRKpSecondary`, `VPRKpVariational` (and `VPRKpLegendre`) are exported but
   `integrate` throws `MethodError: no method matching initial_guess!(…)` for their

@@ -10,16 +10,14 @@ lode = lodeproblem()
 
 @testset "$(rpad("Variational Partitioned Runge-Kutta Methods",80))" begin
 
-    # The `VPRK(<plain method>)` and `VPRK(<VPRK-specific alias>)` construction
-    # paths below produce numerically identical Butcher tableaus (verified: the
-    # q/p `a`, `b`, `c` coefficients are `==`), but the alias tableaus carry
-    # different metadata, so the tableau `==` (which compares name/order too)
-    # returns false. For VPRKGauss/VPSRK3 the symplectic-partitioned construction
-    # (RungeKutta.jl `SymplecticPartitionedTableau`) also relabels the reported
-    # order (e.g. `order(VPRKGauss(1))` = 1 vs `order(Gauss(1))` = 2,
-    # `order(VPSRK3())` = 3 vs `order(SRK3())` = 4). These are metadata
-    # differences in RungeKutta.jl, not distinct methods; the equality is
-    # therefore intentionally not asserted. See docs/src/audit.md.
+    # With RungeKutta 0.7, `VPRKGauss(1)` and `VPSRK3()` report the order of
+    # `Gauss(1)` and `SRK3()`, 2 and 4, but the two equalities below still fail.
+    # `VPRK(<plain method>)` sets `R∞ = -1` on its `PartitionedTableau` and on its
+    # `p` tableau, and the alias, built by `SymplecticPartitionedTableau`, leaves
+    # both `missing`; the tableau `==` compares `R∞`. For `SRK3`, the coefficients
+    # of the `p` tableau also differ: one entry of `a` differs by 2 ULP, and the
+    # alias has zero compensated-summation parts `â`, `b̂`, `ĉ` where the plain
+    # method has nonzero ones up to 4E-17.
     # @test VPRK(SRK3()) == VPRK(VPSRK3())
     # @test VPRK(Gauss(1)) == VPRK(VPRKGauss(1))
     @test VPRK(RadauIIA(2)) == VPRK(VPRKRadauIIA(2))
