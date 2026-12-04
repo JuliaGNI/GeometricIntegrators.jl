@@ -11,6 +11,19 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased]
+
+### Tests
+
+* **The comment on the two disabled VPRK equality tests states their present cause.**
+  `test/integrators/vi/vprk_methods_tests.jl` keeps `VPRK(SRK3()) == VPRK(VPSRK3())` and
+  `VPRK(Gauss(1)) == VPRK(VPRKGauss(1))` disabled, because both still evaluate to `false` with
+  RungeKutta 0.7.1. The cause is not the reported order, as the comment said: `order(VPRKGauss(1))`
+  is 2 and `order(VPSRK3())` is 4, the same as `Gauss(1)` and `SRK3()`. The plain method gives the
+  `PartitionedTableau` the value `R∞ = -1` and the alias leaves it `missing`; for `SRK3`, one entry
+  of the `p` tableau also differs by 1 ULP. No change to `src/`.
+
+
 ## [0.20.0] — 2026-12-04
 
 ### Breaking Changes
