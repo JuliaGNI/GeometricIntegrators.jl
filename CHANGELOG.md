@@ -21,9 +21,9 @@ remain a gap.
   RungeKutta 0.7.1. The cause is not the reported order, as the comment said: `order(VPRKGauss(1))`
   is 2 and `order(VPSRK3())` is 4, the same as `Gauss(1)` and `SRK3()`. The plain method gives the
   `PartitionedTableau` and its `p` tableau the value `R∞ = -1` and the alias leaves both `missing`;
-  for `SRK3`, one entry of the `p` tableau also differs by 2 ULP. The comment no longer points to
-  `docs/src/audit.md`, whose entry on these tests still names the order as the cause. No change to
-  `src/`.
+  for `SRK3`, one entry of the `p` tableau also differs by 2 ULP. The "Additional findings" entry
+  of the verification report (`docs/src/audit.md`) on these tests named the order and the tableau
+  name as the cause; it now states the same cause as the comment. No change to `src/`.
 
 
 ## [0.20.0] — 2026-12-04
