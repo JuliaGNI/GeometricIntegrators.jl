@@ -1,17 +1,42 @@
+"""
+    MidpointProjection(R∞ = 1)
+    MidpointProjection(method; R∞)
+
+The midpoint projection with the projection parameter `R∞`. For a Runge-Kutta, partitioned
+Runge-Kutta or VPRK `method`, the parameter defaults as for [`SymmetricProjection`](@ref): to
+R(∞) of the method's tableau on an `IODEProblem` or an `LODEProblem`, and to 1 on a `DAEProblem`.
+"""
 struct MidpointProjection{DT} <: ProjectionMethod
     RU::Vector{DT}
     RG::Vector{DT}
+    # true when the parameter is R(∞) of the tableau, not a value the caller gave
+    defaulted::Bool
 
     function MidpointProjection(R∞ = 1)
         DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
-        new{DT}(RU, RG)
+        new{DT}(RU, RG, false)
+    end
+
+    function MidpointProjection(R∞, ::TableauParameter)
+        DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
+        new{DT}(RU, RG, true)
     end
 end
 
 MidpointProjection(method::GeometricMethod) = ProjectedMethod(MidpointProjection(), method)
-function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
-        R∞ = projection_parameter(tableau(method)))
+function MidpointProjection(method::Union{RKMethod, PRKMethod, VPRKMethod}; R∞ = nothing)
+    isnothing(R∞) ?
+    ProjectedMethod(
+        MidpointProjection(projection_parameter(tableau(method)), TableauParameter()), method) :
     ProjectedMethod(MidpointProjection(R∞), method)
+end
+
+# On a `DAEProblem` a defaulted parameter is 1, for the reason given at the `resolve_projection`
+# method of `SymmetricProjection`.
+function resolve_projection(
+        ::DAEProblem, method::ProjectedMethod{<:MidpointProjection{DT}}) where {DT}
+    projection(method).defaulted ?
+    ProjectedMethod(MidpointProjection(one(DT)), parent(method)) : method
 end
 
 const MidpointProjectionIntegrator{PT} = ProjectionIntegrator{

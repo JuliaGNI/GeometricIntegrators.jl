@@ -39,6 +39,10 @@ function _projection_weights(RU, RG, R∞ = 1)
     return (DT, RU, RG)
 end
 
+# Marks a projection parameter that the method constructor took from the tableau, not from the
+# caller; `resolve_projection` may replace such a parameter once the problem is known.
+struct TableauParameter end
+
 # Copy the initial guess of the parent method into the parent part `x̄` of the solution vector of
 # the projection. An explicit parent method solves no nonlinear system: its `nlsolution` is
 # `missing` and its `solversize` is zero, so `x̄` is empty and there is nothing to copy.

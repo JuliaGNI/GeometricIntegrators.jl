@@ -1,19 +1,51 @@
+"""
+    SymmetricProjection(R∞ = 1)
+    SymmetricProjection(method; R∞)
+
+The symmetric projection with the projection parameter `R∞`. For a Runge-Kutta, partitioned
+Runge-Kutta or VPRK `method`, the parameter defaults to R(∞) of the method's tableau on an
+`IODEProblem` or an `LODEProblem`, and to 1 on a `DAEProblem`. The integrator picks the value
+when it is built, so before that the weights of the method show R(∞). A parameter given as `R∞`
+is used on every problem.
+"""
 struct SymmetricProjection{DT} <: ProjectionMethod
     RU::Vector{DT}
     RG::Vector{DT}
+    # true when the parameter is R(∞) of the tableau, not a value the caller gave
+    defaulted::Bool
 
     function SymmetricProjection(R∞ = 1)
         DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
-        new{DT}(RU, RG)
+        new{DT}(RU, RG, false)
+    end
+
+    function SymmetricProjection(R∞, ::TableauParameter)
+        DT, RU, RG = _projection_weights([1 // 2, 1 // 2], [1 // 2, 1 // 2], R∞)
+        new{DT}(RU, RG, true)
     end
 end
 
 function SymmetricProjection(method::GeometricMethod)
     ProjectedMethod(SymmetricProjection(), method)
 end
-function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod};
-        R∞ = projection_parameter(tableau(method)))
+function SymmetricProjection(method::Union{RKMethod, PRKMethod, VPRKMethod}; R∞ = nothing)
+    isnothing(R∞) ?
+    ProjectedMethod(
+        SymmetricProjection(projection_parameter(tableau(method)), TableauParameter()), method) :
     ProjectedMethod(SymmetricProjection(R∞), method)
+end
+
+# The Runge–Kutta step of the parent method on a `DAEProblem` evaluates only the vector field,
+# not the algebraic variable, so the projection is Hairer's for an ODE on a manifold, with the
+# same multiplier at both ends (BIT 40, 2000, doi:10.1023/A:1022344502818, Eqs. (2.1)–(2.3)).
+# The weight R(∞) of Chan, Chartier and Murua (Numer. Math. 97, 2004,
+# doi:10.1007/s00211-003-0499-0, Eq. (28)) belongs to a step whose stages carry the algebraic
+# variable. With R(∞) = -1 and a multiplier term u that does not depend on the state, the two
+# corrections cancel, and a state that only the projection moves does not move.
+function resolve_projection(
+        ::DAEProblem, method::ProjectedMethod{<:SymmetricProjection{DT}}) where {DT}
+    projection(method).defaulted ?
+    ProjectedMethod(SymmetricProjection(one(DT)), parent(method)) : method
 end
 
 const SymmetricProjectionIntegrator{PT} = ProjectionIntegrator{

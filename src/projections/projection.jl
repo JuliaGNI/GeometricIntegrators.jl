@@ -19,6 +19,11 @@ function initmethod(projection::ProjectionMethod, method::GeometricMethod)
     ProjectedMethod(projection, method)
 end
 
+# The projected method that integrates `problem`. A projection whose parameter was not given
+# depends on the problem: the symmetric and the midpoint projection replace R(∞) by 1 on a
+# `DAEProblem` (see `symmetric_projection.jl`); every other method stays as it is.
+resolve_projection(::AbstractProblem, method::ProjectionMethod) = method
+
 @doc raw"""
 The `ProjectionIntegrator` is the counterpart to the `GeometricIntegrator` for [`ProjectionMethod`](@ref)s.
 """
@@ -45,9 +50,11 @@ function ProjectionIntegrator(
         iguess::Union{InitialGuess, Extrapolation},
         subint::AbstractIntegrator;
         method = initmethod(projectionmethod),
-        caches = CacheDict(problem, method),
+        caches = nothing,
         options...
 )
+    method = resolve_projection(problem, method)
+    caches = something(caches, CacheDict(problem, method))
     solver = initsolver(solvermethod, method, caches;
         (isempty(options) ? default_options(projectionmethod, problem) : options)...)
     ProjectionIntegrator(problem, method, caches, solver, iguess, subint)
