@@ -12,12 +12,12 @@ lode = lodeproblem()
 
     # With RungeKutta 0.7, `VPRKGauss(1)` and `VPSRK3()` report the order of
     # `Gauss(1)` and `SRK3()`, 2 and 4, but the two equalities below still fail.
-    # `VPRK(<plain method>)` sets `R∞ = -1` on its `PartitionedTableau`, and the
-    # alias, built by `SymplecticPartitionedTableau`, leaves it `missing`; the
-    # tableau `==` compares `R∞`. For `SRK3`, the `p` tableau also differs: one
-    # entry of `a` differs by 1 ULP, and the alias has zero compensated-summation
-    # parts `â`, `b̂`, `ĉ` where the plain method has ones of order 1E-17. See
-    # docs/src/audit.md.
+    # `VPRK(<plain method>)` sets `R∞ = -1` on its `PartitionedTableau` and on its
+    # `p` tableau, and the alias, built by `SymplecticPartitionedTableau`, leaves
+    # both `missing`; the tableau `==` compares `R∞`. For `SRK3`, the coefficients
+    # of the `p` tableau also differ: one entry of `a` differs by 2 ULP, and the
+    # alias has zero compensated-summation parts `â`, `b̂`, `ĉ` where the plain
+    # method has nonzero ones up to 4E-17.
     # @test VPRK(SRK3()) == VPRK(VPSRK3())
     # @test VPRK(Gauss(1)) == VPRK(VPRKGauss(1))
     @test VPRK(RadauIIA(2)) == VPRK(VPRKRadauIIA(2))
