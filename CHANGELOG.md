@@ -13,6 +13,20 @@ remain a gap.
 
 ## [Unreleased]
 
+### Changes
+
+* **Four groups of source files that no `include` reached are removed:** the legacy module
+  `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
+  `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
+  `ParallelSimulation` in `src/simulations/` (2 files). None of them was loaded, so no name of the
+  package and no result changes. The VPRK integrators of the package are those of
+  `src/integrators/vi/`, which stay. The module `Simulations` stays and defines no name, as
+  before; its commented-out includes and its commented-out exports of `SerialSimulation`,
+  `ParallelSimulation` and `run!` go. The removal of `src/spark/integrators_spark_parameters.jl`
+  closes known issue K16. The test file of the module moves from `test/simulations/simulations_tests.jl`
+  to `test/Simulations.jl`, which mirrors `src/Simulations.jl`, and loses its commented-out
+  `ParallelSimulation` block; it still holds no active test (known issue KI-4).
+
 ### Fixes
 
 * **`integrate` of a `Float32` problem works with the `VPRK` methods, the projected `VPRK`
