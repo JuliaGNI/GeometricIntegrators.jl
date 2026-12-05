@@ -70,7 +70,9 @@ remain a gap.
   `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
   `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
   keep `Float64` weights in a `Float32` run). K38 records that `initmethod` of an `IRK` drops
-  `implicit_update = true`, as on `main`.
+  `implicit_update = true`, as on `main`. K39 records that a `Float64` `PGLRK(3)` on a `Float32`
+  problem fails with a `MethodError`, not the `ArgumentError`, as on `main`; `PGLRK(3, Float32)`
+  runs.
 
 ### Tests
 

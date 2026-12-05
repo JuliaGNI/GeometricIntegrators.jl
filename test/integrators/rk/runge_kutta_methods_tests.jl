@@ -175,10 +175,12 @@ end
         @test sol32.q[end] != sol32.q[begin]
     end
 
-    # A tableau fixes the element type, so no constructor takes a tableau and a type.
+    # A tableau fixes the element type, so no constructor takes a tableau and a type. The
+    # message qualifies a type name that the calling module does not see, so the patterns
+    # accept a module prefix.
     @test PRK(TableauGauss(T, 2)) == PRK(Gauss(2), T)
-    @test_throws r"^MethodError: no method matching PRK\(::PartitionedTableau{Float64,.*}, ::Type{Float32}\)" PRK(
+    @test_throws r"^MethodError: no method matching (\w+\.)*PRK\(::(\w+\.)*PartitionedTableau{Float64,.*}, ::Type{Float32}\)" PRK(
         TableauGauss(2), T)
-    @test_throws r"^MethodError: no method matching ERK\(::Tableau{Float64,.*}, ::Type{Float32}\)" ERK(
+    @test_throws r"^MethodError: no method matching (\w+\.)*ERK\(::(\w+\.)*Tableau{Float64,.*}, ::Type{Float32}\)" ERK(
         TableauRK4(), T)
 end

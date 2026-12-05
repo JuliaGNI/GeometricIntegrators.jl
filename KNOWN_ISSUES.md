@@ -560,3 +560,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `implicit_update = true` therefore never run the implicit update.
 - kind: defect
 - found: #297
+
+### K39 · A `Float64` `PGLRK` on a `Float32` problem fails with a `MethodError`, not an `ArgumentError`
+
+- location: `src/integrators/rk/integrators_pglrk.jl:91`
+- evidence: on an `odeproblem` of `GeometricProblems.HarmonicOscillator` with the time type
+  `Float32`, `integrate(ode32, PGLRK(3))` throws "MethodError: no method matching
+  extrapolate!(::Float32, …)", while `integrate(ode32, PGLRK(3, Float32))` returns a `Float32`
+  solution. `PGLRK` holds its coefficients, but the accessor
+  `tableau(method::PGLRK, args...)` ignores the type and checks nothing, so the method does not
+  throw the `ArgumentError` of the other method families that hold a tableau.
+- kind: defect
+- found: #297
