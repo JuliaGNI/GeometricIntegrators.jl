@@ -85,6 +85,12 @@ VPRK(method::VPRKMethod, args...; kwargs...) = VPRK(tableau(method), nullvector(
 
 initmethod(method::VPRKMethod) = VPRK(method)
 
+# A problem's time type is the type of the tableau, as for the Runge-Kutta methods.
+function initmethod(method::VPRKMethod, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    vprk = VPRK(method)
+    VPRK(_convert_tableau(TT, tableau(vprk)), nullvector(vprk))
+end
+
 Base.hash(method::VPRK, h::UInt) = hash(method.tableau, hash(method.d, hash(:VPRK, h)))
 
 function Base.:(==)(method1::VPRK, method2::VPRK)

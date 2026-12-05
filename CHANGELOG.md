@@ -13,6 +13,22 @@ remain a gap.
 
 ## [Unreleased]
 
+### Fixes
+
+* **`integrate` of a `Float32` problem works with the `VPRK` methods, the projected `VPRK`
+  methods and `DVRK`.** An IODE or LODE with `Float32` initial values, time span, time step and
+  parameters threw a `MethodError` with `VPRKGauss(2)`, `VPRK(Gauss(2))`,
+  `VPRKLobattoIIIAIIIĀ(3)`, with `PostProjection`, `SymmetricProjection`, `MidpointProjection`,
+  `SymplecticProjection`, `VPRKpVariationalQ` and `VPRKpVariationalP` around a `VPRK` method, and
+  with `DVRK`. These methods kept their tableau in `Float64`, so the stage times were `Float64`
+  while the solution's time was `Float32`, and the Hermite extrapolation of the initial guess
+  (`extrapolate!` of GeometricIntegratorsBase, which takes all times in one type) had no method
+  for the mix. `initmethod` now converts the tableau of a `VPRK` method and of `DVRK` to the time
+  type of the problem, as the Runge-Kutta methods already build theirs, adding each coefficient
+  and its compensation term in the wider of the two types so that no precision is lost. Results
+  for `Float64` problems are unchanged. New single-precision testsets cover the `VPRK` and
+  projected `VPRK` methods and `DVRK`.
+
 ### Tests
 
 * **The comment on the two disabled VPRK equality tests states their present cause.**

@@ -209,3 +209,29 @@ end
     @test typeof(DVRK(Gauss(1))) <: DVIMethod
     @test typeof(DVRK(Gauss(2))) <: DVIMethod
 end
+
+@testset "$(rpad("VPRK methods in the time type of the problem",80))" begin
+    # Each coefficient of the initialised method is the coefficient of the method's own
+    # tableau, rounded to the problem's time type: within half an `eps(Float32)` of it,
+    # relative. `floatmin` admits a coefficient below it that rounds to zero. The Lobatto
+    # IIIA-IIIĀ pair has q and p tableaus that differ and a null vector, and in both methods
+    # the nodes differ from the weights.
+    T = Float32
+    iode32 = iodeproblem([T(0.5)], [T(0.0)]; timespan = (T(0), T(1)), timestep = T(0.1),
+        parameters = HarmonicOscillator.default_parameters(T))
+
+    for method in (VPRKLobattoIIIAIIIĀ(3), VPRKGauss(2))
+        vprk = VPRK(method)
+        vprk32 = initmethod(method, iode32)
+        @test nullvector(vprk32) == nullvector(vprk)
+        @test initmethod(method, iode) == vprk
+
+        for part in (:q, :p), coefficients in (:a, :b, :c)
+
+            x32 = getfield(getfield(tableau(vprk32), part), coefficients)
+            x = getfield(getfield(tableau(vprk), part), coefficients)
+            @test eltype(x32) == T
+            @test all(abs.(x32 .- x) .<= eps(T) / 2 .* abs.(x) .+ floatmin(T))
+        end
+    end
+end

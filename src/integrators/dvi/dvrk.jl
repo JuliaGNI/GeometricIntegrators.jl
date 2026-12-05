@@ -95,6 +95,11 @@ end
 
 DVRK(method::RKMethod, args...; kwargs...) = DVRK(tableau(method); kwargs...)
 
+# A problem's time type is the type of the tableau; the conditions were checked at construction.
+function initmethod(method::DVRK, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    DVRK(_convert_tableau(TT, tableau(method)); check_conditions = false)
+end
+
 GeometricBase.tableau(method::DVRK) = method.tableau
 GeometricBase.order(method::DVRK) = order(tableau(method))
 eachstage(method::DVRK) = eachstage(tableau(method))

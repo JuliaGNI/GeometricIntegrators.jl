@@ -220,3 +220,40 @@ end
 #     @test relative_maximum_error(sol.q, ref.q) < 4E-15
 
 # end
+
+@testset "$(rpad("VPRK integrators in single precision",80))" begin
+    # A `Float32` problem is integrated with its tableau in `Float32`, so the stage times have
+    # the type of the solution's time, which the Hermite extrapolation of the initial guess
+    # requires. The result differs from the `Float64` result of the same method by round-off:
+    # a few `eps(Float32)` per step, so at most `4nt * eps(Float32)` over `nt` steps.
+    # Measured 1.8 to 8.3 `eps(Float32)`.
+    T = Float32
+    params32 = map(T, params)
+    iode32 = iodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt), parameters = params32)
+    lode32 = lodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt), parameters = params32)
+
+    function difference(sol32, sol)
+        maximum(maximum(abs.(sol32.q[i] .- sol.q[i])) for i in eachindex(sol.q))
+    end
+
+    # The variational projections are unstable: a mode grows by a factor of about 2 per step,
+    # also in `Float64`, so the round-off of one step grows to `2^nt` times its size.
+    # Measured 49 and 760 `eps(Float32)`.
+    for (prob, prob32, method, bound) in (
+        (iode, iode32, VPRKGauss(2), 4nt * eps(T)),
+        (lode, lode32, VPRKGauss(2), 4nt * eps(T)),
+        (iode, iode32, VPRK(Gauss(2)), 4nt * eps(T)),
+        (iode, iode32, VPRKLobattoIIIAIIIĀ(3), 4nt * eps(T)),
+        (iode, iode32, PostProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, SymplecticProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, MidpointProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, SymmetricProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, VPRKpVariationalQ(VPRKGauss(2)), 8 * 2^nt * eps(T)),
+        (iode, iode32, VPRKpVariationalP(VPRKGauss(2)), 8 * 2^nt * eps(T)))
+        sol32 = integrate(prob32, method)
+        @test sol32.t[end] isa T
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+        @test difference(sol32, integrate(prob, method)) < bound
+    end
+end
