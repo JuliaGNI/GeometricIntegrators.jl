@@ -27,6 +27,15 @@ remain a gap.
   to `test/Simulations.jl`, which mirrors `src/Simulations.jl`, and loses its commented-out
   `ParallelSimulation` block; it still holds no active test (known issue KI-4).
 
+### Documentation
+
+* **The manual renders the docstring of `GeometricSolutions.ReturnCode`, and the docs build
+  requires GeometricSolutions 0.7.4.** The docstring of `GeometricSolution` links to the
+  submodule `ReturnCode`, which the block `Modules = [GeometricSolutions]` on the solutions page
+  does not include, so `makedocs` stopped on the unresolved reference. A second `@autodocs` block
+  for `GeometricSolutions.ReturnCode` renders it, and the docs environment bounds
+  `GeometricSolutions = "0.7.4"`, the first version with the submodule.
+
 ### Tests
 
 * **The comment on the two disabled VPRK equality tests states their present cause.**
