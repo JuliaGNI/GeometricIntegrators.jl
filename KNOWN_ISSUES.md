@@ -552,12 +552,11 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K38 · `initmethod` of an `IRK` drops `implicit_update = true`
 
-- location: `src/integrators/rk/integrators_irk.jl:72`, with `src/integrators/rk/methods.jl:29`
-- evidence: `initmethod(method::IRKMethod, problem)` rebuilds an `IRK` through `IRK(method, TT)`, which calls
-  `IRK(tableau(method, TT))` without the keyword, so
+- location: `src/integrators/rk/integrators_irk.jl:73`, with `src/integrators/rk/methods.jl:29`
+- evidence: `initmethod(method::IRKMethod, problem)` rebuilds an `IRK` through
+  `IRK(method, TT)`, which calls `IRK(tableau(method, TT))` without the keyword, so
   `GeometricIntegrator(iode, IRK(Gauss(2); implicit_update = true)).method` has
   `implicit_update == false`. The tests of `rk_implicit_integrators_tests.jl` that pass
-  `implicit_update = true` therefore never run the implicit update. The same path exists on
-  `origin/main` (`15a82fb5`).
+  `implicit_update = true` therefore never run the implicit update.
 - kind: defect
 - found: #297

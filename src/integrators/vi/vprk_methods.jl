@@ -61,9 +61,10 @@ VPRK(tableau::Tableau, args...; kwargs...) = VPRK(PartitionedTableau(tableau), a
 VPRK(tableau1::Tableau, tableau2::Tableau, args...; kwargs...) = VPRK(PartitionedTableau(tableau1, tableau2), args...; kwargs...)
 VPRK(method::Union{RKMethod, PRKMethod, VPRKMethod}, T = Float64)
 ```
-A `VPRK` integrates problems whose time type is the element type of its tableau, `T` for a
-named method; another time type is an `ArgumentError`. A named VPRK method, such as
-`VPRKGauss(2)`, builds its tableau in the time type of the problem that it integrates.
+A `VPRK` integrates problems whose time type is the element type of its tableau and of its
+null vector `d`, `T` for a named method; another time type is an `ArgumentError`. A named
+VPRK method, such as `VPRKGauss(2)`, builds its tableau in the time type of the problem that
+it integrates.
 """
 struct VPRK{TT, DT} <: VPRKMethod
     tableau::TT
