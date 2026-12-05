@@ -205,7 +205,7 @@ end
     test_show_default(GeometricIntegrator(sode, LieA()))
     test_show_default(GeometricIntegrator(sode, Composition(Strang())))
 
-    # `show` commented out in src/integrators/vprk/integrators_vprk_abstract.jl
+    # no `show` method covers `GeometricIntegrator{<:VPRK}`
     test_show_default(GeometricIntegrator(iode, VPRK(Gauss(1))))
 
     # the projected integrators: `show` commented out in

@@ -282,10 +282,9 @@ and type/order checks to `test/integrators/splitting/splitting_methods_tests.jl`
 
 Present on disk but not compiled into the `Integrators` module, and therefore
 outside the verification scope:
-`src/integrators/dgvi/*` (DGVI, commented out), `src/integrators/vprk/*` (an
-alternative VPRK implementation, not included), `src/integrators/VPRK.jl` (legacy
-module), and the commented-out `rk/integrators_midpoint_implicit.jl`,
-`integrators_srk_implicit.jl`, `integrators_flrk.jl`, `pglrk_integrators.jl`.
+`src/integrators/dgvi/*` (DGVI, commented out), and the commented-out
+`rk/integrators_midpoint_implicit.jl`, `integrators_srk_implicit.jl`,
+`integrators_flrk.jl`, `pglrk_integrators.jl`.
 The CGVI documentation page remains disabled in `docs/make.jl` despite CGVI being
 implemented; re-enabling it is left to the maintainers.
 
