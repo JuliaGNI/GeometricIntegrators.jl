@@ -20,6 +20,7 @@ Documenter = "1"
 DocumenterCitations = "1.4"
 DocumenterInterLinks = "1.1"
 GeometricProblems = "0.9.1, 0.10"
+GeometricSolutions = "0.7.4"
 Weave = "0.10"
 
 [sources]
