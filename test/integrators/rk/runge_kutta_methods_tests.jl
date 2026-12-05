@@ -175,12 +175,20 @@ end
         @test sol32.q[end] != sol32.q[begin]
     end
 
-    # A tableau fixes the element type, so no constructor takes a tableau and a type. The
-    # message qualifies a type name that the calling module does not see, so the patterns
-    # accept a module prefix.
+    # A tableau fixes the element type, so no constructor takes a tableau and a type. Julia
+    # versions print the type argument of a MethodError differently, so the tests compare the
+    # function and the arguments of the error, not its message.
     @test PRK(TableauGauss(T, 2)) == PRK(Gauss(2), T)
-    @test_throws r"^MethodError: no method matching (\w+\.)*PRK\(::(\w+\.)*PartitionedTableau{Float64,.*}, ::Type{Float32}\)" PRK(
-        TableauGauss(2), T)
-    @test_throws r"^MethodError: no method matching (\w+\.)*ERK\(::(\w+\.)*Tableau{Float64,.*}, ::Type{Float32}\)" ERK(
-        TableauRK4(), T)
+    thrown(f) =
+        try
+            f()
+            nothing
+        catch e
+            e
+        end
+    e = thrown(() -> PRK(TableauGauss(2), T))
+    @test e isa MethodError && e.f === PRK &&
+          e.args == (tableau(PRK(TableauGauss(2))), T)
+    e = thrown(() -> ERK(TableauRK4(), T))
+    @test e isa MethodError && e.f === ERK && e.args == (TableauRK4(), T)
 end
