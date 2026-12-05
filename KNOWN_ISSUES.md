@@ -251,16 +251,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-08-15
 
-### K16 · `src/spark/integrators_spark_parameters.jl` is not included
-
-- location: `src/spark/integrators_spark_parameters.jl`
-- evidence: `SPARK.jl` does not `include` this file (`grep -n "include(" src/SPARK.jl`), and no
-  other file in `src/` or `test/` names it (`grep -rn integrators_spark_parameters src test`). It
-  holds the only definitions of `equation(int::AbstractIntegratorSPARK, i::Symbol)` and
-  `equations(int::AbstractIntegratorSPARK)`, both of which `SPARK.jl` imports.
-- kind: dead code
-- found: 2026-09-27
-
 ### KI-1 · `test/helpers/test_functions.jl` is included by no file
 
 - location: `test/helpers/test_functions.jl`
@@ -290,9 +280,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: missing test
 - found: #254
 
-### KI-4 · `test/simulations/simulations_tests.jl` holds no active test
+### KI-4 · `test/Simulations.jl` holds no active test
 
-- location: `test/simulations/simulations_tests.jl`
+- location: `test/Simulations.jl`
 - evidence: every `@test` in the file is commented out; `run-tests.jl` reports 0 tests.
 - kind: missing test
 - found: #254
