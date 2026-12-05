@@ -190,7 +190,7 @@ Internally, all coefficients are computed using `BigFloat` and then converted to
 A named method such as `Gauss(2)` or `RK4()` builds its tableau in the time type of the problem it integrates, so `integrate(problem, Gauss(2))` works for a `Float32` problem as for a `Float64` one.
 A method that holds a tableau, such as `IRK(TableauGauss(2))`, `IRK(Gauss(2))` or `PRK(Gauss(2))`, keeps the element type of that tableau, `Float64` unless a type is given, as in `IRK(Gauss(2), Float32)` or `IRK(TableauGauss(Float32, 2))`.
 It integrates only problems of that time type: for any other time type, `integrate` throws an `ArgumentError` and converts nothing.
-The same holds for the methods built from a Runge-Kutta method, such as [`FLRK`](@ref), [`VPRK`](@ref) and [`DVRK`](@ref).
+The same holds for the methods built from a Runge-Kutta method, such as [`FLRK`](@ref), [`VPRK`](@ref) and [`DVRK`](@ref), and for [`PGLRK`](@ref), whose coefficients `PGLRK(s, T)` builds in `T`.
 
 
 ## Partitioned Equations

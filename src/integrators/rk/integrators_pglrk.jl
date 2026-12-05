@@ -71,6 +71,8 @@ doi: [10.1137/110856617](https://doi.org/10.1137/110856617).
 PGLRK(coefficients::CoefficientsPGLRK; λmax = 2 / 10^s)
 PGLRK(s::Int, T = Float64; λmax = 2 / 10^s)
 ```
+The method integrates problems whose time type is the element type `T` of its coefficients;
+another time type is an `ArgumentError`.
 """
 struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     coefficients::CT
@@ -88,7 +90,14 @@ function PGLRK(s::Int, ::Type{T} = Float64; kwargs...) where {T}
     PGLRK(CoefficientsPGLRK(T, s); kwargs...)
 end
 
-GeometricBase.tableau(method::PGLRK, args...; kwargs...) = method.coefficients
+GeometricBase.tableau(method::PGLRK) = method.coefficients
+function GeometricBase.tableau(method::PGLRK, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.coefficients)
+end
+
+function initmethod(method::PGLRK, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    PGLRK(tableau(method, TT); λmax = method.λmax)
+end
 GeometricBase.order(method::PGLRK) = RungeKutta.order(tableau(method))
 GeometricBase.order(::Type{<:PGLRK}) = "2s"
 

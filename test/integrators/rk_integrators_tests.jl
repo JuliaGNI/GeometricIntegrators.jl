@@ -1,4 +1,5 @@
 using GeometricIntegrators
+using GeometricIntegrators.Integrators: initmethod, tableau
 # using GeometricIntegrators.Integrators: initial_guess!, jacobian!, update_params!
 using Test
 
@@ -373,6 +374,29 @@ end
             initial_conditions(ode).q; parameters = parameters(ode))
         @test !hasinvariants(bare)
         @test_throws AssertionError integrate(bare, PGLRK(3))
+    end
+
+    # `PGLRK(s, Float32)` holds its coefficients in `Float32`. The result differs from the
+    # `Float64` result of the same method by round-off, at most `4nt * eps(Float32)` over `nt`
+    # steps (measured 0.11 to 0.15 `eps(Float32)`). Coefficients of another element type than
+    # the problem's time type are an error, not a conversion.
+    let T = Float32, nt = 10
+        setup(T) = (timespan = (T(0), T(nt) / 10), timestep = T(0.1),
+            parameters = HarmonicOscillator.default_parameters(T))
+        ode32 = odeproblem(T[0.5, 0.0]; setup(T)...)
+        ode64 = odeproblem([0.5, 0.0]; setup(Float64)...)
+        for s in 3:4
+            method32 = PGLRK(s, T)
+            @test tableau(initmethod(method32, ode32)) === tableau(method32)
+            sol32 = integrate(ode32, method32)
+            sol = integrate(ode64, PGLRK(s))
+            @test eltype(sol32.q[end]) == T
+            @test sol32.q[end] != sol32.q[begin]
+            @test maximum(maximum(abs.(sol32.q[i] .- sol.q[i])) for i in eachindex(sol.q)) <
+                  4nt * eps(T)
+        end
+        @test_throws r"^ArgumentError: the tableau of PGLRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" integrate(
+            ode32, PGLRK(3))
     end
 end
 
