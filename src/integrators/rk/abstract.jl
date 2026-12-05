@@ -14,17 +14,20 @@ end
 # The tableau `tab` with coefficients of type `T`, for a method that stores its tableau and so
 # cannot build it again in `T`. Each coefficient and its compensation term are added in the
 # wider of the two types, and `Tableau{T}` splits the sum into a part of type `T` and a
-# remainder, so the conversion keeps the precision that `tab` carries.
+# remainder, so the conversion keeps the precision that `tab` carries, as far as a part and a
+# remainder of type `T` hold it. The constructors take the number of stages as a value, so the
+# type of the result is asserted.
 _convert_tableau(::Type{T}, tab::Tableau{T}) where {T} = tab
-function _convert_tableau(::Type{T}, tab::Tableau{S}) where {T, S}
+function _convert_tableau(::Type{T}, tab::Tableau{S, N, RT, L}) where {T, S, N, RT, L}
     P = promote_type(T, S)
     Tableau{T}(tab.name, tab.o, tab.s, P.(tab.a) .+ P.(tab.â), P.(tab.b) .+ P.(tab.b̂),
-        P.(tab.c) .+ P.(tab.ĉ); R∞ = tab.R∞)
+        P.(tab.c) .+ P.(tab.ĉ); R∞ = tab.R∞)::Tableau{T, N, RT, L}
 end
 _convert_tableau(::Type{T}, tab::PartitionedTableau{T}) where {T} = tab
-function _convert_tableau(::Type{T}, tab::PartitionedTableau) where {T}
+function _convert_tableau(::Type{T},
+        tab::PartitionedTableau{S, N, RT, RTq, RTp, L}) where {T, S, N, RT, RTq, RTp, L}
     PartitionedTableau{T}(tab.name, tab.o, _convert_tableau(T, tab.q),
-        _convert_tableau(T, tab.p); R∞ = tab.R∞)
+        _convert_tableau(T, tab.p); R∞ = tab.R∞)::PartitionedTableau{T, N, RT, RTq, RTp, L}
 end
 
 GeometricBase.order(method::RungeKuttaMethod) = order(tableau(method))

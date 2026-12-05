@@ -25,9 +25,9 @@ remain a gap.
   (`extrapolate!` of GeometricIntegratorsBase, which takes all times in one type) had no method
   for the mix. `initmethod` now converts the tableau of a `VPRK` method and of `DVRK` to the time
   type of the problem, as the Runge-Kutta methods already build theirs, adding each coefficient
-  and its compensation term in the wider of the two types so that no precision is lost. Results
-  for `Float64` problems are unchanged. New single-precision testsets cover the `VPRK` and
-  projected `VPRK` methods and `DVRK`.
+  and its compensation term in the wider of the two types, so that a converted `Float32` tableau
+  is as accurate as one built in `Float32`. Results for `Float64` problems are unchanged. New
+  single-precision testsets cover the `VPRK` and projected `VPRK` methods and `DVRK`.
 
 ### Tests
 
