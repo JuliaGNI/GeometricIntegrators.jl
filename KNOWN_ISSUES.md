@@ -560,3 +560,12 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `implicit_update = true` therefore never run the implicit update.
 - kind: defect
 - found: #297
+
+### K40 · `PGLRK` checks `λmax > 0` before it converts `λmax` to the element type of its coefficients
+
+- location: `src/integrators/rk/integrators_pglrk.jl:84`
+- evidence: `PGLRK(3, Float32; λmax = 1e-300).λmax` is `0.0f0`. The assertion `λmax > 0`
+  reads the `Float64` keyword, and the field `λmax::T` then rounds it to zero in `Float32`, so
+  the bracket of the λ search collapses to a point.
+- kind: defect
+- found: #297

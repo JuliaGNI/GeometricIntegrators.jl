@@ -21,13 +21,14 @@ remain a gap.
   `VPSRK3()`, ...) builds its tableau in the time type of the problem at `initmethod`. `ERK`,
   `IRK`, `DIRK`, `EPRK`, `IPRK`, `FLRK`, `VPRK` and `DVRK` built from a tableau, and `PGLRK`
   built from its coefficients, keep their element type, and nothing converts a tableau; a
-  mismatch throws "the tableau of <name> has the element
-  type S and the problem has the time type T; build the method from a tableau of element type T,
-  or from a named method and the type T". On a `Float32` problem, `ERK(TableauRK4())` and
+  mismatch throws "the tableau of <name> has the element type S and the problem has the time
+  type T; build the method from a tableau of element type T, or from a named method and the
+  type T". On a `Float32` problem, `ERK(TableauRK4())` and
   `PRK(RK4())` ran before with their `Float64` coefficients and returned a `Float32` solution;
   they now throw the `ArgumentError`. `IRK(Gauss(2))`, `DIRK(TableauCrankNicolson())` and
   `PRK(Gauss(2))` threw a `MethodError` from `extrapolate!` and now throw the `ArgumentError`,
-  and so does `PGLRK(3)`; `PGLRK(3, Float32)` runs.
+  and so does `PGLRK(3)`; `PGLRK(3, Float32)` runs. The other way round, `PGLRK(3, Float32)`
+  ran on a `Float64` problem and now throws the `ArgumentError`.
   Pass the type, as in `IRK(Gauss(2), Float32)`, or use the named method. A `VPRK` that holds
   a null vector of another element type than the problem's time type throws an `ArgumentError`
   too. `FLRK`, `DVRK` and `VPRK` of a Runge-Kutta method accepted further arguments, a type
@@ -72,7 +73,8 @@ remain a gap.
   `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
   `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
   keep `Float64` weights in a `Float32` run). K38 records that `initmethod` of an `IRK` drops
-  `implicit_update = true`, as on `main`.
+  `implicit_update = true`, as on `main`, and K40 that `PGLRK` checks `λmax > 0` before it
+  rounds `λmax` to the element type of its coefficients.
 
 ### Tests
 
