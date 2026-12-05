@@ -108,6 +108,14 @@ function GeometricBase.tableau(method::VPRK, ::Type{T}) where {T}
 end
 nullvector(method::VPRK) = method.d
 nullvector(method::VPRKMethod, ::Type) = nullvector(method)
+# A held null vector is not converted either, so a problem of another time type is an error.
+function nullvector(method::VPRK{TT, <:AbstractVector{S}}, ::Type{T}) where {TT, S, T}
+    S == T ||
+        throw(ArgumentError("the null vector of VPRK has the element type $S and the problem " *
+                            "has the time type $T; build the method from a null vector of " *
+                            "element type $T, or from a named method and the type $T"))
+    method.d
+end
 GeometricBase.order(method::VPRK) = RungeKutta.order(tableau(method))
 
 hasnullvector(method::VPRK{DT, Nothing}) where {DT} = false

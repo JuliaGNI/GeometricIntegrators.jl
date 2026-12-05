@@ -199,5 +199,5 @@ exactly this purpose.
 A `DVRK` integrator is constructed by passing a Runge–Kutta tableau or method:
 ```
 DVRK(tableau::Tableau; check_conditions = true)
-DVRK(method::RKMethod; check_conditions = true)
+DVRK(method::RKMethod, T = Float64; check_conditions = true)
 ```

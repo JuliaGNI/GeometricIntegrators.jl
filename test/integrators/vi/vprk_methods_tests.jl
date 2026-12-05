@@ -243,4 +243,10 @@ end
     @test initmethod(VPRK(Gauss(2), T), iode32) == VPRK(Gauss(2), T)
     @test_throws r"^ArgumentError: the tableau of VPRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" initmethod(
         VPRK(VPRKGauss(2)), iode32)
+
+    # and so does a held null vector, also beside a tableau of the problem's time type
+    lobatto32 = VPRK(VPRKLobattoIIIAIIIĀ(3), T)
+    @test initmethod(lobatto32, iode32) == lobatto32
+    @test_throws r"^ArgumentError: the null vector of VPRK has the element type Float64 and the problem has the time type Float32; build the method from a null vector of element type Float32, or from a named method and the type Float32$" initmethod(
+        VPRK(tableau(lobatto32), nullvector(VPRKLobattoIIIAIIIĀ(3))), iode32)
 end

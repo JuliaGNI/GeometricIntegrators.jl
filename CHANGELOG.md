@@ -26,9 +26,13 @@ remain a gap.
   `PRK(RK4())` ran before with their `Float64` coefficients and returned a `Float32` solution;
   they now throw the `ArgumentError`. `IRK(Gauss(2))`, `DIRK(TableauCrankNicolson())` and
   `PRK(Gauss(2))` threw a `MethodError` from `extrapolate!` and now throw the `ArgumentError`.
-  Pass the type, as in `IRK(Gauss(2), Float32)`, or use the named method. `FLRK`, `DVRK` and
-  `VPRK` of a Runge-Kutta method accepted a type argument and ignored it; they now build the
-  tableau in it: `FLRK(method::RKMethod, T = Float64)`,
+  Pass the type, as in `IRK(Gauss(2), Float32)`, or use the named method. A `VPRK` that holds
+  a null vector of another element type than the problem's time type throws an `ArgumentError`
+  too. `FLRK`, `DVRK` and `VPRK` of a Runge-Kutta method accepted further arguments, a type
+  among them, and ignored them, so `VPRK(LobattoIIIA(2), LobattoIIIB(2))` built a Lobatto IIIA
+  method in both parts; the second method is now a `MethodError`, and the manual builds the
+  pair from the two tableaus. The type argument builds the tableau in that type:
+  `FLRK(method::RKMethod, T = Float64)`,
   `DVRK(method::RKMethod, T = Float64; check_conditions = true)` and
   `VPRK(method::Union{RKMethod, PRKMethod, VPRKMethod}, T = Float64)`. Every named `VPRK` method
   builds its tableau and null vector in `T`. `PRK(tableau::Tableau, T)` accepted a type and
@@ -65,7 +69,8 @@ remain a gap.
   Not fixed, recorded in `KNOWN_ISSUES.md`: K36 (`VPRKpTableau` does not run in `Float32`, and a
   `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
   `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
-  keep `Float64` weights in a `Float32` run).
+  keep `Float64` weights in a `Float32` run). K38 records that `initmethod` of an `IRK` drops
+  `implicit_update = true`, as on `main`.
 
 ### Tests
 

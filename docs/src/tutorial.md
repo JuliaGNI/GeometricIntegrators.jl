@@ -280,7 +280,7 @@ method = VPRK(Gauss(1))
 ```
 or
 ```@example 1
-method = VPRK(LobattoIIIA(2), LobattoIIIB(2))
+method = VPRK(tableau(LobattoIIIA(2)), tableau(LobattoIIIB(2)))
 ```
 For standard tableaus there also exist shortcuts, such as
 ```@example 1
