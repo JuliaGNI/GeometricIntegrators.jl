@@ -211,27 +211,36 @@ end
 end
 
 @testset "$(rpad("VPRK methods in the time type of the problem",80))" begin
-    # Each coefficient of the initialised method is the coefficient of the method's own
-    # tableau, rounded to the problem's time type: within half an `eps(Float32)` of it,
-    # relative. `floatmin` admits a coefficient below it that rounds to zero. The Lobatto
-    # IIIA-IIIĀ pair has q and p tableaus that differ and a null vector, and in both methods
-    # the nodes differ from the weights.
+    # A named method is built in the problem's time type. Each coefficient lies within
+    # `2eps(Float32)` of the `Float64` one, relative: RungeKutta computes the symplectic
+    # conjugate of the Gauss tableau in `Float32`, from rounded coefficients (measured 1.4
+    # ulp); the other coefficients and the null vector are rounded once (at most 0.5 ulp).
+    # The Lobatto IIIA-IIIĀ pair has q and p tableaus that differ and a null vector, and in
+    # both methods the nodes differ from the weights.
     T = Float32
     iode32 = iodeproblem([T(0.5)], [T(0.0)]; timespan = (T(0), T(1)), timestep = T(0.1),
         parameters = HarmonicOscillator.default_parameters(T))
+    near(x32, x) = all(abs.(x32 .- x) .<= 2eps(T) .* abs.(x))
 
     for method in (VPRKLobattoIIIAIIIĀ(3), VPRKGauss(2))
         vprk = VPRK(method)
         vprk32 = initmethod(method, iode32)
-        @test nullvector(vprk32) == nullvector(vprk)
+        @test vprk32 == VPRK(method, T)
         @test initmethod(method, iode) == vprk
+        @test isnothing(nullvector(vprk)) ? isnothing(nullvector(vprk32)) :
+              eltype(nullvector(vprk32)) == T && near(nullvector(vprk32), nullvector(vprk))
 
         for part in (:q, :p), coefficients in (:a, :b, :c)
 
             x32 = getfield(getfield(tableau(vprk32), part), coefficients)
             x = getfield(getfield(tableau(vprk), part), coefficients)
             @test eltype(x32) == T
-            @test all(abs.(x32 .- x) .<= eps(T) / 2 .* abs.(x) .+ floatmin(T))
+            @test near(x32, x)
         end
     end
+
+    # a method that holds a tableau keeps its element type
+    @test initmethod(VPRK(Gauss(2), T), iode32) == VPRK(Gauss(2), T)
+    @test_throws r"^ArgumentError: the tableau of VPRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" initmethod(
+        VPRK(VPRKGauss(2)), iode32)
 end

@@ -82,8 +82,10 @@ Working manuscript.
 
 ```
 FLRK(tableau::Tableau)
-FLRK(method::RKMethod)
+FLRK(method::RKMethod, T = Float64)
 ```
+The method integrates problems whose time type is the element type of its tableau, `T` for a
+Runge-Kutta method; another time type is an `ArgumentError`.
 """
 struct FLRK{TT <: Tableau} <: LODEMethod
     tableau::TT
@@ -93,9 +95,16 @@ struct FLRK{TT <: Tableau} <: LODEMethod
     end
 end
 
-FLRK(method::RKMethod, args...; kwargs...) = FLRK(tableau(method))
+FLRK(method::RKMethod, ::Type{T} = Float64) where {T} = FLRK(tableau(method, T))
 
-GeometricBase.tableau(method::FLRK, args...; kwargs...) = method.tableau
+GeometricBase.tableau(method::FLRK) = method.tableau
+function GeometricBase.tableau(method::FLRK, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.tableau)
+end
+
+function initmethod(method::FLRK, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    FLRK(tableau(method, TT))
+end
 GeometricBase.order(method::FLRK) = RungeKutta.order(tableau(method))
 
 @inline nstages(method::FLRK) = RungeKutta.nstages(tableau(method))

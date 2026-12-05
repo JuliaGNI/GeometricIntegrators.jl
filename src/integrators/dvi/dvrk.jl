@@ -62,10 +62,12 @@ A Degenerate Variational Runge-Kutta method is instantiated by either
 passing a Runge-Kutta tableau or a Runge-Kutta method:
 ```
 DVRK(tableau::Tableau; check_conditions = true)
-DVRK(method::RKMethod; check_conditions = true)
+DVRK(method::RKMethod, T = Float64; check_conditions = true)
 ```
 The constructor checks the two tableau conditions and warns if either is
 violated; pass `check_conditions = false` to suppress the warnings.
+The method integrates problems whose time type is the element type of its
+tableau, `T` for a Runge-Kutta method; another time type is an `ArgumentError`.
 """
 struct DVRK{TT} <: DVIMethod
     tableau::TT
@@ -93,14 +95,19 @@ struct DVRK{TT} <: DVIMethod
     end
 end
 
-DVRK(method::RKMethod, args...; kwargs...) = DVRK(tableau(method); kwargs...)
+function DVRK(method::RKMethod, ::Type{T} = Float64; kwargs...) where {T}
+    DVRK(tableau(method, T); kwargs...)
+end
 
-# A problem's time type is the type of the tableau; the conditions were checked at construction.
+# the conditions were checked at construction
 function initmethod(method::DVRK, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
-    DVRK(_convert_tableau(TT, tableau(method)); check_conditions = false)
+    DVRK(tableau(method, TT); check_conditions = false)
 end
 
 GeometricBase.tableau(method::DVRK) = method.tableau
+function GeometricBase.tableau(method::DVRK, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.tableau)
+end
 GeometricBase.order(method::DVRK) = order(tableau(method))
 eachstage(method::DVRK) = eachstage(tableau(method))
 isexplicit(method::DVRK) = false

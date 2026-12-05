@@ -11,23 +11,18 @@ function GeometricBase.tableau(method::PRKMethod, args...; kwargs...)
     error("No tableau for partitioned Runge-Kutta method $(typeof(method)) provided")
 end
 
-# The tableau `tab` with coefficients of type `T`, for a method that stores its tableau and so
-# cannot build it again in `T`. Each coefficient and its compensation term are added in the
-# wider of the two types, and `Tableau{T}` splits the sum into a part of type `T` and a
-# remainder, so the conversion keeps the precision that `tab` carries, as far as a part and a
-# remainder of type `T` hold it. The constructors take the number of stages as a value, so the
-# type of the result is asserted.
-_convert_tableau(::Type{T}, tab::Tableau{T}) where {T} = tab
-function _convert_tableau(::Type{T}, tab::Tableau{S, N, RT, L}) where {T, S, N, RT, L}
-    P = promote_type(T, S)
-    Tableau{T}(tab.name, tab.o, tab.s, P.(tab.a) .+ P.(tab.â), P.(tab.b) .+ P.(tab.b̂),
-        P.(tab.c) .+ P.(tab.ĉ); R∞ = tab.R∞)::Tableau{T, N, RT, L}
+# The tableau `tab` that `method` holds, for a problem with the time type `T`. A method that
+# holds a tableau has the element type of that tableau and is not converted, so a problem of
+# another time type is an error.
+function _check_tableau_type(::Type{T}, method,
+        tab::Union{Tableau{T}, PartitionedTableau{T}}) where {T}
+    tab
 end
-_convert_tableau(::Type{T}, tab::PartitionedTableau{T}) where {T} = tab
-function _convert_tableau(::Type{T},
-        tab::PartitionedTableau{S, N, RT, RTq, RTp, L}) where {T, S, N, RT, RTq, RTp, L}
-    PartitionedTableau{T}(tab.name, tab.o, _convert_tableau(T, tab.q),
-        _convert_tableau(T, tab.p); R∞ = tab.R∞)::PartitionedTableau{T, N, RT, RTq, RTp, L}
+function _check_tableau_type(::Type{T}, method,
+        tab::Union{Tableau{S}, PartitionedTableau{S}}) where {T, S}
+    throw(ArgumentError("the tableau of $(nameof(typeof(method))) has the element type $S " *
+                        "and the problem has the time type $T; build the method from a " *
+                        "tableau of element type $T, or from a named method and the type $T"))
 end
 
 GeometricBase.order(method::RungeKuttaMethod) = order(tableau(method))

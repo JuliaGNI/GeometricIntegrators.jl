@@ -187,6 +187,11 @@ The following methods are provided for selecting the previously described Runge-
 The first argument `s` refers to the number of stages ($s \ge 1$ for Gauß and $s \ge 2$ for all other methods).
 The second argument specifies the number type of the coefficients. Internally, all coefficients are computed using `BigFloat` and then converted to the requested number type, defaulting to `Float64`.
 
+A named method such as `Gauss(2)` or `RK4()` builds its tableau in the time type of the problem it integrates, so `integrate(problem, Gauss(2))` works for a `Float32` problem as for a `Float64` one.
+A method that holds a tableau, such as `IRK(TableauGauss(2))`, `IRK(Gauss(2))` or `PRK(Gauss(2))`, keeps the element type of that tableau, `Float64` unless a type is given, as in `IRK(Gauss(2), Float32)` or `IRK(TableauGauss(Float32, 2))`.
+It integrates only problems of that time type: for any other time type, `integrate` throws an `ArgumentError` and converts nothing.
+The same holds for the methods built from a Runge-Kutta method, such as [`FLRK`](@ref), [`VPRK`](@ref) and [`DVRK`](@ref).
+
 
 ## Partitioned Equations
 

@@ -139,3 +139,46 @@ end
     @test ismissing(issymplectic(FLRK(Gauss(2))))
     @test !isenergypreserving(FLRK(Gauss(2)))
 end
+
+@testset "$(rpad("Runge-Kutta methods in the time type of the problem",80))" begin
+    # A named method builds its tableau in the problem's time type. A method that holds a
+    # tableau keeps its element type: it integrates a problem of that time type, and a problem
+    # of another time type is an error, not a conversion.
+    T = Float32
+    setup = (timespan = (T(0), T(1)), timestep = T(0.1),
+        parameters = HarmonicOscillator.default_parameters(T))
+    ode32 = odeproblem(T[0.5, 0.0]; setup...)
+    pode32 = podeproblem([T(0.5)], [T(0.0)]; setup...)
+
+    function mismatch(name)
+        Regex("^ArgumentError: the tableau of $name has the element type Float64 and the " *
+              "problem has the time type Float32; build the method from a tableau of " *
+              "element type Float32, or from a named method and the type Float32\$")
+    end
+
+    for (prob32, method, method32, name) in (
+        (ode32, ERK(TableauRK4()), ERK(TableauRK4(T)), "ERK"),
+        (ode32, IRK(TableauGauss(2)), IRK(TableauGauss(T, 2)), "IRK"),
+        (ode32, IRK(Gauss(2)), IRK(Gauss(2), T), "IRK"),
+        (ode32, DIRK(TableauCrankNicolson()), DIRK(TableauCrankNicolson(T)), "DIRK"),
+        (pode32, PRK(RK4()), PRK(RK4(), T), "EPRK"),
+        (pode32, PRK(Gauss(2)), PRK(Gauss(2), T), "IPRK"))
+        @test_throws mismatch(name) integrate(prob32, method)
+        sol32 = integrate(prob32, method32)
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+    end
+
+    for method in (Gauss(2), RK4())
+        sol32 = integrate(ode32, method)
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+    end
+
+    # A tableau fixes the element type, so no constructor takes a tableau and a type.
+    @test PRK(TableauGauss(T, 2)) == PRK(Gauss(2), T)
+    @test_throws r"^MethodError: no method matching PRK\(::PartitionedTableau{Float64,.*}, ::Type{Float32}\)" PRK(
+        TableauGauss(2), T)
+    @test_throws r"^MethodError: no method matching ERK\(::Tableau{Float64,.*}, ::Type{Float32}\)" ERK(
+        TableauRK4(), T)
+end

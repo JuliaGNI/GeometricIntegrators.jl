@@ -15,6 +15,27 @@ remain a gap.
 
 ### Changes
 
+* **Breaking for a minor release: a method that holds a tableau keeps the element type of that
+  tableau, and `integrate` throws an `ArgumentError` when the problem has another time type**
+  (#297). A named method (`Gauss(2)`, `RK4()`, `VPRKGauss(2)`, `VPRKLobattoIIIAIIIĀ(3)`,
+  `VPSRK3()`, ...) builds its tableau in the time type of the problem at `initmethod`. `ERK`,
+  `IRK`, `DIRK`, `EPRK`, `IPRK`, `FLRK`, `VPRK` and `DVRK` built from a tableau keep its element
+  type, and nothing converts a tableau; a mismatch throws "the tableau of <name> has the element
+  type S and the problem has the time type T; build the method from a tableau of element type T,
+  or from a named method and the type T". On a `Float32` problem, `ERK(TableauRK4())` and
+  `PRK(RK4())` ran before with their `Float64` coefficients and returned a `Float32` solution;
+  they now throw the `ArgumentError`. `IRK(Gauss(2))`, `DIRK(TableauCrankNicolson())` and
+  `PRK(Gauss(2))` threw a `MethodError` from `extrapolate!` and now throw the `ArgumentError`.
+  Pass the type, as in `IRK(Gauss(2), Float32)`, or use the named method. `FLRK`, `DVRK` and
+  `VPRK` of a Runge-Kutta method accepted a type argument and ignored it; they now build the
+  tableau in it: `FLRK(method::RKMethod, T = Float64)`,
+  `DVRK(method::RKMethod, T = Float64; check_conditions = true)` and
+  `VPRK(method::Union{RKMethod, PRKMethod, VPRKMethod}, T = Float64)`. Every named `VPRK` method
+  builds its tableau and null vector in `T`. `PRK(tableau::Tableau, T)` accepted a type and
+  ignored it; it takes none now, so `PRK(TableauGauss(2), Float32)` is a `MethodError`, as
+  `ERK(TableauRK4(), Float32)` already was. Results for `Float64` problems are unchanged. The
+  Runge-Kutta and `VPRK` manual pages state the rule.
+
 * **Four groups of source files that no `include` reached are removed:** the legacy module
   `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
   `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
@@ -29,19 +50,22 @@ remain a gap.
 
 ### Fixes
 
-* **`integrate` of a `Float32` problem works with the `VPRK` methods, the projected `VPRK`
-  methods and `DVRK`.** An IODE or LODE with `Float32` initial values, time span, time step and
-  parameters threw a `MethodError` with `VPRKGauss(2)`, `VPRK(Gauss(2))`,
-  `VPRKLobattoIIIAIIIĀ(3)`, with `PostProjection`, `SymmetricProjection`, `MidpointProjection`,
-  `SymplecticProjection`, `VPRKpVariationalQ` and `VPRKpVariationalP` around a `VPRK` method, and
-  with `DVRK`. These methods kept their tableau in `Float64`, so the stage times were `Float64`
-  while the solution's time was `Float32`, and the Hermite extrapolation of the initial guess
-  (`extrapolate!` of GeometricIntegratorsBase, which takes all times in one type) had no method
-  for the mix. `initmethod` now converts the tableau of a `VPRK` method and of `DVRK` to the time
-  type of the problem, as the Runge-Kutta methods already build theirs, adding each coefficient
-  and its compensation term in the wider of the two types, so that a converted `Float32` tableau
-  is as accurate as one built in `Float32`. Results for `Float64` problems are unchanged. New
-  single-precision testsets cover the `VPRK` and projected `VPRK` methods and `DVRK`.
+* **`integrate` of a `Float32` IODE or LODE returns a `Float32` solution with the `VPRK`
+  methods, the projected `VPRK` methods, `DVRK` and `FLRK`** (#297). Before, `VPRKGauss(2)`,
+  `VPRKLobattoIIIAIIIĀ(3)`, `VPRK(Gauss(2), Float32)`, `PostProjection`, `SymmetricProjection`,
+  `MidpointProjection`, `SymplecticProjection`, `VPRKpStandard`, `VPRKpVariationalQ` and
+  `VPRKpVariationalP` of a named `VPRK` method, `DVRK(Gauss(2), Float32)` and
+  `FLRK(Gauss(2), Float32)` threw a `MethodError` from `extrapolate!`, because their stage times
+  were `Float64` and the solution time was `Float32`. A projection of a named `VPRK` method no longer builds
+  the `VPRK` method at construction, so it builds it in the time type of the problem. Results for
+  `Float64` problems are unchanged. New single-precision testsets cover the Runge-Kutta family,
+  `FLRK`, `VPRK`, the projected `VPRK` methods and `DVRK`, including the `ArgumentError` cases of
+  the entry under Changes.
+
+  Not fixed, recorded in `KNOWN_ISSUES.md`: K36 (`VPRKpTableau` does not run in `Float32`, and a
+  `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
+  `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
+  keep `Float64` weights in a `Float32` run).
 
 ### Tests
 

@@ -59,7 +59,11 @@ b_{i} \bar{a}_{ij} + \bar{b}_{j} a_{ji} &= b_{i} \bar{b}_{j} , &
 VPRK(tableau::PartitionedTableau, d=nothing)
 VPRK(tableau::Tableau, args...; kwargs...) = VPRK(PartitionedTableau(tableau), args...; kwargs...)
 VPRK(tableau1::Tableau, tableau2::Tableau, args...; kwargs...) = VPRK(PartitionedTableau(tableau1, tableau2), args...; kwargs...)
+VPRK(method::Union{RKMethod, PRKMethod, VPRKMethod}, T = Float64)
 ```
+A `VPRK` integrates problems whose time type is the element type of its tableau, `T` for a
+named method; another time type is an `ArgumentError`. A named VPRK method, such as
+`VPRKGauss(2)`, builds its tableau in the time type of the problem that it integrates.
 """
 struct VPRK{TT, DT} <: VPRKMethod
     tableau::TT
@@ -79,16 +83,17 @@ function VPRK(tableau1::Tableau, tableau2::Tableau, args...; kwargs...)
     VPRK(PartitionedTableau(tableau1, tableau2), args...; kwargs...)
 end
 
-VPRK(method::RKMethod, args...; kwargs...) = VPRK(PartitionedTableau(tableau(method)))
-VPRK(method::PRKMethod, args...; kwargs...) = VPRK(tableau(method))
-VPRK(method::VPRKMethod, args...; kwargs...) = VPRK(tableau(method), nullvector(method))
+function VPRK(method::RKMethod, ::Type{T} = Float64) where {T}
+    VPRK(PartitionedTableau(tableau(method, T)))
+end
+VPRK(method::PRKMethod, ::Type{T} = Float64) where {T} = VPRK(tableau(method, T))
+function VPRK(method::VPRKMethod, ::Type{T} = Float64) where {T}
+    VPRK(tableau(method, T), nullvector(method, T))
+end
 
-initmethod(method::VPRKMethod) = VPRK(method)
-
-# A problem's time type is the type of the tableau, as for the Runge-Kutta methods.
+# A named method builds its tableau in the problem's time type, as the Runge-Kutta methods do.
 function initmethod(method::VPRKMethod, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
-    vprk = VPRK(method)
-    VPRK(_convert_tableau(TT, tableau(vprk)), nullvector(vprk))
+    VPRK(method, TT)
 end
 
 Base.hash(method::VPRK, h::UInt) = hash(method.tableau, hash(method.d, hash(:VPRK, h)))
@@ -98,7 +103,11 @@ function Base.:(==)(method1::VPRK, method2::VPRK)
 end
 
 GeometricBase.tableau(method::VPRK) = method.tableau
+function GeometricBase.tableau(method::VPRK, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.tableau)
+end
 nullvector(method::VPRK) = method.d
+nullvector(method::VPRKMethod, ::Type) = nullvector(method)
 GeometricBase.order(method::VPRK) = RungeKutta.order(tableau(method))
 
 hasnullvector(method::VPRK{DT, Nothing}) where {DT} = false
@@ -111,7 +120,9 @@ for both $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPSRK3 <: VPRKMethod end
 
-GeometricBase.tableau(::VPSRK3) = SymplecticPartitionedTableau(TableauSRK3())
+function GeometricBase.tableau(::VPSRK3, ::Type{T} = Float64) where {T}
+    SymplecticPartitionedTableau(TableauSRK3(T))
+end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
@@ -297,55 +308,89 @@ struct VPRKLobattoIIIGIIIḠ <: VPRKMethod
     s::Int
 end
 
-function GeometricBase.tableau(method::VPRKGauss)
-    SymplecticPartitionedTableau(TableauGauss(method.s))
+function GeometricBase.tableau(method::VPRKGauss, ::Type{T} = Float64) where {T}
+    SymplecticPartitionedTableau(TableauGauss(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIII)
-    PartitionedTableau(TableauLobattoIII(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIII, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIII(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIA)
-    PartitionedTableau(TableauLobattoIIIA(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIA, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIA(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIB)
-    PartitionedTableau(TableauLobattoIIIB(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIB, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIB(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIC)
-    PartitionedTableau(TableauLobattoIIIC(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIC, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIC(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIID)
-    PartitionedTableau(TableauLobattoIIID(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIID, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIID(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIE)
-    PartitionedTableau(TableauLobattoIIIE(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIE, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIE(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIF)
-    PartitionedTableau(TableauLobattoIIIF(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIF, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIF(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIF̄)
-    PartitionedTableau(TableauLobattoIIIF̄(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIF̄, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIF̄(T, method.s))
 end
-function GeometricBase.tableau(method::VPRKLobattoIIIG)
-    PartitionedTableau(TableauLobattoIIIG(method.s))
+function GeometricBase.tableau(method::VPRKLobattoIIIG, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauLobattoIIIG(T, method.s))
 end
-GeometricBase.tableau(method::VPRKRadauIIA) = PartitionedTableau(TableauRadauIIA(method.s))
-GeometricBase.tableau(method::VPRKRadauIIB) = PartitionedTableau(TableauRadauIIB(method.s))
+function GeometricBase.tableau(method::VPRKRadauIIA, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauRadauIIA(T, method.s))
+end
+function GeometricBase.tableau(method::VPRKRadauIIB, ::Type{T} = Float64) where {T}
+    PartitionedTableau(TableauRadauIIB(T, method.s))
+end
 
-GeometricBase.tableau(method::VPRKLobattoIIIAIIIB) = TableauLobattoIIIAIIIB(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIBIIIA) = TableauLobattoIIIBIIIA(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIAIIIĀ) = TableauLobattoIIIAIIIĀ(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIBIIIB̄) = TableauLobattoIIIBIIIB̄(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIICIIIC̄) = TableauLobattoIIICIIIC̄(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIC̄IIIC) = TableauLobattoIIIC̄IIIC(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIDIIID̄) = TableauLobattoIIIDIIID̄(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIEIIIĒ) = TableauLobattoIIIEIIIĒ(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIFIIIF̄) = TableauLobattoIIIFIIIF̄(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIF̄IIIF) = TableauLobattoIIIF̄IIIF(method.s)
-GeometricBase.tableau(method::VPRKLobattoIIIGIIIḠ) = TableauLobattoIIIGIIIḠ(method.s)
+function GeometricBase.tableau(method::VPRKLobattoIIIAIIIB, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIAIIIB(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIBIIIA, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIBIIIA(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIAIIIĀ, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIAIIIĀ(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIBIIIB̄, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIBIIIB̄(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIICIIIC̄, ::Type{T} = Float64) where {T}
+    TableauLobattoIIICIIIC̄(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIC̄IIIC, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIC̄IIIC(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIDIIID̄, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIDIIID̄(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIEIIIĒ, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIEIIIĒ(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIFIIIF̄, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIFIIIF̄(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIF̄IIIF, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIF̄IIIF(T, method.s)
+end
+function GeometricBase.tableau(method::VPRKLobattoIIIGIIIḠ, ::Type{T} = Float64) where {T}
+    TableauLobattoIIIGIIIḠ(T, method.s)
+end
 
-nullvector(method::VPRKLobattoIIIAIIIB) = lobatto_nullvector(method.s)
-nullvector(method::VPRKLobattoIIIBIIIA) = lobatto_nullvector(method.s)
-nullvector(method::VPRKLobattoIIIAIIIĀ) = lobatto_nullvector(method.s)
-nullvector(method::VPRKLobattoIIIBIIIB̄) = lobatto_nullvector(method.s)
+function nullvector(method::VPRKLobattoIIIAIIIB, ::Type{T} = Float64) where {T}
+    lobatto_nullvector(T, method.s)
+end
+function nullvector(method::VPRKLobattoIIIBIIIA, ::Type{T} = Float64) where {T}
+    lobatto_nullvector(T, method.s)
+end
+function nullvector(method::VPRKLobattoIIIAIIIĀ, ::Type{T} = Float64) where {T}
+    lobatto_nullvector(T, method.s)
+end
+function nullvector(method::VPRKLobattoIIIBIIIB̄, ::Type{T} = Float64) where {T}
+    lobatto_nullvector(T, method.s)
+end
 
 GeometricBase.order(::Type{VPRKGauss}) = "2s"
 GeometricBase.order(::Type{VPRKLobattoIII}) = "2s-2"

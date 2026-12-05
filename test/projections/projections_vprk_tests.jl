@@ -222,11 +222,10 @@ end
 # end
 
 @testset "$(rpad("VPRK integrators in single precision",80))" begin
-    # A `Float32` problem is integrated with its tableau in `Float32`, so the stage times have
-    # the type of the solution's time, which the Hermite extrapolation of the initial guess
-    # requires. The result differs from the `Float64` result of the same method by round-off:
-    # a few `eps(Float32)` per step, so at most `4nt * eps(Float32)` over `nt` steps.
-    # Measured 1.8 to 8.3 `eps(Float32)`.
+    # A named method builds its tableau in the time type of the problem, and a method built
+    # from a Runge-Kutta method takes that type as its second argument. The result differs from
+    # the `Float64` result of the same method by round-off: a few `eps(Float32)` per step, so
+    # at most `4nt * eps(Float32)` over `nt` steps. Measured 1.8 to 8.3 `eps(Float32)`.
     T = Float32
     params32 = map(T, params)
     iode32 = iodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt), parameters = params32)
@@ -238,22 +237,30 @@ end
 
     # The variational projections are unstable: a mode grows by a factor of about 2 per step,
     # also in `Float64`, so the round-off of one step grows to `2^nt` times its size.
-    # Measured 49 and 760 `eps(Float32)`.
+    # Measured 49 and 760 `eps(Float32)`. Each method is built for the element type `S`.
     for (prob, prob32, method, bound) in (
-        (iode, iode32, VPRKGauss(2), 4nt * eps(T)),
-        (lode, lode32, VPRKGauss(2), 4nt * eps(T)),
-        (iode, iode32, VPRK(Gauss(2)), 4nt * eps(T)),
-        (iode, iode32, VPRKLobattoIIIAIIIĀ(3), 4nt * eps(T)),
-        (iode, iode32, PostProjection(VPRKGauss(2)), 4nt * eps(T)),
-        (iode, iode32, SymplecticProjection(VPRKGauss(2)), 4nt * eps(T)),
-        (iode, iode32, MidpointProjection(VPRKGauss(2)), 4nt * eps(T)),
-        (iode, iode32, SymmetricProjection(VPRKGauss(2)), 4nt * eps(T)),
-        (iode, iode32, VPRKpVariationalQ(VPRKGauss(2)), 8 * 2^nt * eps(T)),
-        (iode, iode32, VPRKpVariationalP(VPRKGauss(2)), 8 * 2^nt * eps(T)))
-        sol32 = integrate(prob32, method)
+        (iode, iode32, S -> VPRKGauss(2), 4nt * eps(T)),
+        (lode, lode32, S -> VPRKGauss(2), 4nt * eps(T)),
+        (iode, iode32, S -> VPRK(Gauss(2), S), 4nt * eps(T)),
+        (iode, iode32, S -> VPRKLobattoIIIAIIIĀ(3), 4nt * eps(T)),
+        (iode, iode32, S -> PostProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, S -> VPRKpStandard(Gauss(2), S), 4nt * eps(T)),
+        (iode, iode32, S -> SymplecticProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, S -> MidpointProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, S -> SymmetricProjection(VPRKGauss(2)), 4nt * eps(T)),
+        (iode, iode32, S -> VPRKpVariationalQ(VPRKGauss(2)), 8 * 2^nt * eps(T)),
+        (iode, iode32, S -> VPRKpVariationalP(VPRKGauss(2)), 8 * 2^nt * eps(T)))
+        sol32 = integrate(prob32, method(T))
         @test sol32.t[end] isa T
         @test eltype(sol32.q[end]) == T
         @test sol32.q[end] != sol32.q[begin]
-        @test difference(sol32, integrate(prob, method)) < bound
+        @test difference(sol32, integrate(prob, method(Float64))) < bound
+    end
+
+    # A method that holds a tableau keeps its element type, also inside a projection.
+    mismatch = r"^ArgumentError: the tableau of VPRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$"
+    for method in (VPRK(Gauss(2)), VPRK(VPRKGauss(2)), PostProjection(VPRK(VPRKGauss(2))),
+        VPRKpStandard(Gauss(2)))
+        @test_throws mismatch integrate(iode32, method)
     end
 end

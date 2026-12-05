@@ -70,6 +70,7 @@ All of the above integrators are applied to either an [`IODEProblem`](@ref) or [
 int = GeometricIntegrator(iode, VPRK(Gauss(1)))
 ```
 where the constructor of each method needs to be supplied with a Runge-Kutta or partitioned Runge-Kutta method.
+A named VPRK method such as `VPRKGauss(2)`, also inside a projection, builds its tableau in the time type of the problem, while `VPRK(Gauss(1))` holds a `Float64` tableau and `VPRK(Gauss(1), Float32)` a `Float32` one; a held tableau of another element type than the time type of the problem is an `ArgumentError`, as for the [Runge-Kutta methods](rk.md).
 The only exception is [`VPRKpSecondary`](@ref) which can only be applied to an [`LODEProblem`](@ref) as it needs some additional functions which are only defined for variational problems.
 
 
