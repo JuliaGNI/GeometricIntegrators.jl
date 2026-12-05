@@ -51,9 +51,9 @@
 #   :internal      internal stages  VPRKpInternal (see below)
 #
 # `VPRKpInternal` does not run: `InternalStageProjection` is a bare struct
-# without an integrator, and its tests are commented out.  The `:internal` scheme below implements the
-# equations of the paper, so the verdict on it is a statement about the
-# *method*, not about anything the package executes.
+# without an integrator, and its tests are commented out.  The `:internal`
+# scheme below implements the equations of the paper, so the verdict on it is
+# a statement about the *method*, not about anything the package executes.
 #
 # Scaling of the multiplier.  The package uses the weights RU = (½, R∞/2)
 # (`_projection_weights` in `src/projections/common.jl`), this script uses
