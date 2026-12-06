@@ -264,12 +264,14 @@ end
         @test_throws mismatch integrate(iode32, method)
     end
 
-    # `VPRKpTableau` holds its coefficients, so it is built for the type `T`, and a `Float64`
-    # one on a `Float32` problem is an error.
+    # `VPRKpTableau` holds its coefficients, so it is built for the type `T`, and coefficients
+    # of another element type than the time type of the problem are an error, either way round.
     tableau32 = VPRKpTableau(4, T)
     @test initmethod(tableau32, iode32) == tableau32
     @test_throws r"^ArgumentError: the tableau of VPRKpTableau has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" integrate(
         iode32, VPRKpTableau(4))
+    @test_throws r"^ArgumentError: the tableau of VPRKpTableau has the element type Float32 and the problem has the time type Float64; build the method from a tableau of element type Float64, or from a named method and the type Float64$" integrate(
+        iode, tableau32)
 
     # Its multiplier enters the stage system through the high Legendre modes only, so the
     # condition number of the stage Jacobian grows like `Δt^-3` (K41), and the round-off of a

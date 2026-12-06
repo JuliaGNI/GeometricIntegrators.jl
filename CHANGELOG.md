@@ -80,9 +80,18 @@ remain a gap.
   (closes K36). `integrate(iode32, VPRKpTableau(4))`, with `Float64` coefficients on a `Float32`
   problem, threw a `MethodError` from `extrapolate!`; it throws the `ArgumentError` of the entry
   under Changes, "the tableau of VPRKpTableau has the element type Float64 and the problem has
-  the time type Float32; ...". `VPRKpTableau(s, Float32)` returns a `Float32` solution. The
-  accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
-  kwargs...)`, which ignored its arguments, is gone. Results for `Float64` problems are unchanged.
+  the time type Float32; ...". `VPRKpTableau(s, Float32)` returns a `Float32` solution.
+
+  **Breaking, in the reverse direction:** `VPRKpTableau(s, Float32)` on a `Float64` problem ran
+  before and returned a `Float64` solution (maximal deviation 1.69e-12 from the run with
+  `Float64` coefficients); it now throws the `ArgumentError`, "the tableau of VPRKpTableau has
+  the element type Float32 and the problem has the time type Float64; ...", as
+  `PGLRK(3, Float32)` does (see the entry under Changes). Pass `Float64` coefficients, as in
+  `VPRKpTableau(s)`.
+
+  The accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
+  kwargs...)`, which ignored its arguments, is gone. Results of a `VPRKpTableau` with `Float64`
+  coefficients on a `Float64` problem are unchanged.
 
   A `Float32` run is only as good as the stage system allows, and that system is ill-conditioned
   by construction (condition number about Δt⁻³). On the degenerate Lotka–Volterra 2d problem at
