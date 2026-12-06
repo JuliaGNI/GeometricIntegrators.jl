@@ -1,7 +1,6 @@
-
-function gauss_ω_matrix(s)
-    ω = zeros(s, s+1)
-    g = TableauGauss(s)
+function gauss_ω_matrix(s, ::Type{T} = Float64) where {T}
+    ω = zeros(T, s, s+1)
+    g = TableauGauss(T, s)
     ω[s, s + 1] = 1
     for i in 1:(s - 1)
         for j in 1:s

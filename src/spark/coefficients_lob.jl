@@ -32,12 +32,12 @@ function lobatto_gauss_coefficients(s, σ = s+1, T = Float64)
     CoefficientsIRK{T}(:LobattoIIIGLRK, s^2, s, σ, ā, b̄, c̄)
 end
 
-function lobatto_ω_matrix(s)
-    as = TableauLobattoIIIA(s).a[2:s, 1:s]
-    es = zeros(s)
+function lobatto_ω_matrix(s, ::Type{T} = Float64) where {T}
+    as = TableauLobattoIIIA(T, s).a[2:s, 1:s]
+    es = zeros(T, s)
     es[s] = 1
 
-    Q = vcat(hcat(as, zeros(s-1)), hcat(zeros(s)', 1))
+    Q = vcat(hcat(as, zeros(T, s-1)), hcat(zeros(T, s)', one(T)))
     L = vcat(as, es')
     ω = inv(L) * Q
 

@@ -43,6 +43,45 @@ remain a gap.
   `ERK(TableauRK4(), Float32)` already was. Results for `Float64` problems are unchanged. The
   Runge-Kutta and `VPRK` manual pages state the rule.
 
+* **Breaking in the sense of #297: a SPARK method keeps the element type of its tableau, and every
+  SPARK factory that takes a number of stages takes the element type of its coefficients as its last
+  argument.** The rule of the entry above holds for `SPARKMethod`, `VSPARK`, `HSPARK`, `VPARK`,
+  `HPARK`, `VSPARKprimary`, `HSPARKprimary`, `VSPARKsecondary`, `HSPARKsecondary` and `SLRK`. A
+  problem of another time type throws an `ArgumentError` from `initmethod`: "the tableau of <Method>
+  has the element type S and the problem has the time type T; build the method from a tableau of
+  element type T, or from a factory and the type T". A null vector of another element type throws
+  its own `ArgumentError`. Nothing converts. A `Float32` problem with a method from a default
+  (`Float64`) factory threw a `MethodError` from `extrapolate!` before and throws the
+  `ArgumentError` now; the reverse, a `Float32` method on a `Float64` problem, throws it too. All 79
+  factories that take a number of stages (`SPARKGLRK`, `SPARKLobABC`, `SPARKLobABD`,
+  `SPARKLobattoIII…`, `SPARKGLRKLobattoIII…`, `SPARKGLVPRK`, `TableauGausspSymplectic`,
+  `TableauVSPARK…`, `TableauHSPARK…`, `TableauHPARK…`, `SLRKLobattoIII…`) take the type as the last
+  positional argument, default `Float64`, as in `SPARKGLRK(2, Float32)`; the σ factories take
+  `(s, σ, T)` and `(s, T)`. The builders that take tableaus, `SPARKLobatto(A, B)`,
+  `SPARKVPRK(name, q, p)` and the `TableauVSPARK…Projection` builders, take no type: their element
+  type is that of their input tableaus. `gauss_ω_matrix(s, T)` and `lobatto_ω_matrix(s, T)` compute
+  in `T`, and literals such as `0.5 * ones(T, s, 1)` that promoted to `Float64` stay in `T`. Results
+  for `Float64` problems are unchanged: the coefficients of the factories, built in 82 argument
+  sets, are bit-identical to those of `main`.
+
+  Two defects of the factories go with it. `TableauVSPARKLob*(s, T)` (`ABCCD`, `ABCCE`, `ABDE`,
+  `ABED`, `ABD`, `ABE`, `DE`, `ED`) accepted `T` and then threw a constructor `MethodError` for
+  every `T` other than `Float64`; they build in `T`. `SPARKLobatto(A, B)` without the `name`
+  keyword threw `UndefVarError: s not defined`; its default name is `Lobatto(<stages>)`.
+
+  Measured on `LotkaVolterra2d`, Δt = 0.01, 10 steps. On `main`, a method of every family from a
+  factory threw a `MethodError` from `extrapolate!` on a `Float32` problem; on a `Float64`
+  problem all ran, except `HSPARKsecondary`, which is singular on its hdae problem in every type
+  (already documented). A tableau built by hand in `Float32`, such as an `HPARK` tableau, ran on a
+  `Float32` problem and also on a `Float64` problem; the second now throws the `ArgumentError`.
+  On the branch, a method built in `Float32` runs on a `Float32` problem for
+  every family except `HSPARKsecondary` (still singular), and its solution stays within
+  6.9 `eps(Float32)` of the `Float64` run (largest |q32 − q64| per family, in `eps(Float32)`:
+  SPARK 1.7, VSPARK 2.3, VPARK 3.7, VSPARKprimary 3.0 (LobABD 3.6), VSPARKsecondary 4.5,
+  HPARK 6.9, HSPARK 2.9, HSPARKprimary 3.9, SLRK 2.4). The `Float32` builds of all factories
+  agree with the `Float64` builds within 3.3 `eps(Float32)`, relative to the largest entry of
+  each array or to one. The SPARK manual page states the rule.
+
 * **Breaking for a minor release: `VPRKpTableau(s, Float32)` on a `Float64` problem throws an
   `ArgumentError`** (#301). It ran before and returned a `Float64` solution; it now throws the
   `ArgumentError`, "the tableau of VPRKpTableau has the element type Float32 and the problem has
@@ -102,6 +141,16 @@ remain a gap.
   `SingularException` that K36 reported on the `HarmonicOscillator` IODE is no defect of the type
   handling: that IODE is a regular Lagrangian, for which the Dirac constraint of the method reads
   p = 0, and the `Float64` run does not converge there either.
+
+### Compatibility
+
+* **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
+  the bound was `"0.6.6, 0.7"`. GeometricSolutions 0.6.6 to 0.7.3 can no longer be installed with
+  this package. Nothing in `src/` uses `ReturnCode`; the floor is the first version that has it,
+  which the manual renders. The bound sits in the root `Project.toml`, and `docs/Project.toml`
+  carries none, because the test-layout check forbids a docs-only `[compat]` entry for a
+  dependency of the package. GeometricSolutions 0.7.3 and later require GeometricEquations
+  0.21.9, so the GeometricEquations floor rises from 0.21.5 to 0.21.9 with it.
 
 ### Compatibility
 

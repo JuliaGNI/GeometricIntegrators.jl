@@ -9,28 +9,28 @@ function TableauSymplecticProjection(
     a_p = p.a
 
     α_q = zeros(T, q.s, 2)
-    α_q[:, 1] .= 0.5
+    α_q[:, 1] .= T(1) / 2
 
     α_p = zeros(T, p.s, 2)
-    α_p[:, 1] .= 0.5
+    α_p[:, 1] .= T(1) / 2
 
     a_q̃ = Array(transpose(hcat(zero(q.b), q.b)))
     a_p̃ = Array(transpose(hcat(zero(p.b), p.b)))
 
-    α_q̃ = [[0.0 0.0]
-           [0.5 R∞*0.5]]
-    α_p̃ = [[0.0 0.0]
-           [0.5 R∞*0.5]]
+    α_q̃ = T[0 0
+            T(1)/2 T(R∞)/2]
+    α_p̃ = T[0 0
+            T(1)/2 T(R∞)/2]
 
     b_q = q.b
     b_p = p.b
-    β_q = [0.5, R∞*0.5]
-    β_p = [0.5, R∞*0.5]
+    β_q = [T(1) / 2, T(R∞) / 2]
+    β_p = [T(1) / 2, T(R∞) / 2]
 
     c_q = q.c
     c_p = p.c
-    c_λ = [0.0, 1.0]
-    d_λ = [0.0, 1.0]
+    c_λ = T[0, 1]
+    d_λ = T[0, 1]
 
     return VPARK(TableauVPARK(name, o,
         a_q, a_p, α_q, α_p,
@@ -41,21 +41,21 @@ function TableauSymplecticProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and symplectic projection."
-function TableauLobattoIIIAIIIBpSymplectic(s)
+function TableauLobattoIIIAIIIBpSymplectic(s, ::Type{T} = Float64) where {T}
     TableauSymplecticProjection(
-        Symbol("LobattoIIIAIIIB($s)pSymplectic"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pSymplectic"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and symplectic projection."
-function TableauLobattoIIIBIIIApSymplectic(s)
+function TableauLobattoIIIBIIIApSymplectic(s, ::Type{T} = Float64) where {T}
     TableauSymplecticProjection(
-        Symbol("LobattoIIIBIIIA($s)pSymplectic"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pSymplectic"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauGausspSymplectic(s)
-    glrk = TableauGauss(s)
+function TableauGausspSymplectic(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauSymplecticProjection(Symbol("GLRK($s)pSymplectic"), glrk, glrk; R∞ = (-1)^s)
 end

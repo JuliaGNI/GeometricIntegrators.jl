@@ -1,41 +1,41 @@
 
-function SLRKLobattoIII(tsym, s, q, p)
+function SLRKLobattoIII(tsym, s, q::Tableau{T}, p::Tableau{T}) where {T}
     o = 2s-2
-    SLRK(tsym, o, s, q, p, q, p, lobatto_ω_matrix(s), lobatto_nullvector(s))
+    SLRK(tsym, o, s, q, p, q, p, lobatto_ω_matrix(s, T), lobatto_nullvector(T, s))
 end
 
-function SLRKLobattoIIIAB(s)
-    q = TableauLobattoIIIA(s)
-    p = TableauLobattoIIIĀ(s)
+function SLRKLobattoIIIAB(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIIA(T, s)
+    p = TableauLobattoIIIĀ(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIIAIIIĀ"), s, q, p)
 end
 
-function SLRKLobattoIIIBA(s)
-    q = TableauLobattoIIIB(s)
-    p = TableauLobattoIIIB̄(s)
+function SLRKLobattoIIIBA(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIIB(T, s)
+    p = TableauLobattoIIIB̄(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIIBIIIB̄"), s, q, p)
 end
 
-function SLRKLobattoIIICC̄(s)
-    q = TableauLobattoIIIC(s)
-    p = TableauLobattoIIIC̄(s)
+function SLRKLobattoIIICC̄(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIIC(T, s)
+    p = TableauLobattoIIIC̄(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIICIIIC̄"), s, q, p)
 end
 
-function SLRKLobattoIIIC̄C(s)
-    q = TableauLobattoIIIC̄(s)
-    p = TableauLobattoIIIC(s)
+function SLRKLobattoIIIC̄C(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIIC̄(T, s)
+    p = TableauLobattoIIIC(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIIC̄IIIC"), s, q, p)
 end
 
-function SLRKLobattoIIID(s)
-    q = TableauLobattoIIID(s)
-    p = TableauLobattoIIID̄(s)
+function SLRKLobattoIIID(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIID(T, s)
+    p = TableauLobattoIIID̄(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIID"), s, q, p)
 end
 
-function SLRKLobattoIIIE(s)
-    q = TableauLobattoIIIE(s)
-    p = TableauLobattoIIIĒ(s)
+function SLRKLobattoIIIE(s, ::Type{T} = Float64) where {T}
+    q = TableauLobattoIIIE(T, s)
+    p = TableauLobattoIIIĒ(T, s)
     SLRKLobattoIII(Symbol("SLRKLobattoIIIE"), s, q, p)
 end

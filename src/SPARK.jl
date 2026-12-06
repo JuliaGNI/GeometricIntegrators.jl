@@ -20,7 +20,7 @@ import RungeKutta.Tableaus: lobatto_nullvector
 
 # import ..Integrators
 
-import ..Integrators: StageVector
+import ..Integrators: StageVector, _check_tableau_type
 import ..Integrators: AbstractCoefficients, @CoefficientsRK, @HeaderCoefficientsRK
 import ..Integrators: eachstage, nstages
 import ..Integrators: create_internal_stage_vector
@@ -32,7 +32,8 @@ import GeometricIntegratorsBase: Cache, CacheType, IDAEIntegratorCache
 import GeometricIntegratorsBase: HDAEMethod, IDAEMethod, LDAEMethod, PDAEMethod
 import GeometricIntegratorsBase: SolutionStep
 import GeometricIntegratorsBase: cache, iguess, solver, solverstate
-import GeometricIntegratorsBase: initial_guess!, integrate_step!, residual!, solutionstep!
+import GeometricIntegratorsBase: initial_guess!, initmethod, integrate_step!, residual!,
+                                 solutionstep!
 import GeometricIntegratorsBase: update!, internal, nlsolution, internal_variables
 import GeometricIntegratorsBase: solversize
 
@@ -79,6 +80,37 @@ include("spark/integrators_hspark_primary.jl")
 include("spark/integrators_hspark_secondary.jl")
 
 include("spark/integrators_slrk.jl")
+
+# A SPARK method holds its tableau and keeps its element type, so a problem of another time
+# type is an error; a factory builds the tableau in the type given as its last argument.
+const SPARKTableau = Union{AbstractTableauSPARK, SLRK, VSPARKsecondary, HSPARKsecondary}
+
+_tableau_eltype(::AbstractTableauSPARK{IT, DT}) where {IT, DT} = DT
+_tableau_eltype(::Union{SLRK{DT}, VSPARKsecondary{DT}, HSPARKsecondary{DT}}) where {DT} = DT
+
+function _check_tableau_type(::Type{T}, method, tab::SPARKTableau) where {T}
+    S = _tableau_eltype(tab)
+    S == T ||
+        throw(ArgumentError("the tableau of $(nameof(typeof(method))) has the element type $S " *
+                            "and the problem has the time type $T; build the method from a " *
+                            "tableau of element type $T, or from a factory and the type $T"))
+    tab.d === nothing || eltype(tab.d) == T ||
+        throw(ArgumentError("the null vector of $(nameof(typeof(method))) has the element type " *
+                            "$(eltype(tab.d)) and the problem has the time type $T; build the " *
+                            "method from a null vector of element type $T, or from a factory " *
+                            "and the type $T"))
+    tab
+end
+
+function GeometricBase.tableau(method::AbstractSPARKMethod, ::Type{T}) where {T}
+    _check_tableau_type(T, method, tableau(method))
+end
+
+function initmethod(method::AbstractSPARKMethod,
+        ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    tableau(method, TT)
+    method
+end
 
 # the linear solver default of `Integrators.initsolver`, for the method types of this module
 function GeometricIntegratorsBase.initsolver(solvermethod::NonlinearSolverMethod,
