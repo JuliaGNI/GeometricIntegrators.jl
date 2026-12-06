@@ -792,3 +792,73 @@ end
             hdae, TableauHSPARKGLRKLobattoIIIE(s); verbosity = 0, warn_iterations = 0)
     end
 end
+
+@testset "$(rpad("SPARK methods in the time type of the problem",80))" begin
+    # A SPARK method holds its tableau and keeps its element type: it integrates a problem of
+    # that time type, and a problem of another time type is an error, not a conversion. A
+    # factory builds the tableau in the type given as its last argument.
+    T = Float32
+    setup32 = (timespan = (zero(T), nt * (T(1) / 100)), timestep = T(1) / 100,
+        parameters = map(T, params))
+    q₀32 = T.(q₀)
+    problems32 = (
+        idae = idaeproblem(q₀32; setup32...), pdae = pdaeproblem(q₀32; setup32...),
+        hdae = hdaeproblem(q₀32; setup32...), ldae = ldaeproblem(q₀32; setup32...),
+        ldae_slrk = ldaeproblem_slrk(q₀32; setup32...))
+    problems64 = (; idae, pdae, hdae, ldae, ldae_slrk)
+
+    function mismatch(name, S, T)
+        Regex("^ArgumentError: the tableau of $name has the element type $S and the problem " *
+              "has the time type $T; build the method from a tableau of element type $T, or " *
+              "from a factory and the type $T, as in SPARKGLRK\\(2, $T\\)\$")
+    end
+
+    # One method of each family, built by a factory in the type `T`.
+    families = (
+        ("SPARKMethod", :idae, T -> SPARKGLRK(2, T)),
+        ("VSPARK", :idae, T -> VSPARK(SPARKGLRKLobattoIIIAIIIB(1, T))),
+        ("VPARK", :idae, T -> TableauGausspSymplectic(2, T)),
+        ("VSPARKprimary", :idae, T -> TableauVSPARKGLRKpSymmetric(2, T)),
+        ("VSPARKprimary", :idae, T -> TableauVSPARKLobABD(2, T)),
+        ("VSPARKsecondary", :ldae, T -> TableauVSPARKLobattoIIID(2, T)),
+        ("HPARK", :pdae, T -> TableauHPARKGLRK(1, T)),
+        ("HSPARK", :pdae, T -> HSPARK(SPARKLobABC(2, T))),
+        ("HSPARKprimary", :pdae, T -> TableauHSPARKGLRKpSymmetric(1, T)),
+        ("HSPARKsecondary", :hdae, T -> TableauHSPARKLobattoIIID(2, T)),
+        ("SLRK", :ldae_slrk, T -> SLRKLobattoIIID(2, T)))
+
+    for (name, p, method) in families
+        prob32, prob64 = problems32[p], problems64[p]
+        @test_throws mismatch(name, Float64, T) integrate(prob32, method(Float64))
+        @test_throws mismatch(name, T, Float64) integrate(prob64, method(T))
+
+        # HSPARKsecondary is singular in every type (see the testset above). The exception comes
+        # from the LU factorisation of LinearAlgebra and has no message of its own.
+        if name == "HSPARKsecondary"
+            # ast-grep-ignore: test-throws-bare-type
+            @test_throws SingularException integrate(
+                prob32, method(T); verbosity = 0, warn_iterations = 0)
+            continue
+        end
+
+        # Each of the `nt` steps solves the stage equations to the rounding level of `T` and
+        # adds a few `eps(T)` to the solution, which is of order one, so the `Float32` run stays
+        # within `4 nt eps(T)` of the `Float64` run; the largest difference measured is
+        # `6.9 eps(T)`, for HPARK. Weights of the `Float32` tableau that are off by
+        # `eps(Float16)` move the solution of SPARKGLRK(2) by `8.8e-5`. An error in the stage
+        # coefficients enters only at the order `Δt²` and is checked in spark_tableaus_tests.jl.
+        sol32 = integrate(prob32, method(T))
+        sol64 = integrate(prob64, method(Float64))
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+        @test maximum(maximum(abs.(sol32.q[n] .- sol64.q[n])) for n in eachindex(sol64.q)) <
+              4 * nt * eps(T)
+    end
+
+    # The null vector of a method has the element type of its tableau too.
+    slrk32 = SLRKLobattoIIID(2, T)
+    slrk = SLRK(slrk32.name, slrk32.o, slrk32.s, slrk32.q, slrk32.p, slrk32.q̃, slrk32.p̃,
+        slrk32.ω, Float64.(slrk32.d))
+    @test_throws r"^ArgumentError: the null vector of SLRK has the element type Float64 and the problem has the time type Float32; build the method from a null vector of element type Float32, or from a factory and the type Float32$" integrate(
+        problems32.ldae_slrk, slrk)
+end

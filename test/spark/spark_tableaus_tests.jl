@@ -1,4 +1,5 @@
 using GeometricIntegrators.SPARK
+using RungeKutta: TableauLobattoIIIA, TableauLobattoIIIB
 using Test
 
 @testset "$(rpad("SPARK Coefficients",80))" begin
@@ -108,6 +109,8 @@ end
     @test typeof(SPARKLobABD(3)) <: SPARKMethod
     @test typeof(SPARKGLVPRK(1)) <: SPARKMethod
     @test typeof(SPARKGLVPRK(2)) <: SPARKMethod
+    @test SPARKLobatto(TableauLobattoIIIA(2), TableauLobattoIIIB(2)).tableau.name ==
+          Symbol("Lobatto(2)")
 
     @test typeof(TableauGausspSymplectic(1)) <: VPARK
     @test typeof(TableauGausspSymplectic(2)) <: VPARK
@@ -244,5 +247,39 @@ end
         @test length(unique(names)) == length(names)
         @test SLRKLobattoIIICC̄(2).name == Symbol("SLRKLobattoIIICIIIC̄")
         @test SLRKLobattoIIIC̄C(2).name == Symbol("SLRKLobattoIIIC̄IIIC")
+    end
+end
+
+include("../helpers/spark_factories.jl")
+
+@testset "$(rpad("SPARK tableaus in a given element type",80))" begin
+    # Every factory takes the element type as its last argument and builds every coefficient
+    # array in that type. The arrays of a `Float32` build agree with those of the `Float64`
+    # build to the rounding of `Float32`: the exact coefficients are rounded once, and the ω
+    # matrices and the Gauss nodes are computed in `Float32`, which adds a few `eps(Float32)`.
+    # The largest difference measured is `3.3 eps(Float32)`, relative to the largest entry of
+    # the array or to one, whichever is larger, so the bound is `8 eps(Float32)`.
+    function arrays!(out, x)
+        if x isa AbstractArray{<:AbstractFloat}
+            push!(out, x)
+        elseif x isa Tuple
+            foreach(y -> arrays!(out, y), x)
+        elseif isstructtype(typeof(x)) && !(x isa Number) && !(x isa Symbol) &&
+               nfields(x) > 0
+            foreach(f -> arrays!(out, getfield(x, f)), fieldnames(typeof(x)))
+        end
+        out
+    end
+
+    for (factory, args) in SPARK_FACTORIES
+        arrays64 = arrays!([], factory(args...))
+        arrays32 = arrays!([], factory(args..., Float32))
+        @test !isempty(arrays32)
+        @test all(a -> eltype(a) == Float32, arrays32)
+        @test length(arrays32) == length(arrays64)
+        @test all(zip(arrays32, arrays64)) do (a32, a64)
+            size(a32) == size(a64) && (isempty(a64) ||
+             maximum(abs.(a32 .- a64)) <= 8 * eps(Float32) * max(maximum(abs, a64), 1))
+        end
     end
 end

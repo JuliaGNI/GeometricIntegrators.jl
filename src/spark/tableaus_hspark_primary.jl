@@ -9,28 +9,28 @@ function TableauHSPARKSymmetricProjection(
     a_p = p.a
 
     α_q = zeros(T, q.s, 2)
-    α_q[:, 1] .= 0.5
+    α_q[:, 1] .= T(1) / 2
 
     α_p = zeros(T, p.s, 2)
-    α_p[:, 1] .= 0.5
+    α_p[:, 1] .= T(1) / 2
 
     a_q̃ = vcat(zero(q.b)', q.b')
     a_p̃ = vcat(zero(p.b)', p.b')
 
-    α_q̃ = [[0.0 0.0]
-           [0.5 0.5]]
-    α_p̃ = [[0.0 0.0]
-           [0.5 0.5]]
+    α_q̃ = T[0 0
+            T(1)/2 T(1)/2]
+    α_p̃ = T[0 0
+            T(1)/2 T(1)/2]
 
     b_q = q.b
     b_p = p.b
-    β_q = [0.5, 0.5]
-    β_p = [0.5, 0.5]
+    β_q = [T(1) / 2, T(1) / 2]
+    β_p = [T(1) / 2, T(1) / 2]
 
     c_q = q.c
     c_p = p.c
-    c_λ = [0.0, 1.0]
-    d_λ = [0.5, 0.5*R∞]
+    c_λ = T[0, 1]
+    d_λ = [T(1) / 2, T(R∞) / 2]
 
     ω_λ = reshape(T[1 1 0], (1, 3))
     δ_λ = reshape(T[-1 R∞], (1, 2))
@@ -53,9 +53,9 @@ projection sets its second multiplier to the first divided by `R∞`. For a cons
 `LotkaVolterra2d.pdaeproblem`, q then stays constant. On the harmonic oscillator, R(∞) and 1 give
 the same order.
 """
-function TableauHSPARKLobattoIIIAIIIBpSymmetric(s)
+function TableauHSPARKLobattoIIIAIIIBpSymmetric(s, ::Type{T} = Float64) where {T}
     TableauHSPARKSymmetricProjection(Symbol("HSPARKLobattoIIIAIIIB($s)pSymmetric"),
-        TableauLobattoIIIA(s), TableauLobattoIIIĀ(s))
+        TableauLobattoIIIA(T, s), TableauLobattoIIIĀ(T, s))
 end
 
 """
@@ -64,9 +64,9 @@ Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and symmetric projectio
 The projection parameter `R∞` is 1, also for even s, where R(∞) of the tableau is -1; the
 docstring of `TableauHSPARKLobattoIIIAIIIBpSymmetric` gives the reason.
 """
-function TableauHSPARKLobattoIIIBIIIApSymmetric(s)
+function TableauHSPARKLobattoIIIBIIIApSymmetric(s, ::Type{T} = Float64) where {T}
     TableauHSPARKSymmetricProjection(Symbol("HSPARKLobattoIIIBIIIA($s)pSymmetric"),
-        TableauLobattoIIIB(s), TableauLobattoIIIB̄(s))
+        TableauLobattoIIIB(T, s), TableauLobattoIIIB̄(T, s))
 end
 
 """
@@ -75,7 +75,7 @@ Tableau for Gauss-Legendre method with s stages and symmetric projection.
 The projection parameter `R∞` is 1, also for odd s, where R(∞) of the tableau is -1; the
 docstring of `TableauHSPARKLobattoIIIAIIIBpSymmetric` gives the reason.
 """
-function TableauHSPARKGLRKpSymmetric(s)
-    glrk = TableauGauss(s)
+function TableauHSPARKGLRKpSymmetric(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauHSPARKSymmetricProjection(Symbol("HSPARKGLRK($s)"), glrk, glrk)
 end

@@ -92,8 +92,8 @@ function TableauVSPARKInternalProjection(
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauVSPARKGLRKpInternal(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpInternal(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKInternalProjection(Symbol("GLRK($s)pInternal"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -196,8 +196,8 @@ function TableauVSPARKModifiedInternalProjection(name, q, p, d = nothing; R∞ =
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauVSPARKGLRKpModifiedInternal(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpModifiedInternal(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKModifiedInternalProjection(Symbol("GLRK($s)pModifiedInternal"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -246,12 +246,12 @@ function TableauVSPARKMidpointProjection(
     @assert q.s == p.s
     s = q.s
 
-    g = TableauGauss(1)
+    g = TableauGauss(T, 1)
     α̃ = g.a
     β = Array(g.b)
     γ = g.c
 
-    α = 0.5 * ones(T, s, 1)
+    α = ones(T, s, 1) / 2
 
     q_ã = zeros(T, 1, s)
     for i in 1:s
@@ -277,22 +277,22 @@ function TableauVSPARKMidpointProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and midpoint projection."
-function TableauVSPARKLobattoIIIAIIIBpMidpoint(s)
+function TableauVSPARKLobattoIIIAIIIBpMidpoint(s, ::Type{T} = Float64) where {T}
     TableauVSPARKMidpointProjection(
-        Symbol("LobattoIIIAIIIB($s)pMidpoint"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pMidpoint"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and midpoint projection."
-function TableauVSPARKLobattoIIIBIIIApMidpoint(s)
+function TableauVSPARKLobattoIIIBIIIApMidpoint(s, ::Type{T} = Float64) where {T}
     TableauVSPARKMidpointProjection(
-        Symbol("LobattoIIIBIIIA($s)pMidpoint"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pMidpoint"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and midpoint projection."
-function TableauVSPARKGLRKpMidpoint(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpMidpoint(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKMidpointProjection(Symbol("GLRK($s)pMidpoint"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -337,7 +337,7 @@ function TableauVSPARKModifiedMidpointProjection(
     @assert q.s == p.s
     s = q.s
 
-    g = TableauGauss(1)
+    g = TableauGauss(T, 1)
     α̃ = g.a
     β = Array(g.b)
     γ = g.c
@@ -367,22 +367,22 @@ function TableauVSPARKModifiedMidpointProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and midpoint projection."
-function TableauVSPARKLobattoIIIAIIIBpModifiedMidpoint(s)
+function TableauVSPARKLobattoIIIAIIIBpModifiedMidpoint(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedMidpointProjection(
-        Symbol("LobattoIIIAIIIB($s)pModifiedMidpoint"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pModifiedMidpoint"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and midpoint projection."
-function TableauVSPARKLobattoIIIBIIIApModifiedMidpoint(s)
+function TableauVSPARKLobattoIIIBIIIApModifiedMidpoint(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedMidpointProjection(
-        Symbol("LobattoIIIBIIIA($s)pModifiedMidpoint"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pModifiedMidpoint"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and midpoint projection."
-function TableauVSPARKGLRKpModifiedMidpoint(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpModifiedMidpoint(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKModifiedMidpointProjection(Symbol("GLRK($s)pModifiedMidpoint"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -446,28 +446,28 @@ function TableauVSPARKSymmetricProjection(
     a_p = p.a
 
     α_q = zeros(T, q.s, 2)
-    α_q[:, 1] .= 0.5
+    α_q[:, 1] .= T(1) / 2
 
     α_p = zeros(T, p.s, 2)
-    α_p[:, 1] .= 0.5
+    α_p[:, 1] .= T(1) / 2
 
     a_q̃ = vcat(zero(q.b)', q.b')
     a_p̃ = vcat(zero(p.b)', p.b')
 
-    α_q̃ = [[0.0 0.0]
-           [0.5 0.5]]
-    α_p̃ = [[0.0 0.0]
-           [0.5 0.5]]
+    α_q̃ = T[0 0
+            T(1)/2 T(1)/2]
+    α_p̃ = T[0 0
+            T(1)/2 T(1)/2]
 
     b_q = q.b
     b_p = p.b
-    β_q = [0.5, 0.5]
-    β_p = [0.5, 0.5]
+    β_q = [T(1) / 2, T(1) / 2]
+    β_p = [T(1) / 2, T(1) / 2]
 
     c_q = q.c
     c_p = p.c
-    c_λ = [0.0, 1.0]
-    d_λ = [0.5, 0.5*R∞]
+    c_λ = T[0, 1]
+    d_λ = [T(1) / 2, T(R∞) / 2]
 
     ω_λ = reshape(T[1 1 0], (1, 3))
     δ_λ = reshape(T[-1 R∞], (1, 2))
@@ -481,22 +481,22 @@ function TableauVSPARKSymmetricProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and symmetric projection."
-function TableauVSPARKLobattoIIIAIIIBpSymmetric(s)
+function TableauVSPARKLobattoIIIAIIIBpSymmetric(s, ::Type{T} = Float64) where {T}
     TableauVSPARKSymmetricProjection(
-        Symbol("LobattoIIIAIIIB($s)pSymmetric"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pSymmetric"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and symmetric projection."
-function TableauVSPARKLobattoIIIBIIIApSymmetric(s)
+function TableauVSPARKLobattoIIIBIIIApSymmetric(s, ::Type{T} = Float64) where {T}
     TableauVSPARKSymmetricProjection(
-        Symbol("LobattoIIIBIIIA($s)pSymmetric"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pSymmetric"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauVSPARKGLRKpSymmetric(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpSymmetric(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKSymmetricProjection(Symbol("GLRK($s)pSymmetric"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -548,8 +548,8 @@ function TableauVSPARKLobattoIIIAIIIBProjection(
 
     o = min(q.o, p.o)
 
-    loba = TableauLobattoIIIA(2)
-    lobb = TableauLobattoIIIB(2)
+    loba = TableauLobattoIIIA(T, 2)
+    lobb = TableauLobattoIIIB(T, 2)
 
     a_q = q.a
     a_p = p.a
@@ -569,8 +569,8 @@ function TableauVSPARKLobattoIIIAIIIBProjection(
 
     c_q = q.c
     c_p = p.c
-    c_λ = [0.0, 1.0]
-    d_λ = [0.5, 0.5]
+    c_λ = T[0, 1]
+    d_λ = [T(1) / 2, T(1) / 2]
 
     ω_λ = reshape(T[0 0 1], (1, 3))
     δ_λ = reshape(T[-1 R∞], (1, 2))
@@ -584,22 +584,22 @@ function TableauVSPARKLobattoIIIAIIIBProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and Lobatto-IIIA-IIIB projection."
-function TableauVSPARKLobattoIIIAIIIBpLobattoIIIAIIIB(s)
+function TableauVSPARKLobattoIIIAIIIBpLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
     TableauVSPARKLobattoIIIAIIIBProjection(
-        Symbol("LobattoIIIAIIIB($s)pLobattoIIIAIIIB(2)"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pLobattoIIIAIIIB(2)"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and Lobatto-IIIA-IIIB projection."
-function TableauVSPARKLobattoIIIBIIIApLobattoIIIAIIIB(s)
+function TableauVSPARKLobattoIIIBIIIApLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
     TableauVSPARKLobattoIIIAIIIBProjection(
-        Symbol("LobattoIIIBIIIA($s)pLobattoIIIAIIIB(2)"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pLobattoIIIAIIIB(2)"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and Lobatto-IIIA-IIIB projection."
-function TableauVSPARKGLRKpLobattoIIIAIIIB(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKLobattoIIIAIIIBProjection(Symbol("GLRK($s)pLobattoIIIAIIIB(2)"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -614,8 +614,8 @@ function TableauVSPARKLobattoIIIBIIIAProjection(
 
     o = min(q.o, p.o)
 
-    loba = TableauLobattoIIIA(2)
-    lobb = TableauLobattoIIIB(2)
+    loba = TableauLobattoIIIA(T, 2)
+    lobb = TableauLobattoIIIB(T, 2)
 
     a_q = q.a
     a_p = p.a
@@ -635,8 +635,8 @@ function TableauVSPARKLobattoIIIBIIIAProjection(
 
     c_q = q.c
     c_p = p.c
-    c_λ = [0.0, 1.0]
-    d_λ = [0.5, 0.5]
+    c_λ = T[0, 1]
+    d_λ = [T(1) / 2, T(1) / 2]
 
     ω_λ = reshape(T[0 0 1], (1, 3))
     δ_λ = reshape(T[-1 R∞], (1, 2))
@@ -650,22 +650,22 @@ function TableauVSPARKLobattoIIIBIIIAProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and Lobatto-IIIB-IIIA projection."
-function TableauVSPARKLobattoIIIAIIIBpLobattoIIIBIIIA(s)
+function TableauVSPARKLobattoIIIAIIIBpLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
     TableauVSPARKLobattoIIIBIIIAProjection(
-        Symbol("LobattoIIIAIIIB($s)pLobattoIIIBIIIA(2)"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pLobattoIIIBIIIA(2)"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and Lobatto-IIIB-IIIA projection."
-function TableauVSPARKLobattoIIIBIIIApLobattoIIIBIIIA(s)
+function TableauVSPARKLobattoIIIBIIIApLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
     TableauVSPARKLobattoIIIBIIIAProjection(
-        Symbol("LobattoIIIBIIIA($s)pLobattoIIIBIIIA(2)"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pLobattoIIIBIIIA(2)"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and Lobatto-IIIB-IIIA projection."
-function TableauVSPARKGLRKpLobattoIIIBIIIA(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKLobattoIIIBIIIAProjection(Symbol("GLRK($s)pLobattoIIIBIIIA(2)"), glrk, glrk; R∞ = (-1)^s)
 end
 
@@ -696,8 +696,8 @@ function TableauVSPARKModifiedLobattoIIIAIIIBProjection(
     s = q.s
     o = min(q.o, p.o)
 
-    loba = TableauLobattoIIIA(2)
-    lobb = TableauLobattoIIIB(2)
+    loba = TableauLobattoIIIA(T, 2)
+    lobb = TableauLobattoIIIB(T, 2)
 
     a_q = q.a
     a_p = p.a
@@ -732,22 +732,22 @@ function TableauVSPARKModifiedLobattoIIIAIIIBProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and Lobatto-IIIA-IIIB projection."
-function TableauVSPARKLobattoIIIAIIIBpModifiedLobattoIIIAIIIB(s)
+function TableauVSPARKLobattoIIIAIIIBpModifiedLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedLobattoIIIAIIIBProjection(
-        Symbol("LobattoIIIAIIIB($s)pModifiedLobattoIIIAIIIB(2)"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pModifiedLobattoIIIAIIIB(2)"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and Lobatto-IIIA-IIIB projection."
-function TableauVSPARKLobattoIIIBIIIApModifiedLobattoIIIAIIIB(s)
+function TableauVSPARKLobattoIIIBIIIApModifiedLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedLobattoIIIAIIIBProjection(
-        Symbol("LobattoIIIBIIIA($s)pModifiedLobattoIIIAIIIB(2)"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pModifiedLobattoIIIAIIIB(2)"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauVSPARKGLRKpModifiedLobattoIIIAIIIB(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpModifiedLobattoIIIAIIIB(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKModifiedLobattoIIIAIIIBProjection(
         Symbol("GLRK($s)pModifiedLobattoIIIAIIIB(2)"), glrk, glrk; R∞ = (-1)^s)
 end
@@ -764,8 +764,8 @@ function TableauVSPARKModifiedLobattoIIIBIIIAProjection(
     s = q.s
     o = min(q.o, p.o)
 
-    loba = TableauLobattoIIIA(2)
-    lobb = TableauLobattoIIIB(2)
+    loba = TableauLobattoIIIA(T, 2)
+    lobb = TableauLobattoIIIB(T, 2)
 
     a_q = q.a
     a_p = p.a
@@ -800,30 +800,30 @@ function TableauVSPARKModifiedLobattoIIIBIIIAProjection(
 end
 
 "Tableau for Gauss-Lobatto IIIA-IIIB method with s stages and Lobatto-IIIB-IIIA projection."
-function TableauVSPARKLobattoIIIAIIIBpModifiedLobattoIIIBIIIA(s)
+function TableauVSPARKLobattoIIIAIIIBpModifiedLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedLobattoIIIBIIIAProjection(
-        Symbol("LobattoIIIAIIIB($s)pModifiedLobattoIIIBIIIA(2)"), TableauLobattoIIIA(s),
-        TableauLobattoIIIB(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIAIIIB($s)pModifiedLobattoIIIBIIIA(2)"), TableauLobattoIIIA(T, s),
+        TableauLobattoIIIB(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Lobatto IIIB-IIIA method with s stages and Lobatto-IIIB-IIIA projection."
-function TableauVSPARKLobattoIIIBIIIApModifiedLobattoIIIBIIIA(s)
+function TableauVSPARKLobattoIIIBIIIApModifiedLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
     TableauVSPARKModifiedLobattoIIIBIIIAProjection(
-        Symbol("LobattoIIIBIIIA($s)pModifiedLobattoIIIBIIIA(2)"), TableauLobattoIIIB(s),
-        TableauLobattoIIIA(s), lobatto_nullvector(s); R∞ = (-1)^(s+1))
+        Symbol("LobattoIIIBIIIA($s)pModifiedLobattoIIIBIIIA(2)"), TableauLobattoIIIB(T, s),
+        TableauLobattoIIIA(T, s), lobatto_nullvector(T, s); R∞ = (-1)^(s+1))
 end
 
 "Tableau for Gauss-Legendre method with s stages and symplectic projection."
-function TableauVSPARKGLRKpModifiedLobattoIIIBIIIA(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpModifiedLobattoIIIBIIIA(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKModifiedLobattoIIIBIIIAProjection(
         Symbol("GLRK($s)pModifiedLobattoIIIBIIIA(2)"), glrk, glrk; R∞ = (-1)^s)
 end
 
 function TableauVSPARKSymplecticProjection(
         name, q::Tableau{T}, p::Tableau{T}, d = nothing; R∞ = +1) where {T}
-    la = TableauLobattoIIIA(2)
-    lb = TableauLobattoIIIB(2)
+    la = TableauLobattoIIIA(T, 2)
+    lb = TableauLobattoIIIB(T, 2)
 
     @assert q.s == p.s
     @assert q.b == p.b
@@ -841,14 +841,14 @@ function TableauVSPARKSymplecticProjection(
     b_q = q.b
     b_p = p.b
 
-    β_q = [0.5, R∞*0.5]
-    β_p = [0.5, R∞*0.5]
+    β_q = [T(1) / 2, T(R∞) / 2]
+    β_p = [T(1) / 2, T(R∞) / 2]
 
     α_q = zeros(T, s, 2)
-    α_q[:, 1] .= 0.5
+    α_q[:, 1] .= T(1) / 2
 
     α_p = zeros(T, s, 2)
-    α_p[:, 1] .= 0.5
+    α_p[:, 1] .= T(1) / 2
 
     a_q̃ = zeros(T, σ, s)
     a_p̃ = zeros(T, σ, s)
@@ -865,10 +865,10 @@ function TableauVSPARKSymplecticProjection(
     c_q = q.c
     c_p = p.c
     c_λ = la.c
-    d_λ = [0.5, 0.5]
+    d_λ = [T(1) / 2, T(1) / 2]
 
-    ω_λ = [0.5 0.5 0.0
-           0.0 0.0 1.0]
+    ω_λ = T[T(1)/2 T(1)/2 0
+            0 0 1]
 
     δ_λ = zeros(T, ρ, σ)
 
@@ -880,17 +880,17 @@ function TableauVSPARKSymplecticProjection(
         ω_λ, δ_λ, d))
 end
 
-function TableauVSPARKGLRKpSymplectic(s)
-    glrk = TableauGauss(s)
+function TableauVSPARKGLRKpSymplectic(s, ::Type{T} = Float64) where {T}
+    glrk = TableauGauss(T, s)
     TableauVSPARKSymplecticProjection(Symbol("GLRK($s)pSymplectic"), glrk, glrk; R∞ = (-1)^s)
 end
 
-function TableauVSPARKLobABCCD(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobc = TableauLobattoIIIC(s)
-    lobd = TableauLobattoIIID(s)
+function TableauVSPARKLobABCCD(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobc = TableauLobattoIIIC(T, s)
+    lobd = TableauLobattoIIID(T, s)
 
     a_q = lobd.a
     a_p = lobd.a
@@ -916,7 +916,7 @@ function TableauVSPARKLobABCCD(s = 2, T = Float64)
     γ = lobd.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABCCD($s)"), 2*s-2,
@@ -927,13 +927,13 @@ function TableauVSPARKLobABCCD(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobABCCE(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobc = TableauLobattoIIIC(s)
-    lobd = TableauLobattoIIID(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobABCCE(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobc = TableauLobattoIIIC(T, s)
+    lobd = TableauLobattoIIID(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobe.a
     a_p = lobe.a
@@ -959,7 +959,7 @@ function TableauVSPARKLobABCCE(s = 2, T = Float64)
     γ = lobd.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABCCE($s)"), 2*s-2,
@@ -970,12 +970,12 @@ function TableauVSPARKLobABCCE(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobABED(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobd = TableauLobattoIIID(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobABED(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobd = TableauLobattoIIID(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobe.a
     a_p = lobe.a
@@ -1001,7 +1001,7 @@ function TableauVSPARKLobABED(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABED($s)"), 2*s-2,
@@ -1012,12 +1012,12 @@ function TableauVSPARKLobABED(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobABDE(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobd = TableauLobattoIIID(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobABDE(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobd = TableauLobattoIIID(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobd.a
     a_p = lobd.a
@@ -1043,7 +1043,7 @@ function TableauVSPARKLobABDE(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABDE($s)"), 2*s-2,
@@ -1054,11 +1054,11 @@ function TableauVSPARKLobABDE(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobABD(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobd = TableauLobattoIIID(s)
+function TableauVSPARKLobABD(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobd = TableauLobattoIIID(T, s)
 
     a_q = lobd.a
     a_p = lobd.a
@@ -1084,7 +1084,7 @@ function TableauVSPARKLobABD(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABD($s)"), 2*s-2,
@@ -1095,11 +1095,11 @@ function TableauVSPARKLobABD(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobABE(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    loba = TableauLobattoIIIA(s)
-    lobb = TableauLobattoIIIB(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobABE(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    loba = TableauLobattoIIIA(T, s)
+    lobb = TableauLobattoIIIB(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobe.a
     a_p = lobe.a
@@ -1125,7 +1125,7 @@ function TableauVSPARKLobABE(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobABE($s)"), 2*s-2,
@@ -1136,10 +1136,10 @@ function TableauVSPARKLobABE(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobDE(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    lobd = TableauLobattoIIID(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobDE(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    lobd = TableauLobattoIIID(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobd.a
     a_p = lobd.a
@@ -1165,7 +1165,7 @@ function TableauVSPARKLobDE(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobDE($s)"), 2*s-2,
@@ -1176,10 +1176,10 @@ function TableauVSPARKLobDE(s = 2, T = Float64)
         ω, δ))
 end
 
-function TableauVSPARKLobED(s = 2, T = Float64)
-    lob = TableauLobattoIIIC̄(s)
-    lobd = TableauLobattoIIID(s)
-    lobe = TableauLobattoIIIE(s)
+function TableauVSPARKLobED(s = 2, ::Type{T} = Float64) where {T}
+    lob = TableauLobattoIIIC̄(T, s)
+    lobd = TableauLobattoIIID(T, s)
+    lobe = TableauLobattoIIIE(T, s)
 
     a_q = lobe.a
     a_p = lobe.a
@@ -1205,7 +1205,7 @@ function TableauVSPARKLobED(s = 2, T = Float64)
     γ = lob.c
 
     d = ones(T, s)
-    ω = lobatto_ω_matrix(s)
+    ω = lobatto_ω_matrix(s, T)
     δ = zeros(T, 0, s)
 
     return VSPARKprimary(TableauVSPARKprimary(Symbol("LobED($s)"), 2*s-2,
