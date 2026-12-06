@@ -69,12 +69,37 @@ remain a gap.
   `FLRK`, `PGLRK`, `VPRK`, the projected `VPRK` methods and `DVRK`, including the
   `ArgumentError` cases of the entry under Changes.
 
-  Not fixed, recorded in `KNOWN_ISSUES.md`: K36 (`VPRKpTableau` does not run in `Float32`, and a
-  `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
-  `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
-  keep `Float64` weights in a `Float32` run). K38 records that `initmethod` of an `IRK` drops
-  `implicit_update = true`, as on `main`, and K40 that `PGLRK` checks `λmax > 0` before it
-  rounds `λmax` to the element type of its coefficients.
+  Not fixed, recorded in `KNOWN_ISSUES.md`: K37 (the symmetric, midpoint and symplectic
+  projections of a named method keep `Float64` weights in a `Float32` run). K38 records that
+  `initmethod` of an `IRK` drops `implicit_update = true`, as on `main`, and K40 that `PGLRK`
+  checks `λmax > 0` before it rounds `λmax` to the element type of its coefficients. `VPRKpTableau`
+  is covered by the next entry.
+
+* **`VPRKpTableau` follows the type rule of `PGLRK`: a mismatch between its coefficients and the
+  problem is an `ArgumentError`, and `VPRKpTableau(s, Float32)` runs on a `Float32` problem**
+  (closes K36). `integrate(iode32, VPRKpTableau(4))`, with `Float64` coefficients on a `Float32`
+  problem, threw a `MethodError` from `extrapolate!`; it throws the `ArgumentError` of the entry
+  under Changes, "the tableau of VPRKpTableau has the element type Float64 and the problem has
+  the time type Float32; ...". `VPRKpTableau(s, Float32)` returns a `Float32` solution. The
+  accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
+  kwargs...)`, which ignored its arguments, is gone. Results for `Float64` problems are unchanged.
+
+  A `Float32` run is only as good as the stage system allows, and that system is ill-conditioned
+  by construction (condition number about Δt⁻³). On the degenerate Lotka–Volterra 2d problem at
+  Δt = 0.01, `s = 3` and `s = 4` agree with the `Float64` result to within 31 `eps(Float32)`;
+  `s = 5` and `s = 6` return wrong results. This is known issue K41, not fixed. The
+  `SingularException` that K36 reported on the `HarmonicOscillator` IODE is no defect of the type
+  handling: that IODE is a regular Lagrangian, for which the Dirac constraint of the method reads
+  p = 0, and the `Float64` run does not converge there either.
+
+### Compatibility
+
+* **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
+  the bound was `"0.6.6, 0.7"`. GeometricSolutions 0.6.6 to 0.7.3 can no longer be installed with
+  this package. Nothing in `src/` uses `ReturnCode`; the floor is the first version that has it,
+  which the manual renders. The bound sits in the root `Project.toml`, and `docs/Project.toml`
+  carries none, because the test-layout check forbids a docs-only `[compat]` entry for a
+  dependency of the package.
 
 ### Documentation
 
@@ -82,8 +107,8 @@ remain a gap.
   requires GeometricSolutions 0.7.4.** The docstring of `GeometricSolution` links to the
   submodule `ReturnCode`, which the block `Modules = [GeometricSolutions]` on the solutions page
   does not include, so `makedocs` stopped on the unresolved reference. A second `@autodocs` block
-  for `GeometricSolutions.ReturnCode` renders it, and the docs environment bounds
-  `GeometricSolutions = "0.7.4"`, the first version with the submodule.
+  for `GeometricSolutions.ReturnCode` renders it. The submodule first appears in
+  GeometricSolutions 0.7.4, which the package now requires (see Compatibility).
 
 ### Tests
 
