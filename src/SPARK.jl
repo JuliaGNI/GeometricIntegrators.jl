@@ -93,8 +93,7 @@ function _check_tableau_type(::Type{T}, method, tab::SPARKTableau) where {T}
     S == T ||
         throw(ArgumentError("the tableau of $(nameof(typeof(method))) has the element type $S " *
                             "and the problem has the time type $T; build the method from a " *
-                            "tableau of element type $T, or from a factory and the type $T, " *
-                            "as in SPARKGLRK(2, $T)"))
+                            "tableau of element type $T, or from a factory and the type $T"))
     tab.d === nothing || eltype(tab.d) == T ||
         throw(ArgumentError("the null vector of $(nameof(typeof(method))) has the element type " *
                             "$(eltype(tab.d)) and the problem has the time type $T; build the " *

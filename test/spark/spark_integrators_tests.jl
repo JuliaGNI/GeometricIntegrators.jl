@@ -810,7 +810,7 @@ end
     function mismatch(name, S, T)
         Regex("^ArgumentError: the tableau of $name has the element type $S and the problem " *
               "has the time type $T; build the method from a tableau of element type $T, or " *
-              "from a factory and the type $T, as in SPARKGLRK\\(2, $T\\)\$")
+              "from a factory and the type $T\$")
     end
 
     # One method of each family, built by a factory in the type `T`.

@@ -1,5 +1,5 @@
 
-function getTableauVSPARK(s, σ, o, tsym, g::Tableau{T}, h, lq, lp, ω, d = Nothing) where {T}
+function getTableauVSPARK(s, σ, o, tsym, g::Tableau{T}, h, lq, lp, ω, d = nothing) where {T}
     # α_q_1 and α_p_2 need to be conjugate symplectic
     # α_q_1 and α_p_3 need to be conjugate symplectic
     # α_q_2 and α_p_2 need to be conjugate symplectic
