@@ -522,19 +522,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-03
 
-### K36 · `VPRKpTableau` does not run in `Float32`, and a `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`
-
-- location: `src/integrators/vi/vprk_ptableau.jl:83`
-- evidence: on an `iodeproblem` of `GeometricProblems.HarmonicOscillator` with the time type
-  `Float32`, `integrate(iode32, VPRKpTableau(s, Float32))` throws "SingularException: matrix is
-  singular" for s = 3 and 4, while the same problem in `Float64` with `VPRKpTableau(s)` runs.
-  `integrate(iode32, VPRKpTableau(4))` throws "MethodError: no method matching
-  extrapolate!(::Float32, …)". The other method families check the element type of their
-  tableau against the time type of the problem and throw an `ArgumentError`; the accessor
-  `tableau(method::VPRKpTableau, args...)` ignores the type and checks nothing.
-- kind: defect
-- found: #297
-
 ### K37 · The symmetric, midpoint and symplectic projections of a named method keep `Float64` weights in a `Float32` run
 
 - location: `src/projections/common.jl:36`, with the parameter from
@@ -569,3 +556,24 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   the bracket of the λ search collapses to a point.
 - kind: defect
 - found: #297
+
+### K41 · The stage system of `VPRKpTableau` is ill-conditioned by construction, and in `Float32` it returns wrong results for s ≥ 5
+
+- location: `src/integrators/vi/vprk_ptableau.jl:241`
+- evidence: the multiplier λ enters the stage equations only through the high Legendre modes
+  of `A(λ) = P W(λ) Q`, so the condition number of the stage Jacobian at the initial guess
+  grows like `Δt^-3`. On `GeometricProblems.LotkaVolterra2d.iodeproblem([1, 1])` with the
+  parameters `(a₁ = 1, a₂ = 1, b₁ = -1, b₂ = -2)`, the condition number for s = 3 is 1.5E3,
+  1.5E6 and 1.6E9 at `Δt = 0.1`, 0.01 and 0.001, and for s = 5 it is 3.2E4, 4.1E7 and 4.2E10.
+  At `Δt = 0.01` and 10 steps in `Float32`, `VPRKpTableau(s, Float32)` stays within 31
+  `eps(Float32)` of the `Float64` result for s = 3 and 4. For s = 5 and 6, where the condition
+  number exceeds `1 / eps(Float32)`, the relative error of `q` is 0.91 and 3.0E-3 and the
+  Dirac constraint is violated by 0.66 and 3.1E-3, with `verbosity = 0` and no exception. On a
+  regular Lagrangian, such as `GeometricProblems.HarmonicOscillator.iodeproblem()`, `ϑ(q, 0)`
+  is zero, so the constraint reads `p = 0`: in `Float64` the solver gives up at 5 of the 10
+  steps, and `p` stays up to 0.21 away from zero at steps 1 to 9; in `Float32` the LU
+  factorisation throws a `SingularException` at the λ pivot. The method is
+  marked EXPERIMENTAL and targets degenerate Lagrangians; a better-conditioned placement or
+  scaling of λ is a design question. Tracked in issue #299.
+- kind: defect
+- found: 2026-12-06

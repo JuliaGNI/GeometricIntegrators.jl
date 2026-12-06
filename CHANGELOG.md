@@ -82,6 +82,13 @@ remain a gap.
   agree with the `Float64` builds within 3.3 `eps(Float32)`, relative to the largest entry of
   each array or to one. The SPARK manual page states the rule.
 
+* **Breaking for a minor release: `VPRKpTableau(s, Float32)` on a `Float64` problem throws an
+  `ArgumentError`** (#301). It ran before and returned a `Float64` solution; it now throws the
+  `ArgumentError`, "the tableau of VPRKpTableau has the element type Float32 and the problem has
+  the time type Float64; ...", as `PGLRK(3, Float32)` does (see the entry above). Pass `Float64`
+  coefficients, as in `VPRKpTableau(s)`. `Float64` coefficients on a `Float32` problem are an
+  `ArgumentError` too, which is a fix and is listed under Fixes.
+
 * **Four groups of source files that no `include` reached are removed:** the legacy module
   `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
   `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
@@ -108,12 +115,42 @@ remain a gap.
   `FLRK`, `PGLRK`, `VPRK`, the projected `VPRK` methods and `DVRK`, including the
   `ArgumentError` cases of the entry under Changes.
 
-  Not fixed, recorded in `KNOWN_ISSUES.md`: K36 (`VPRKpTableau` does not run in `Float32`, and a
-  `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`, not the
-  `ArgumentError`) and K37 (the symmetric, midpoint and symplectic projections of a named method
-  keep `Float64` weights in a `Float32` run). K38 records that `initmethod` of an `IRK` drops
-  `implicit_update = true`, as on `main`, and K40 that `PGLRK` checks `λmax > 0` before it
-  rounds `λmax` to the element type of its coefficients.
+  Not fixed, recorded in `KNOWN_ISSUES.md`: K37 (the symmetric, midpoint and symplectic
+  projections of a named method keep `Float64` weights in a `Float32` run). K38 records that
+  `initmethod` of an `IRK` drops `implicit_update = true`, as on `main`, and K40 that `PGLRK`
+  checks `λmax > 0` before it rounds `λmax` to the element type of its coefficients. `VPRKpTableau`
+  is covered by the next entry.
+
+* **`VPRKpTableau` follows the type rule of `PGLRK`: `Float64` coefficients on a `Float32`
+  problem are an `ArgumentError`** (closes K36). `integrate(iode32, VPRKpTableau(4))`, with
+  `Float64` coefficients on a `Float32` problem, threw a `MethodError` from `extrapolate!`; it
+  throws the `ArgumentError` of the first entry under Changes, "the tableau of VPRKpTableau has
+  the element type Float64 and the problem has the time type Float32; ...". `VPRKpTableau(s,
+  Float32)` on a `Float32` problem keeps running as before: the method has always passed its
+  coefficients through unchanged. The other direction, `Float32` coefficients on a `Float64`
+  problem, is a break and is listed under Changes.
+
+  The accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
+  kwargs...)`, which ignored its arguments, is gone. Results of a `VPRKpTableau` with `Float64`
+  coefficients on a `Float64` problem are unchanged.
+
+  A `Float32` run is only as good as the stage system allows, and that system is ill-conditioned
+  by construction (condition number about Δt⁻³). On the degenerate Lotka–Volterra 2d problem at
+  Δt = 0.01, `s = 3` and `s = 4` agree with the `Float64` result to within 31 `eps(Float32)`;
+  `s = 5` and `s = 6` return wrong results. This is known issue K41, not fixed. The
+  `SingularException` that K36 reported on the `HarmonicOscillator` IODE is no defect of the type
+  handling: that IODE is a regular Lagrangian, for which the Dirac constraint of the method reads
+  p = 0, and the `Float64` run does not converge there either.
+
+### Compatibility
+
+* **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
+  the bound was `"0.6.6, 0.7"`. GeometricSolutions 0.6.6 to 0.7.3 can no longer be installed with
+  this package. Nothing in `src/` uses `ReturnCode`; the floor is the first version that has it,
+  which the manual renders. The bound sits in the root `Project.toml`, and `docs/Project.toml`
+  carries none, because the test-layout check forbids a docs-only `[compat]` entry for a
+  dependency of the package. GeometricSolutions 0.7.3 and later require GeometricEquations
+  0.21.9, so the GeometricEquations floor rises from 0.21.5 to 0.21.9 with it.
 
 ### Compatibility
 

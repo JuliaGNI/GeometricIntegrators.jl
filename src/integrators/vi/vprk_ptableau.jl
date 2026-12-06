@@ -80,7 +80,14 @@ end
 
 VPRKpTableau(s::Int, ::Type{T} = Float64) where {T} = VPRKpTableau(CoefficientsPGLRK(T, s))
 
-GeometricBase.tableau(method::VPRKpTableau, args...; kwargs...) = method.coefficients
+GeometricBase.tableau(method::VPRKpTableau) = method.coefficients
+function GeometricBase.tableau(method::VPRKpTableau, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.coefficients)
+end
+
+function initmethod(method::VPRKpTableau, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
+    VPRKpTableau(tableau(method, TT))
+end
 GeometricBase.order(method::VPRKpTableau) = RungeKutta.order(tableau(method))
 GeometricBase.order(::Type{<:VPRKpTableau}) = "2s"
 
