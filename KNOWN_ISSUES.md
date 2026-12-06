@@ -521,3 +521,51 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   parent method into the parent part of the solution vector of the projection.
 - kind: defect
 - found: 2026-12-03
+
+### K36 · `VPRKpTableau` does not run in `Float32`, and a `Float64` `VPRKpTableau` on a `Float32` problem fails with a `MethodError`
+
+- location: `src/integrators/vi/vprk_ptableau.jl:83`
+- evidence: on an `iodeproblem` of `GeometricProblems.HarmonicOscillator` with the time type
+  `Float32`, `integrate(iode32, VPRKpTableau(s, Float32))` throws "SingularException: matrix is
+  singular" for s = 3 and 4, while the same problem in `Float64` with `VPRKpTableau(s)` runs.
+  `integrate(iode32, VPRKpTableau(4))` throws "MethodError: no method matching
+  extrapolate!(::Float32, …)". The other method families check the element type of their
+  tableau against the time type of the problem and throw an `ArgumentError`; the accessor
+  `tableau(method::VPRKpTableau, args...)` ignores the type and checks nothing.
+- kind: defect
+- found: #297
+
+### K37 · The symmetric, midpoint and symplectic projections of a named method keep `Float64` weights in a `Float32` run
+
+- location: `src/projections/common.jl:36`, with the parameter from
+  `src/projections/symmetric_projection.jl:34`, `midpoint_projection.jl:30` and
+  `standard_projection.jl:15`
+- evidence: the default projection parameter is `projection_parameter(tableau(method))`, which
+  builds the tableau of a named method in `Float64` at construction. So
+  `projection(SymmetricProjection(VPRKGauss(2)))` is a `SymmetricProjection{Float64}` with
+  `RU::Vector{Float64}` and `RG::Vector{Float64}`, and the same holds for
+  `MidpointProjection(VPRKGauss(2))` and `SymplecticProjection(VPRKGauss(2))`. A `Float32` run
+  returns a `Float32` solution, because the projection writes into `Float32` arrays, but each
+  weight is the `Float64` value rounded at its use, not a weight built in the time type.
+- kind: defect
+- found: #297
+
+### K38 · `initmethod` of an `IRK` drops `implicit_update = true`
+
+- location: `src/integrators/rk/integrators_irk.jl:73`, with `src/integrators/rk/methods.jl:29`
+- evidence: `initmethod(method::IRKMethod, problem)` rebuilds an `IRK` through
+  `IRK(method, TT)`, which calls `IRK(tableau(method, TT))` without the keyword, so
+  `GeometricIntegrator(iode, IRK(Gauss(2); implicit_update = true)).method` has
+  `implicit_update == false`. The tests of `rk_implicit_integrators_tests.jl` that pass
+  `implicit_update = true` therefore never run the implicit update.
+- kind: defect
+- found: #297
+
+### K40 · `PGLRK` checks `λmax > 0` before it converts `λmax` to the element type of its coefficients
+
+- location: `src/integrators/rk/integrators_pglrk.jl:84`
+- evidence: `PGLRK(3, Float32; λmax = 1e-300).λmax` is `0.0f0`. The assertion `λmax > 0`
+  reads the `Float64` keyword, and the field `λmax::T` then rounds it to zero in `Float32`, so
+  the bracket of the λ search collapses to a point.
+- kind: defect
+- found: #297

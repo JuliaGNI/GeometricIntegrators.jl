@@ -156,6 +156,44 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 8E-16
 end
 
+@testset "$(rpad("DVRK integrators in single precision",80))" begin
+    # `DVRK(Gauss(s), Float32)` holds the Gauss tableau in `Float32`. The result differs from
+    # the `Float64` result of the same method by round-off: a few `eps(Float32)` per step, so
+    # at most `4nt * eps(Float32)` over `nt` steps. Measured 1.2 to 2.9 `eps(Float32)`.
+    T = Float32
+    params32 = map(T, params)
+    lode32 = lodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt), parameters = params32)
+    slode = LVSingular.lodeproblem(q₀; timespan = tspan, timestep = Δt, parameters = params)
+    slode32 = LVSingular.lodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt),
+        parameters = params32)
+
+    for (prob, prob32) in ((lode, lode32), (slode, slode32)), s in 1:2
+
+        sol32 = integrate(prob32, DVRK(Gauss(s), T))
+        sol = integrate(prob, DVRK(Gauss(s)))
+        @test sol32.t[end] isa T
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+        @test maximum(maximum(abs.(sol32.q[i] .- sol.q[i])) for i in eachindex(sol.q)) <
+              4nt * eps(T)
+    end
+
+    # Each coefficient of the tableau in `Float32` is the `Float64` one, rounded once: within
+    # half an `eps(Float32)` of it, relative (measured at most 0.4 ulp).
+    tab32 = tableau(DVRK(Gauss(2), T))
+    tab = tableau(DVRK(Gauss(2)))
+    for (x32, x) in ((tab32.a, tab.a), (tab32.b, tab.b), (tab32.c, tab.c))
+        @test eltype(x32) == T
+        @test all(abs.(x32 .- x) .<= eps(T) / 2 .* abs.(x))
+    end
+
+    # the method keeps the element type of its tableau
+    @test initmethod(DVRK(Gauss(2)), lode) == DVRK(Gauss(2))
+    @test initmethod(DVRK(Gauss(2), T), lode32) == DVRK(Gauss(2), T)
+    @test_throws r"^ArgumentError: the tableau of DVRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" integrate(
+        lode32, DVRK(Gauss(2)))
+end
+
 @testset "$(rpad("DVRK preserves the noncanonical symplectic form",80))" begin
 
     # The defining property of DVRK: the one-step map q_n ↦ q_{n+1} preserves

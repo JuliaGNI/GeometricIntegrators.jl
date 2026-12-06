@@ -11,6 +11,20 @@ function GeometricBase.tableau(method::PRKMethod, args...; kwargs...)
     error("No tableau for partitioned Runge-Kutta method $(typeof(method)) provided")
 end
 
+# The tableau `tab` that `method` holds, for a problem with the time type `T`. A method that
+# holds a tableau has the element type of that tableau and is not converted, so a problem of
+# another time type is an error.
+function _check_tableau_type(::Type{T}, method,
+        tab::Union{Tableau{T}, PartitionedTableau{T}, AbstractCoefficients{T}}) where {T}
+    tab
+end
+function _check_tableau_type(::Type{T}, method,
+        tab::Union{Tableau{S}, PartitionedTableau{S}, AbstractCoefficients{S}}) where {T, S}
+    throw(ArgumentError("the tableau of $(nameof(typeof(method))) has the element type $S " *
+                        "and the problem has the time type $T; build the method from a " *
+                        "tableau of element type $T, or from a named method and the type $T"))
+end
+
 GeometricBase.order(method::RungeKuttaMethod) = order(tableau(method))
 
 nstages(method::RungeKuttaMethod) = RungeKutta.nstages(tableau(method))

@@ -94,4 +94,22 @@ end
         for i in eachindex(flsol.q))
         @test ϑerr < tol
     end
+
+    # `FLRK(Gauss(s), Float32)` holds the Gauss tableau in `Float32`. The result differs from
+    # the `Float64` result of the same method by round-off: a few `eps(Float32)` per step, so
+    # at most `4nt * eps(Float32)` over `nt` steps. Measured 1.3 to 2.2 `eps(Float32)`. A
+    # tableau of another element type than the problem's time type is an error.
+    T = Float32
+    lode32 = lodeproblem(T.(q₀); timespan = T.(tspan), timestep = T(Δt),
+        parameters = map(T, params))
+    for s in 1:3
+        sol32 = integrate(lode32, FLRK(Gauss(s), T))
+        sol = integrate(lode, FLRK(Gauss(s)))
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+        @test maximum(maximum(abs.(sol32.q[i] .- sol.q[i])) for i in eachindex(sol.q)) <
+              4nt * eps(T)
+    end
+    @test_throws r"^ArgumentError: the tableau of FLRK has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" integrate(
+        lode32, FLRK(Gauss(2)))
 end

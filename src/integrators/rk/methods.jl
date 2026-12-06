@@ -33,7 +33,10 @@ function DIRK(method::RKMethod, ::Type{T} = Float64, args...; kwargs...) where {
     DIRK(tableau(method, T), args...; kwargs...)
 end
 
-@inline GeometricBase.tableau(method::Union{ERK, IRK, DIRK}, args...; kwargs...) = method.tableau
+@inline GeometricBase.tableau(method::Union{ERK, IRK, DIRK}) = method.tableau
+@inline function GeometricBase.tableau(method::Union{ERK, IRK, DIRK}, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.tableau)
+end
 
 """
 Partitioned Runge-Kutta Method
@@ -54,7 +57,7 @@ function PRK(tableau::PartitionedTableau)
     end
 end
 
-function PRK(tableau::Tableau, ::Type{T} = Float64, args...; kwargs...) where {T}
+function PRK(tableau::Tableau, args...; kwargs...)
     PRK(PartitionedTableau(tableau), args...; kwargs...)
 end
 function PRK(method::PRKMethod, ::Type{T} = Float64, args...; kwargs...) where {T}
@@ -70,7 +73,10 @@ function IPRK(method::PRKMethod, ::Type{T} = Float64, args...; kwargs...) where 
     IPRK(tableau(method, T), args...; kwargs...)
 end
 
-@inline GeometricBase.tableau(method::Union{EPRK, IPRK}, args...; kwargs...) = method.tableau
+@inline GeometricBase.tableau(method::Union{EPRK, IPRK}) = method.tableau
+@inline function GeometricBase.tableau(method::Union{EPRK, IPRK}, ::Type{T}) where {T}
+    _check_tableau_type(T, method, method.tableau)
+end
 
 # Explicit Runge-Kutta Methods
 
