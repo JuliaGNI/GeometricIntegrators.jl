@@ -43,6 +43,13 @@ remain a gap.
   `ERK(TableauRK4(), Float32)` already was. Results for `Float64` problems are unchanged. The
   Runge-Kutta and `VPRK` manual pages state the rule.
 
+* **Breaking for a minor release: `VPRKpTableau(s, Float32)` on a `Float64` problem throws an
+  `ArgumentError`** (#301). It ran before and returned a `Float64` solution; it now throws the
+  `ArgumentError`, "the tableau of VPRKpTableau has the element type Float32 and the problem has
+  the time type Float64; ...", as `PGLRK(3, Float32)` does (see the entry above). Pass `Float64`
+  coefficients, as in `VPRKpTableau(s)`. `Float64` coefficients on a `Float32` problem are an
+  `ArgumentError` too, which is a fix and is listed under Fixes.
+
 * **Four groups of source files that no `include` reached are removed:** the legacy module
   `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
   `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
@@ -75,18 +82,14 @@ remain a gap.
   checks `λmax > 0` before it rounds `λmax` to the element type of its coefficients. `VPRKpTableau`
   is covered by the next entry.
 
-* **`VPRKpTableau` follows the type rule of `PGLRK`: a mismatch between its coefficients and the
-  problem is an `ArgumentError`, and `VPRKpTableau(s, Float32)` runs on a `Float32` problem**
-  (closes K36). `integrate(iode32, VPRKpTableau(4))`, with `Float64` coefficients on a `Float32`
-  problem, threw a `MethodError` from `extrapolate!`; it throws the `ArgumentError` of the entry
-  under Changes, "the tableau of VPRKpTableau has the element type Float64 and the problem has
-  the time type Float32; ...". `VPRKpTableau(s, Float32)` returns a `Float32` solution.
-
-  **Breaking, in the reverse direction:** `VPRKpTableau(s, Float32)` on a `Float64` problem ran
-  before and returned a `Float64` solution; it now throws the `ArgumentError`, "the tableau of
-  VPRKpTableau has the element type Float32 and the problem has the time type Float64; ...", as
-  `PGLRK(3, Float32)` does (see the entry under Changes). Pass `Float64` coefficients, as in
-  `VPRKpTableau(s)`.
+* **`VPRKpTableau` follows the type rule of `PGLRK`: `Float64` coefficients on a `Float32`
+  problem are an `ArgumentError`** (closes K36). `integrate(iode32, VPRKpTableau(4))`, with
+  `Float64` coefficients on a `Float32` problem, threw a `MethodError` from `extrapolate!`; it
+  throws the `ArgumentError` of the first entry under Changes, "the tableau of VPRKpTableau has
+  the element type Float64 and the problem has the time type Float32; ...". `VPRKpTableau(s,
+  Float32)` on a `Float32` problem keeps running as before: the method has always passed its
+  coefficients through unchanged. The other direction, `Float32` coefficients on a `Float64`
+  problem, is a break and is listed under Changes.
 
   The accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
   kwargs...)`, which ignored its arguments, is gone. Results of a `VPRKpTableau` with `Float64`
@@ -117,7 +120,9 @@ remain a gap.
   submodule `ReturnCode`, which the block `Modules = [GeometricSolutions]` on the solutions page
   does not include, so `makedocs` stopped on the unresolved reference. A second `@autodocs` block
   for `GeometricSolutions.ReturnCode` renders it. The submodule first appears in
-  GeometricSolutions 0.7.4, which the package now requires (see Compatibility).
+  GeometricSolutions 0.7.4, which the package now requires (see Compatibility). GeometricProblems
+  0.9.1 to 0.10.0 allow only GeometricSolutions 0.6, so the docs and test environments require
+  GeometricProblems 0.10.1; no bound of the package changes with it.
 
 ### Tests
 
