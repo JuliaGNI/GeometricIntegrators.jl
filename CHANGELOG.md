@@ -58,7 +58,7 @@ remain a gap.
   argument, default `Float64`, as in `SPARKGLRK(2, Float32)`; the σ factories take `(s, σ, T)` and
   `(s, T)`. `gauss_ω_matrix(s, T)` and `lobatto_ω_matrix(s, T)` compute in `T`, and literals such
   as `0.5 * ones(T, s, 1)` that promoted to `Float64` stay in `T`. Results for `Float64` problems
-  are unchanged: the coefficients of the factories, built in 81 argument sets, are bit-identical
+  are unchanged: the coefficients of the factories, built in 82 argument sets, are bit-identical
   to those of `main`.
 
   Two defects of the factories go with it. `TableauVSPARKLob*(s, T)` (`ABCCD`, `ABCCE`, `ABDE`,

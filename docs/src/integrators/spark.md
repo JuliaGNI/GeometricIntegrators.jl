@@ -56,7 +56,7 @@ tableaus and `lobatto_nullvector`) and in `src/spark/` (`gauss_ω_matrix`,
 factories `SPARKGLRK`, `SPARKLob{ABC,ABD}`, `TableauVSPARK…`, `TableauHSPARK…`,
 `SLRKLobatto…` assemble the internal/projective pairs.
 
-Every factory takes the element type of its coefficients as its last argument, which defaults to `Float64`, as in `SPARKGLRK(2, Float32)` or `TableauVSPARKGLRKpSymmetric(2, Float32)`.
+Every factory that takes a number of stages takes the element type of its coefficients as its last argument, which defaults to `Float64`, as in `SPARKGLRK(2, Float32)` or `TableauVSPARKGLRKpSymmetric(2, Float32)`.
 A SPARK method keeps the element type of its tableau and integrates only problems of that time type: for any other time type, `integrate` throws an `ArgumentError` and converts nothing.
 To integrate a `Float32` problem, build the method with the factory and the type `Float32`.
 
