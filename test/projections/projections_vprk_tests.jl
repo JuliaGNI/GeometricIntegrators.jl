@@ -263,4 +263,38 @@ end
         VPRKpStandard(Gauss(2)))
         @test_throws mismatch integrate(iode32, method)
     end
+
+    # `VPRKpTableau` holds its coefficients, so it is built for the type `T`, and coefficients
+    # of another element type than the time type of the problem are an error, either way round.
+    tableau32 = VPRKpTableau(4, T)
+    @test initmethod(tableau32, iode32) === tableau32
+    @test_throws r"^ArgumentError: the tableau of VPRKpTableau has the element type Float64 and the problem has the time type Float32; build the method from a tableau of element type Float32, or from a named method and the type Float32$" integrate(
+        iode32, VPRKpTableau(4))
+    @test_throws r"^ArgumentError: the tableau of VPRKpTableau has the element type Float32 and the problem has the time type Float64; build the method from a tableau of element type Float64, or from a named method and the type Float64$" integrate(
+        iode, tableau32)
+
+    # Its multiplier enters the stage system through the high Legendre modes only, so the
+    # condition number of the stage Jacobian grows like `Δt^-3` (K41). At s = 3 and 4 the
+    # `Float32` result and its Dirac constraint stay within `8nt * eps(Float32)` of the
+    # `Float64` result and of zero: measured 5.3 and 31 `eps(Float32)` for `q`, 2 and 32 for
+    # the constraint. This bound is an empirical ceiling over these measurements; the condition
+    # number alone allows a far larger error. At s = 5 and 6 the condition number exceeds
+    # `1 / eps(Float32)`, and the result is wrong.
+    for s in 3:6
+        sol32 = integrate(iode32, VPRKpTableau(s, T); verbosity = 0, warn_iterations = 0)
+        sol = integrate(iode, VPRKpTableau(s); verbosity = 0, warn_iterations = 0)
+        dirac = maximum(maximum(abs, sol32.p[i] .-
+                                     LotkaVolterra2d.ϑ(sol32.t[i], sol32.q[i]))
+        for i in eachindex(sol32.q))
+        @test sol32.t[end] isa T
+        @test eltype(sol32.q[end]) == T
+        @test sol32.q[end] != sol32.q[begin]
+        if s ≤ 4
+            @test difference(sol32, sol) < 8nt * eps(T)
+            @test dirac < 8nt * eps(T)
+        else
+            @test_broken difference(sol32, sol) < 8nt * eps(T)  # issue #299, K41
+            @test_broken dirac < 8nt * eps(T)  # issue #299, K41
+        end
+    end
 end
