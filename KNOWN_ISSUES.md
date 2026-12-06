@@ -570,8 +570,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   number exceeds `1 / eps(Float32)`, the relative error of `q` is 0.91 and 3.0E-3 and the
   Dirac constraint is violated by 0.66 and 3.1E-3, with `verbosity = 0` and no exception. On a
   regular Lagrangian, such as `GeometricProblems.HarmonicOscillator.iodeproblem()`, `ϑ(q, 0)`
-  is zero, so the constraint reads `p = 0`: in `Float64` the solver gives up at every step, and
-  in `Float32` the LU factorisation throws a `SingularException` at the λ pivot. The method is
+  is zero, so the constraint reads `p = 0`: in `Float64` the solver gives up at 5 of the 10
+  steps, and `p` stays up to 0.21 away from zero at steps 1 to 9; in `Float32` the LU
+  factorisation throws a `SingularException` at the λ pivot. The method is
   marked EXPERIMENTAL and targets degenerate Lagrangians; a better-conditioned placement or
   scaling of λ is a design question. Tracked in issue #299.
 - kind: defect

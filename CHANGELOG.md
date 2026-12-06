@@ -83,9 +83,8 @@ remain a gap.
   the time type Float32; ...". `VPRKpTableau(s, Float32)` returns a `Float32` solution.
 
   **Breaking, in the reverse direction:** `VPRKpTableau(s, Float32)` on a `Float64` problem ran
-  before and returned a `Float64` solution (maximal deviation 1.69e-12 from the run with
-  `Float64` coefficients); it now throws the `ArgumentError`, "the tableau of VPRKpTableau has
-  the element type Float32 and the problem has the time type Float64; ...", as
+  before and returned a `Float64` solution; it now throws the `ArgumentError`, "the tableau of
+  VPRKpTableau has the element type Float32 and the problem has the time type Float64; ...", as
   `PGLRK(3, Float32)` does (see the entry under Changes). Pass `Float64` coefficients, as in
   `VPRKpTableau(s)`.
 
