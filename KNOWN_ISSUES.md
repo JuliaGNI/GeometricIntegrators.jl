@@ -95,8 +95,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `test/projections/projections_vprk_tests.jl`, in the testsets "VPRK integrators with internal
   projection", "VPRK integrators with projection on secondary constraint" and "VPRK integrators
   with Legendre projection". The reference implementation is that of release `v0.11.4`, in
-  `src/integrators/vprk/`. The verdict recorded above on the internal projection is therefore one
-  about the method, not about executable code.
+  `src/integrators/vprk/`.
 - kind: defect
 - found: 2026-08-15
 
