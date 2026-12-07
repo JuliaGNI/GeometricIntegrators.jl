@@ -124,15 +124,20 @@ end
 
 @testset "$(rpad("VPRK integrators with variational projection",80))" begin
 
-    # disabled: VPRKpVariational (VariationalProjection) errors — no method matching initial_guess! for its state layout (projection not adapted to current API)
-    # solV1 = integrate(iode, VPRKpVariational(VPRKGauss(1)))
-    # @test relative_maximum_error(solV1.q, ref.q) < 8E-7
+    # `VPRKpVariational` is the variational projection on P, so it carries the bounds of
+    # `VPRKpVariationalP` below.
+    solV1 = integrate(iode, VPRKpVariational(VPRKGauss(1)))
+    @test relative_maximum_error(solV1.q, ref.q) < 8E-7
 
-    # solV2 = integrate(iode, VPRKpVariational(VPRKGauss(2)))
-    # @test relative_maximum_error(solV2.q, ref.q) < 8E-8
+    solV2 = integrate(iode, VPRKpVariational(VPRKGauss(2)))
+    @test relative_maximum_error(solV2.q, ref.q) < 1E-7
 
-    # solV3 = integrate(iode, VPRKpVariational(VPRKGauss(3)))
-    # @test relative_maximum_error(solV3.q, ref.q) < 1E-11
+    solV3 = integrate(iode, VPRKpVariational(VPRKGauss(3)))
+    @test relative_maximum_error(solV3.q, ref.q) < 2E-11
+
+    # the form that builds the VPRK method from a Runge-Kutta method
+    solVG2 = integrate(iode, VPRKpVariational(Gauss(2)))
+    @test relative_maximum_error(solVG2.q, ref.q) < 1E-7
 
     solQ1 = integrate(iode, VPRKpVariationalQ(VPRKGauss(1)))
     @test relative_maximum_error(solQ1.q, ref.q) < 4E-5
@@ -152,11 +157,23 @@ end
     solP3 = integrate(iode, VPRKpVariationalP(VPRKGauss(3)))
     @test relative_maximum_error(solP3.q, ref.q) < 2E-11
 
-    # disabled: cross-checks require solV* from VPRKpVariational, which errors (see above)
-    # @test relative_maximum_error(solV1.q, solP1.q[end]) == 0
-    # @test relative_maximum_error(solV2.q, solP2.q[end]) == 0
-    # @test relative_maximum_error(solV3.q, solP3.q[end]) == 0
+    # The two names build the same method, so the trajectories agree at every step up to
+    # round-off.
+    solPG2 = integrate(iode, VPRKpVariationalP(Gauss(2)))
+    rtol = 8eps(Float64)
+    for (solV, solP) in ((solV1, solP1), (solV2, solP2), (solV3, solP3), (solVG2, solPG2))
+        @test all(isapprox(solV.q[n], solP.q[n]; rtol) for n in eachindex(solV.q))
+        @test all(isapprox(solV.p[n], solP.p[n]; rtol) for n in eachindex(solV.p))
+    end
 
+    # the exported name `VariationalProjection` builds the projection of `VPRKpVariationalP`
+    projection = GeometricIntegrators.Integrators.projection
+    pV = projection(VariationalProjection(VPRKGauss(1)))
+    pP = projection(VPRKpVariationalP(VPRKGauss(1)))
+    @test typeof(pV) == typeof(pP)
+    @test pV.RU == pP.RU
+    @test pV.RG == pP.RG
+    @test !hasmethod(VariationalProjection, Tuple{})
 end
 
 @testset "$(rpad("VPRK integrators with projection on Runge-Kutta tableau",80))" begin
