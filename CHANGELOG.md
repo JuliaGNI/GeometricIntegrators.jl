@@ -142,6 +142,18 @@ remain a gap.
   handling: that IODE is a regular Lagrangian, for which the Dirac constraint of the method reads
   p = 0, and the `Float64` run does not converge there either.
 
+* **`VPRKpVariational` integrates: it is the variational projection on P and builds the same
+  method as `VPRKpVariationalP`.** On 0.20.0, `integrate` with `VPRKpVariational` threw a
+  `MethodError` of `initial_guess!`, because it built a `ProjectedMethod` of the field-less
+  `VariationalProjection`, for which no `initial_guess!` method exists. Release v0.11.4 tested
+  `VPRKpVariational` against `VPRKpVariationalP` with an error of zero, so both names now map
+  to `VariationalProjectionOnP`. The exported `VariationalProjection(method)` is a function
+  that returns `VariationalProjectionOnP(method)`; the struct
+  `VariationalProjection` and its zero-argument constructor `VariationalProjection()` are gone.
+  The variational testset of `test/projections/projections_vprk_tests.jl` runs
+  `VPRKpVariational` again, with the bounds of `VPRKpVariationalP`, and compares the two step
+  by step. Known issue K5 now lists `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary`.
+
 ### Compatibility
 
 * **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
