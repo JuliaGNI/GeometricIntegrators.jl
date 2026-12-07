@@ -52,7 +52,7 @@ GeometricIntegrators.jl provides the following VPRK methods:
 | [`VPRKpStandard`](@ref)     | VPRK integrator with [standard projection](@ref sec:standard-projection)                             |
 | [`VPRKpSymmetric`](@ref)    | VPRK integrator with [symmetric projection](@ref sec:symmetric-projection)                           |
 | [`VPRKpMidpoint`](@ref)     | VPRK integrator with [midpoint projection](@ref sec:midpoint-projection)                             |
-| [`VPRKpVariational`](@ref)  | VPRK integrator with variational projection on P, the same method as [`VPRKpVariationalP`](@ref) (*unstable*) |
+| [`VPRKpVariational`](@ref)  | VPRK integrator with variational projection on P, the same method as [`VPRKpVariationalP`](@ref)     |
 | [`VPRKpSecondary`](@ref)    | VPRK integrator with projection on secondary constraint                                              |
 | [`VPRKpInternal`](@ref)     | Gauss-Legendre VPRK integrator with projection on internal stages of Runge-Kutta method              |
 | [`VPRKpTableau`](@ref)      | Gauss-Legendre VPRK integrator with projection in the tableau of the Runge-Kutta method (*experimental*) |
