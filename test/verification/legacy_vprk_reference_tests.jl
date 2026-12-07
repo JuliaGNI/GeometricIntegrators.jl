@@ -18,9 +18,10 @@ const iode = iodeproblem(q₀; timespan, timestep, parameters = params)
 const idae = idaeproblem(q₀; timespan, timestep, parameters = params)
 
 # The bound of the final-value error against Gauss(8) for every method that v0.11.4 runs: the
-# bound of v0.11.4's own test where it is 1E-15 or above, 4E-15 where v0.11.4's test was tighter
+# bound of v0.11.4's own test where it is 1E-15 or above, 4E-15 where v0.11.4's test is tighter
 # (the round-off of Gauss(8)), and twice the error of v0.11.4, rounded up, for the tableaus that
-# v0.11.4 did not test.
+# v0.11.4 does not test. That error is v0.11.4's `relative_maximum_error`, max_k |Δ_k / ref_k|,
+# which is never smaller than the error that this file tests.
 const FINAL_VALUE_BOUNDS = Dict(
     "VPRKpInternal(VPRKGauss(1))" => 2e-6,
     "VPRKpInternal(VPRKGauss(2))" => 1e-11,

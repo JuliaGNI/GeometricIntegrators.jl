@@ -66,6 +66,7 @@ function run_methods()
             sol = integrate(iode, method())
             push!(runs, name => (q = points(sol.q), p = points(sol.p)))
         catch e
+            e isa InterruptException && rethrow()
             @warn "$name fails in v0.11.4: " * first(split(sprint(showerror, e), '\n'))
             push!(fails, name)
         end
