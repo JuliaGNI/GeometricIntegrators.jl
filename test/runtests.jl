@@ -29,6 +29,7 @@ if "core" in GROUPS
     @safetestset "Convergence: projected Gauss-Legendre RK and VPRKpTableau" include("verification/pglrk_convergence_tests.jl")
     @safetestset "Convergence: Galerkin variational integrators" include("verification/galerkin_convergence_tests.jl")
     @safetestset "Convergence: Hamilton-Pontryagin integrators" include("verification/hpi_convergence_tests.jl")
+    @safetestset "Legacy VPRK trajectories of v0.11.4" include("verification/legacy_vprk_reference_tests.jl")
 end
 if "slow" in GROUPS
     @safetestset "Runge-Kutta integrators" include("integrators/rk_integrators_tests.jl")
