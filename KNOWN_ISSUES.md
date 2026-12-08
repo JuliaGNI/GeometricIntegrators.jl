@@ -84,13 +84,18 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-08-15
 
-### K5 · `VPRKpInternal` and `VPRKpSecondary` do not run
+### K5 · `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary` do not run
 
-- location: `test/integrators/test_show.jl`
-- evidence: Both are exported, and both appear in `test/integrators/test_show.jl` (which never solves), but
-  neither has an `initial_guess!` method for its state layout. Their tests are commented out at
-  `test/projections/projections_vprk_tests.jl:109` and `:127`. The verdict recorded above on the
-  internal projection is therefore one about the method, not about executable code.
+- location: `src/integrators/vi/vprk_projected.jl`
+- evidence: The three wrappers are exported and build a `ProjectedMethod` of
+  `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`, but none of these
+  has an `initial_guess!` method for its state layout, so `integrate` throws a `MethodError` of
+  `initial_guess!`. `VPRKpInternal` and `VPRKpSecondary` appear in
+  `test/integrators/test_show.jl`, which never solves. The tests of all three are commented out in
+  `test/projections/projections_vprk_tests.jl`, in the testsets "VPRK integrators with internal
+  projection", "VPRK integrators with projection on secondary constraint" and "VPRK integrators
+  with Legendre projection". The reference implementation is that of release `v0.11.4`, in
+  `src/integrators/vprk/`.
 - kind: defect
 - found: 2026-08-15
 

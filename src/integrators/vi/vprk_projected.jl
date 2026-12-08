@@ -20,8 +20,8 @@ VPRKpSymmetric(method::VPRKMethod; kwargs...) = SymmetricProjection(method; kwar
 "[`VPRK`](@ref) integrator with symplectic projection"
 VPRKpSymplectic(method::VPRKMethod; kwargs...) = SymplecticProjection(method; kwargs...)
 
-"[`VPRK`](@ref) integrator with variational projection"
-VPRKpVariational(method::VPRKMethod) = VariationalProjection(method)
+"[`VPRK`](@ref) integrator with variational projection, the same method as [`VPRKpVariationalP`](@ref)"
+VPRKpVariational(method::VPRKMethod) = VariationalProjectionOnP(method)
 
 "[`VPRK`](@ref) integrator with variational projection on P"
 VPRKpVariationalP(method::VPRKMethod) = VariationalProjectionOnP(method)
@@ -36,6 +36,6 @@ VPRKpSecondary(args...; kwargs...) = SecondaryProjection(VPRK(args...; kwargs...
 VPRKpStandard(args...; kwargs...) = PostProjection(VPRK(args...; kwargs...))
 VPRKpSymmetric(args...; kwargs...) = SymmetricProjection(VPRK(args...); kwargs...)
 VPRKpSymplectic(args...; kwargs...) = SymplecticProjection(VPRK(args...); kwargs...)
-VPRKpVariational(args...; kwargs...) = VariationalProjection(VPRK(args...; kwargs...))
+VPRKpVariational(args...; kwargs...) = VariationalProjectionOnP(VPRK(args...; kwargs...))
 VPRKpVariationalP(args...; kwargs...) = VariationalProjectionOnP(VPRK(args...; kwargs...))
 VPRKpVariationalQ(args...; kwargs...) = VariationalProjectionOnQ(VPRK(args...; kwargs...))
