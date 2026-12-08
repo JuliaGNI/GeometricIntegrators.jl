@@ -1,9 +1,23 @@
 
-"[`VPRK`](@ref) integrator with projection on internal stages"
-VPRKpInternal(method::VPRKMethod) = InternalStageProjection(method)
+"""
+[`VPRK`](@ref) integrator with projection on internal stages. It is not available: its
+projection has no implementation for the current integrator interface, so every call throws an
+`ArgumentError` before it reads its arguments (known issue K5). Release `v0.11.4` is the last
+release that runs it.
+"""
+function VPRKpInternal(args...; kwargs...)
+    throw(ArgumentError("VPRKpInternal is not available: its projection is not ported to the current integrator interface (known issue K5 of GeometricIntegrators); release v0.11.4 is the last release that runs it"))
+end
 
-"[`VPRK`](@ref) integrator with Legendre projection"
-VPRKpLegendre(method::VPRKMethod) = LegendreProjection(method)
+"""
+[`VPRK`](@ref) integrator with Legendre projection. It is not available: its projection has no
+implementation for the current integrator interface, so every call throws an `ArgumentError`
+before it reads its arguments (known issue K5). Release `v0.11.4` is the last release that runs
+it.
+"""
+function VPRKpLegendre(args...; kwargs...)
+    throw(ArgumentError("VPRKpLegendre is not available: its projection is not ported to the current integrator interface (known issue K5 of GeometricIntegrators); release v0.11.4 is the last release that runs it"))
+end
 
 "[`VPRK`](@ref) integrator with Midpoint projection"
 VPRKpMidpoint(method::VPRKMethod; kwargs...) = MidpointProjection(method; kwargs...)
@@ -29,8 +43,6 @@ VPRKpVariationalP(method::VPRKMethod) = VariationalProjectionOnP(method)
 "[`VPRK`](@ref) integrator with variational projection on Q"
 VPRKpVariationalQ(method::VPRKMethod) = VariationalProjectionOnQ(method)
 
-VPRKpInternal(args...; kwargs...) = InternalStageProjection(VPRK(args...; kwargs...))
-VPRKpLegendre(args...; kwargs...) = LegendreProjection(VPRK(args...; kwargs...))
 VPRKpMidpoint(args...; kwargs...) = MidpointProjection(VPRK(args...); kwargs...)
 VPRKpSecondary(args...; kwargs...) = SecondaryProjection(VPRK(args...; kwargs...))
 VPRKpStandard(args...; kwargs...) = PostProjection(VPRK(args...; kwargs...))

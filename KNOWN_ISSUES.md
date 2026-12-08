@@ -87,11 +87,13 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K5 · `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary` do not run
 
 - location: `src/integrators/vi/vprk_projected.jl`
-- evidence: The three wrappers are exported and build a `ProjectedMethod` of
-  `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`, but none of these
-  has an `initial_guess!` method for its state layout, so `integrate` throws a `MethodError` of
-  `initial_guess!`. `VPRKpInternal` and `VPRKpSecondary` appear in
-  `test/integrators/test_show.jl`, which never solves. The tests of all three are commented out in
+- evidence: None of `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`
+  has an `initial_guess!` method for its state layout. `VPRKpInternal` and `VPRKpLegendre` are
+  exported, but every call throws an `ArgumentError` at construction that names this issue and
+  release `v0.11.4`, before it reads its arguments. `VPRKpSecondary` is exported and builds a
+  `ProjectedMethod` of `SecondaryProjection`, and `integrate` throws a `MethodError` of
+  `initial_guess!`. `VPRKpSecondary` appears in `test/integrators/test_show.jl`, which never
+  solves. The tests of all three are commented out in
   `test/projections/projections_vprk_tests.jl`, in the testsets "VPRK integrators with internal
   projection", "VPRK integrators with projection on secondary constraint" and "VPRK integrators
   with Legendre projection". The reference implementation is that of release `v0.11.4`, in
@@ -582,3 +584,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   scaling of λ is a design question. Tracked in issue #299.
 - kind: defect
 - found: 2026-12-06
+
+### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
+
+- location: `test/projections/projections_vprk_tests.jl:241`
+- evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
+  `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
+  No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
+  keyword argument, so the suite does not check that such a call throws the same
+  `ArgumentError`.
+- kind: missing test
+- found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
+  the testset names these three arguments
