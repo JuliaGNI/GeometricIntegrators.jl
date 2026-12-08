@@ -40,24 +40,23 @@ function build_ldae_slrk(Δt)
     ldaeproblem_slrk(q₀; timespan = (0.0, T), timestep = Δt, parameters = params)
 end
 
-# @test_broken helper for methods that do not converge, diverge, or raise
-# SingularException. The measurement runs at `verbosity = 0` to suppress the (correct)
-# solver-divergence warnings, and any thrown exception is recorded as broken (that is
-# exactly the deficiency under test).
+# @test_broken helper for methods that do not converge, diverge, or have a singular stage
+# system. Any thrown exception is recorded as broken (that is exactly the deficiency under
+# test).
 #
-# `NonlinearSolverException` no longer reaches this `catch`: since GeometricIntegratorsBase
-# 0.6 the time-stepping loop catches it itself, warns naming the timestep, and returns the
-# trajectory truncated there — so the deficiency now arrives as a nonsensical convergence
-# order rather than as a throw, and is recorded broken either way. That warning is
-# GeometricIntegratorsBase's own and `verbosity` does not gate it; it fires from the diverging
-# methods below, three times on aarch64 with Julia 1.13, a number that depends on rounding.
-# See the 0.11.0 update in docs/src/audit.md.
+# A failed step does not throw: the time-stepping loop of GeometricIntegratorsBase warns
+# naming the timestep and the status code of GeometricSolvers, and a `SINGULAR` or
+# `NONFINITE` step ends the run with the trajectory truncated there — so the deficiency
+# arrives as a nonsensical convergence order rather than as a throw, and is recorded broken
+# either way. The measurement runs under a `NullLogger`, because these (correct) warnings fire
+# from the diverging methods below.
 function broken_order(builder, method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) (broken)" begin
         ok = try
-            r = estimate_convergence_order(builder, method, tsteps;
-                reference = ref_ode, errormetric = emq, plateau = 5e-13,
-                integrate_options = (verbosity = 0, warn_iterations = 0))
+            r = with_logger(NullLogger()) do
+                estimate_convergence_order(builder, method, tsteps;
+                    reference = ref_ode, errormetric = emq, plateau = 5e-13)
+            end
             isapprox(r.order, expected; atol = 0.4)
         catch
             false
@@ -69,7 +68,7 @@ end
 # `broken_order` as a rate, for an IDAE method whose order depends on rounding: the order is
 # estimated from each start of `perturbed_starts(q₀, 24)`, 50 starts, and the deficiency is that
 # fewer than 3/4 of them give `expected`. The sweep runs under a `NullLogger`, because the warning
-# of GeometricIntegratorsBase that `verbosity` does not gate would fire from most starts.
+# of the time-stepping loop of GeometricIntegratorsBase would fire from most starts.
 function broken_order_rate(method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) over 50 starts (broken)" begin
         hits = map(perturbed_starts(q₀, 24)) do q
@@ -82,8 +81,7 @@ function broken_order_rate(method, tsteps, expected; label)
             try
                 r = with_logger(NullLogger()) do
                     estimate_convergence_order(build, method, tsteps;
-                        reference = reference, errormetric = emq, plateau = 5e-13,
-                        integrate_options = (verbosity = 0, warn_iterations = 0))
+                        reference = reference, errormetric = emq, plateau = 5e-13)
                 end
                 isapprox(r.order, expected; atol = 0.4)
             catch

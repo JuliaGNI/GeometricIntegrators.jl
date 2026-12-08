@@ -1,77 +1,94 @@
 using GeometricIntegrators
 using GeometricIntegrators.SPARK
-using InteractiveUtils: subtypes
-using SimpleSolvers
+using CompactBasisFunctions: Lagrange
+using QuadratureRules: GaussLegendreQuadrature, nodes
 using Test
 
 import GeometricIntegratorsBase
 import GeometricIntegratorsBase: solver
 import GeometricProblems.HarmonicOscillator
 import GeometricProblems.LotkaVolterra2d
+import GeometricSolvers
+import SimpleSolvers
+import SimpleSolvers: LU as SimpleSolversLU
 
 const GI = GeometricIntegrators
-
-linearmethod(s) = SimpleSolvers.method(SimpleSolvers.linearsolver(s))
+const GS = GeometricSolvers
 
 ode = HarmonicOscillator.odeproblem()
-dae = HarmonicOscillator.daeproblem()
+pode = HarmonicOscillator.podeproblem()
+iode = HarmonicOscillator.iodeproblem()
+lode = HarmonicOscillator.lodeproblem()
+lvlode = LotkaVolterra2d.lodeproblem()
+idae = LotkaVolterra2d.idaeproblem()
 hdae = LotkaVolterra2d.hdaeproblem()
 
-@testset "$(rpad("Linear solver of the nonlinear solvers",80))" begin
-    # the GeometricIntegratorsBase `initsolver` path, for Newton, QuasiNewton and DogLeg
-    for s in (Newton(), QuasiNewton(), DogLeg())
-        @test linearmethod(solver(GeometricIntegrator(ode, Gauss(2); solver = s))) isa
-              SimpleSolvers.LU
-    end
-    @test linearmethod(solver(GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2)))) isa
-          SimpleSolvers.LU
+QGau2 = GaussLegendreQuadrature(2)
+BGau2 = Lagrange(nodes(QGau2))
 
-    # the caller's value wins
-    int = GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2);
-        linear_solver_method = SimpleSolvers.LU(; static = false))
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU{Bool}
-    int = GeometricIntegrator(ode, Gauss(2); linear_solver_method = SimpleSolvers.LU(;
-        static = false))
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU{Bool}
-
-    # the DIRK stage solvers
-    int = GeometricIntegrator(ode, Crouzeix())
-    @test all(linearmethod(s) isa SimpleSolvers.LU for s in solver(int).solvers)
-    int = GeometricIntegrator(ode, Crouzeix(); linear_solver_method = SimpleSolvers.LU(;
-        static = false))
-    @test all(linearmethod(s) isa SimpleSolvers.LU{Bool} for s in solver(int).solvers)
-
-    # the projection solver and the solver of the projected method
-    int = GeometricIntegrator(dae, PostProjection(Gauss(1)))
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU
-    @test linearmethod(solver(int.subint)) isa SimpleSolvers.LU
-    int = GeometricIntegrator(dae, MidpointProjection(Gauss(1)))
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU
-
-    # options without `linear_solver_method` replace the projection defaults, not the LU default
-    int = GeometricIntegrator(dae, PostProjection(Gauss(1)); f_abstol = 1e-14)
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU
-    int = GeometricIntegrator(dae, MidpointProjection(Gauss(1)); f_abstol = 1e-14)
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU
-    int = GeometricIntegrator(dae, PostProjection(Gauss(1));
-        linear_solver_method = SimpleSolvers.LU(; static = false))
-    @test linearmethod(solver(int)) isa SimpleSolvers.LU{Bool}
-
-    # Picard takes no `linear_solver_method`
-    @test solver(GeometricIntegrator(ode, Gauss(2); solver = Picard())) isa
-          SimpleSolvers.NonlinearSolver
+function isnewtonlu(s)
+    s isa GS.NonlinearSolver && s.method isa GS.Newton &&
+        s.method.linsolve isa GS.LUFactorization
 end
 
-@testset "$(rpad("Every method of this package gets the LU default",80))" begin
-    own(T) = Base.moduleroot(parentmodule(T)) === GI
-    roots = Any[]
-    walk(T) = foreach(S -> own(S) ? push!(roots, S) : walk(S), subtypes(T))
-    walk(GeometricIntegratorsBase.GeometricMethod)
-    @test !isempty(roots)
-    for T in roots, S in (Newton, DogLeg)
+@testset "$(rpad("Default solver of each method family",80))" begin
+    # GeometricSolvers' `Newton()` defaults to `LUFactorization()`
+    @test isnewtonlu(solver(GeometricIntegrator(ode, Gauss(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(iode, Gauss(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(pode, PartitionedGauss(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(iode, PartitionedGauss(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(lode, FLRK(Gauss(2)))))
+    @test isnewtonlu(solver(GeometricIntegrator(iode, VPRKGauss(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(lode, PMVImidpoint())))
+    @test isnewtonlu(solver(GeometricIntegrator(iode, CGVI(BGau2, QGau2))))
+    @test isnewtonlu(solver(GeometricIntegrator(iode, DGVI(BGau2, QGau2))))
+    @test isnewtonlu(solver(GeometricIntegrator(lvlode, DVIA())))
+    @test isnewtonlu(solver(GeometricIntegrator(idae, SPARKGLRK(2))))
+    @test isnewtonlu(solver(GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2))))
 
-        m = which(GeometricIntegratorsBase.initsolver,
-            Tuple{S, T, GeometricIntegratorsBase.CacheDict})
-        @test Base.moduleroot(m.module) === GI
+    # an explicit method has no solver
+    @test solver(GeometricIntegrator(ode, RK4())) === nothing
+end
+
+@testset "$(rpad("Every default solver of this package is GeometricSolvers' Newton",80))" begin
+    own = [m
+           for m in methods(GeometricIntegratorsBase.default_solver)
+           if Base.moduleroot(m.module) === GI]
+    @test length(own) == 15
+    for m in own
+        T = Base.rewrap_unionall(Base.unwrap_unionall(m.sig).parameters[2], m.sig)
+        rts = Base.return_types(GeometricIntegratorsBase.default_solver, Tuple{T})
+        @test !isempty(rts) && all(rt -> rt <: GS.Newton, rts)
     end
+end
+
+@testset "$(rpad("Removed SimpleSolvers options and solvers are refused",80))" begin
+    for (key, value, replacement) in (
+        (:verbosity, 0, "it has no counterpart in GeometricSolvers"),
+        (:warn_iterations, 0, "it has no counterpart in GeometricSolvers"),
+        (:linear_solver_method, SimpleSolversLU(),
+        "use solver = Newton(; linsolve = LUFactorization())"))
+        for (prob, method) in ((ode, Gauss(2)), (hdae, TableauHSPARKLobattoIIIAB(2)))
+            err = try
+                GeometricIntegrator(prob, method; (key => value,)...)
+                nothing
+            catch e
+                e
+            end
+            @test err isa ArgumentError
+            @test startswith(err.msg,
+                "$(key) is a SimpleSolvers option, removed in GeometricIntegratorsBase 0.8; ")
+            @test occursin(replacement, err.msg)
+        end
+    end
+
+    err = try
+        GeometricIntegrator(ode, Gauss(2); solver = SimpleSolvers.Newton())
+        nothing
+    catch e
+        e
+    end
+    @test err isa ArgumentError
+    @test occursin(
+        "is refused: an integrator takes nothing or a GeometricSolvers.NonlinearMethod", err.msg)
 end
