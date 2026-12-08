@@ -22,7 +22,7 @@ const OwnMethod = Union{
     RKMethod, PRKMethod, PGLRK, FLRK,
     VIMethod, DVIMethod, CGVIMethod, DGVIMethod, HPIMethod, DiscreteEulerLagrange,
     ProjectedMethod, StandardProjection, MidpointProjection, SymmetricProjection,
-    VariationalProjection, InternalStageProjection, LegendreProjection, SecondaryProjection
+    InternalStageProjection, LegendreProjection, SecondaryProjection
 }
 
 function initsolver(

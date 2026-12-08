@@ -101,6 +101,16 @@ remain a gap.
   to `test/Simulations.jl`, which mirrors `src/Simulations.jl`, and loses its commented-out
   `ParallelSimulation` block; it still holds no active test (known issue KI-4).
 
+* **Breaking for a minor release: `VariationalProjection` is a function, no longer a type, and
+  `VariationalProjection()` is a `MethodError`** (#303). On 0.20.0, `VariationalProjection` was the
+  struct `VariationalProjection <: ProjectionMethod` without fields: `VariationalProjection()` built
+  it, and `VariationalProjection(method)` built a `ProjectedMethod` of it, which `integrate` could
+  not run (see the entry under Fixes). Now `VariationalProjection(method::GeometricMethod)` returns
+  `VariationalProjectionOnP(method)`, and the struct is gone, so code that dispatches on
+  `VariationalProjection` or names it in a type breaks. The name stays exported. Use
+  `VariationalProjectionOnP(method)`, or `VPRKpVariational` or `VPRKpVariationalP` for a `VPRK`
+  method.
+
 ### Fixes
 
 * **`integrate` of a `Float32` IODE or LODE returns a `Float32` solution with the `VPRK`
@@ -141,6 +151,17 @@ remain a gap.
   `SingularException` that K36 reported on the `HarmonicOscillator` IODE is no defect of the type
   handling: that IODE is a regular Lagrangian, for which the Dirac constraint of the method reads
   p = 0, and the `Float64` run does not converge there either.
+
+* **`VPRKpVariational` integrates: it is the variational projection on P and builds the same
+  method as `VPRKpVariationalP`.** On 0.20.0, `integrate` with `VPRKpVariational` threw a
+  `MethodError` of `initial_guess!`, because it built a `ProjectedMethod` of the field-less
+  `VariationalProjection`, for which no `initial_guess!` method exists. Release v0.11.4 tested
+  `VPRKpVariational` against `VPRKpVariationalP` with an error of zero, so both names now map
+  to `VariationalProjectionOnP`. The removal of the struct `VariationalProjection` and of its
+  zero-argument constructor is a break and is listed under Changes.
+  The variational testset of `test/projections/projections_vprk_tests.jl` runs
+  `VPRKpVariational` again, with the bounds of `VPRKpVariationalP`, and compares the two step
+  by step. Known issue K5 now lists `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary`.
 
 ### Compatibility
 
