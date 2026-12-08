@@ -172,7 +172,9 @@ remain a gap.
   No such method exists in this package, so the slowdown needs one from another package, and
   the query with the methods of this package alone finishes in about 1 s on both bounds; Julia
   1.13 is not affected. The constructors build `CT` as `CacheDict{PT, MT}` as before, so the
-  concrete type of an integrator does not change, and no method dispatches on `CT`. The test
+  concrete type of an integrator does not change, and no method dispatches on `CT`. Only a
+  `ProjectionIntegrator{MT, PT, CT}` written with a `CacheDict` type `CT` other than
+  `CacheDict{PT, MT}` is accepted where it was refused. The test
   `test/projections/inference_tests.jl` checks the bound. It does not time the query, because
   no test here passes or fails on wall-clock time.
 
