@@ -118,7 +118,7 @@ issymmetric(::Union{PGLRK, Type{<:PGLRK}}) = true
 issymplectic(::Union{PGLRK, Type{<:PGLRK}}) = missing
 isenergypreserving(::Union{PGLRK, Type{<:PGLRK}}) = true
 
-default_solver(::PGLRK) = Newton()
+default_solver(::PGLRK) = GeometricSolvers.Newton()
 default_iguess(::PGLRK) = HermiteExtrapolation()
 
 function solversize(method::PGLRK, problem::AbstractProblemODE)

@@ -53,7 +53,7 @@ end
     ST, timetype(problem), typeof(problem),
     nconstraints(problem), solversize(parent(method), problem)}
 
-default_solver(::ProjectedMethod{<:MidpointProjection}) = Newton()
+default_solver(::ProjectedMethod{<:MidpointProjection}) = GeometricSolvers.Newton()
 default_iguess(::ProjectedMethod{<:MidpointProjection}) = HermiteExtrapolation()
 
 # function Base.show(io::IO, int::ProjectedMethod{<:MidpointProjection})

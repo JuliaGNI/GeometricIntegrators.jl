@@ -51,7 +51,7 @@ end
     ST, timetype(problem), typeof(problem),
     nconstraints(problem), solversize(parent(method), problem)}
 
-default_solver(::ProjectedMethod{<:StandardProjection}) = Newton()
+default_solver(::ProjectedMethod{<:StandardProjection}) = GeometricSolvers.Newton()
 
 function split_nlsolution(x::AbstractVector, int::StandardProjectionIntegrator)
     D = ndims(cache(int))
@@ -67,8 +67,7 @@ end
 function initsolver(solvermethod::Newton, ::ProjectedMethod{<:StandardProjection},
         caches::CacheDict; kwargs...)
     _, x̃ = split_nlsolution(cache(caches))
-    NewtonSolver(
-        zero(x̃), residual!, zero(x̃); linear_solver_defaults(solvermethod)..., kwargs...)
+    NewtonSolver(zero(x̃), residual!, zero(x̃); kwargs...)
 end
 
 # function Base.show(io::IO, int::ProjectedMethod{<:StandardProjection})

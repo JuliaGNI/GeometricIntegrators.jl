@@ -5,7 +5,7 @@ isexplicit(::Union{DVIMethod, Type{<:DVIMethod}}) = false
 isimplicit(::Union{DVIMethod, Type{<:DVIMethod}}) = true
 issymplectic(::Union{DVIMethod, Type{<:DVIMethod}}) = true
 
-default_solver(::DVIMethod) = Newton()
+default_solver(::DVIMethod) = GeometricSolvers.Newton()
 default_iguess(::DVIMethod) = HermiteExtrapolation()
 
 """
@@ -50,11 +50,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:DVIMethod, <:AbstractProblemIODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # compute final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

@@ -10,7 +10,7 @@ q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} .
 """
 abstract type DIRKMethod <: IRKMethod end
 
-default_solver(::DIRKMethod) = Newton()
+default_solver(::DIRKMethod) = GeometricSolvers.Newton()
 default_iguess(::DIRKMethod) = HermiteExtrapolation()
 
 function solversize(::DIRKMethod, problem::AbstractProblemODE)
@@ -59,7 +59,7 @@ function initsolver(solvermethod::Newton, method::DIRK, caches::CacheDict; kwarg
     SingleStageSolvers([let x = cache(caches).x[i]
                             NewtonSolver(zero(x), residual!, zero(x);
                                 linesearch = default_linesearch(eltype(x), method),
-                                linear_solver_defaults(solvermethod)..., kwargs...)
+                                kwargs...)
                         end
                         for i in eachstage(method)]...)
 end

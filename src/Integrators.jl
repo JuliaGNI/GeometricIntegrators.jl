@@ -37,8 +37,8 @@ import GeometricIntegratorsBase: ODEIntegratorCache, IODEIntegratorCache,
 
 import GeometricIntegratorsBase: Cache, CacheType, GeometricIntegrator, NoProjection,
                                  ProjectionMethod
-import GeometricIntegratorsBase: cache, hasnullvector, iguess, internal, nlsolution,
-                                 nullvector, projection, solver, solverstate
+import GeometricIntegratorsBase: cache, hasnullvector, iguess, internal, method, nlsolution,
+                                 nullvector, projection, solver, solve_step!
 import GeometricIntegratorsBase: components!, initial_guess!, integrate_step!,
                                  residual!
 import GeometricIntegratorsBase: default_options, initmethod, initsolver,
@@ -50,8 +50,10 @@ import GeometricIntegratorsBase: isodemethod, ispodemethod, ishodemethod, isiode
                                  islodemethod, issodemethod
 import GeometricIntegratorsBase: isdaemethod, ispdaemethod, ishdaemethod, isidaemethod,
                                  isldaemethod
-import GeometricIntegratorsBase: default_solver, default_linesearch, default_iguess,
+import GeometricIntegratorsBase: default_solver, default_iguess,
                                  solversize
+
+import GeometricSolvers
 
 import RungeKutta
 import RungeKutta: eachstage, nstages
@@ -62,7 +64,7 @@ import RungeKutta.Tableaus: lobatto_nullvector
 import GeometricEquations: problem
 
 import SimpleSolvers: SolverMethod
-import SimpleSolvers: initialize!, method
+import SimpleSolvers: initialize!
 # `status` is deliberately not exported by SimpleSolvers — it is a generic name a package doing
 # `using SimpleSolvers` may want for itself — so it is named explicitly here. PGLRK needs it to
 # read the outcome of the stage solve for the λ it accepted, off the persistent solver state.
@@ -212,8 +214,6 @@ include("projections/symmetric_projection.jl")
 
 include("projections/methods.jl")
 include("integrators/vi/vprk_projected.jl")
-
-include("integrators/solver_defaults.jl")
 
 include("integrators/method_list.jl")
 

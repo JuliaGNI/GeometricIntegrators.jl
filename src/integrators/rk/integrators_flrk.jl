@@ -120,7 +120,7 @@ isenergypreserving(::Union{FLRK, Type{<:FLRK}}) = false
 
 isiodemethod(::Union{FLRK, Type{<:FLRK}}) = true
 
-default_solver(::FLRK) = Newton()
+default_solver(::FLRK) = GeometricSolvers.Newton()
 default_iguess(::FLRK) = HermiteExtrapolation()
 
 function solversize(method::FLRK, problem::AbstractProblemIODE)
@@ -418,11 +418,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:FLRK, <:AbstractProblemIODE})
-    # solve the position stages and act on the outcome the solver reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # solve the position stages
+    status = solve_step!(int, sol, params)
 
     # compute the adjoint momentum and the final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end
