@@ -4,24 +4,6 @@ What is known to be wrong in GeometricIntegrators.jl and is not fixed yet. Each 
 location, its evidence, its kind and where it was found. An entry leaves this file when its fix
 merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
-### K1 · The solver status is available but not acted on
-
-- location: —
-- evidence: 0.18.2 routes every solve through `solve_with_status!` and hands the status to
-  `check_solver_status`, whose default returns it and does nothing else. This is a deliberate
-  choice — SimpleSolvers stays the single reporting voice, so no run changes what it prints — but it
-  means a step that does not converge is only *reported*, never *acted on*, and the trajectory
-  continues past the point where it stops meaning anything with nothing in `sol` to mark it.
-
-  The place to act is GeometricIntegratorsBase's `integrate!`, which already handles two of the three
-  ways a step can go wrong (a `NonlinearSolverException`, and NaNs in the iterate) by warning with
-  the time step and returning what was computed so far. This is tracked in that package's
-  `## Open Issues` rather than here, since the hook and the loop both live there; it is named here
-  because this package is where the consequences would show — see the `@test_broken` methods below,
-  several of which reach `max_iterations` on every step.
-- kind: defect
-- found: 2026-08-15; one issue with GeometricIntegratorsBase `K5`
-
 ### K2 · SLRK is not symplectic (audit finding S15)
 
 - location: —
@@ -102,19 +84,22 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K6 · `VSPARK(SPARKLobattoIIIBIIIA(2))` has a singular stage system
 
 - location: —
-- evidence: The case stalls —
+- evidence: With SimpleSolvers 0.14, the case stalls —
   the solve stagnates after 3 iterations at rf_a = 3.57e-5 against the `f_abstol = 5.77e-15` it
   asks for — but the stall is a symptom. The stage system is **numerically singular**: cond ≈ 5.6E16, σmin = 5.7E-17
   against σmax = 3.2, with σmin an order below the `n·eps·σmax ≈ 1.8E-14` at which a 26×26 system
   stops having a numerical rank. That is the same matrix, to within a factor of 1.5 in σmin, as the
-  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings the suite asserts `SingularException` for.
+  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings, whose first step the suite asserts
+  `SINGULAR` or `NONFINITE` for.
 
   A plain `@test` on this case therefore reads one platform's luck as a property of the method.
   Whether the factorisation lands on an exact zero pivot, on one of ~1E-17 or on a usable one
   decides the outcome, and a start a few ULPs away from q₀ or another CPU changes it. From 50
-  starts that differ from q₀ by up to 24 ULPs in one component, on aarch64 with Julia 1.12 and
-  1.13, 68 % give an error below 1E-6, 22 % raise `SingularException` and 10 % give errors up to
-  3.1E-3 (`scripts/spark_rounding_sweep.jl`); an x86 CI runner gave 5.8E-4 at q₀. The test asserts
+  starts that differ from q₀ by up to 24 ULPs in one component, with SimpleSolvers 0.14 on aarch64
+  with Julia 1.12 and 1.13, 68 % give an error below 1E-6, 22 % raise `SingularException` and 10 %
+  give errors up to 3.1E-3 (`scripts/spark_rounding_sweep.jl`); an x86 CI runner gave 5.8E-4 at
+  q₀. With GeometricSolvers 0.1.6's `Newton()`, 29 of the 50 starts give 8.7E-7 to 8.9E-7 and 21
+  end the run with `ReturnCode.Unstable` (aarch64, Julia 1.13). The test asserts
   that at least half of these starts give one of the first two outcomes. What stays open is the
   method: `s = 2` is audit finding S8, degenerate at the
   lowest stage count, and the answer it sometimes returns is one produced by a Newton direction
@@ -141,9 +126,18 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   "this step is hard". Both belong in SimpleSolvers rather than here, and neither is a compat-bump
   change. Until then the SPARK suite asserts a rate over 50 perturbed starts for the cases whose
   outcome depends on rounding: `VSPARK(SPARKLobattoIIIBIIIA(2))` (the entry above),
-  `VSPARK(SPARKLobABD(3))`, which raises `SingularException` from 10 % of the starts on aarch64,
-  and the order of `SPARKLobattoIIIBIIIA(2)`, ≈ 2 from 1 of 50 starts there and from q₀ on an x86
+  `VSPARK(SPARKLobABD(3))`, and the order of `SPARKLobattoIIIBIIIA(2)`, ≈ 2 from 1 of 50 starts there and from q₀ on an x86
   CI runner. This package cannot tell a caller which outcome it got.
+
+  The outcomes of `VSPARK(SPARKLobABD(3))` over the 50 starts depend on the solver. With
+  SimpleSolvers 0.14's Newton and its backtracking line search, 88 % give an error below 8E-6,
+  10 % raise `SingularException` and 2 % give 0.127 (aarch64, Julia 1.12 and 1.13). With
+  GeometricSolvers 0.1.6's default `Newton()`, every start ends the run with
+  `ReturnCode.Unstable`; at q₀ the first step is `NONFINITE` after 38 iterations at a residual
+  norm of 4.2E8. With `Newton(; globalization = Backtracking())`, 4 of 50 give 3.9E-6 and the
+  others end with `MAXITERS`, `LINESEARCH_FAILED` or `STALLED` (aarch64, Julia 1.13). The suite
+  asserts the rate of the two accepted outcomes, an answer below 8E-6 or a run that ends on a
+  singular or non-finite step, and keeps the rate of answers alone as `@test_broken`.
 - kind: upstream
 - found: 2026-08-16
 
@@ -162,23 +156,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   state per stage, both structural changes to types that GeometricIntegratorsBase and this package
   own respectively. Out of a compat bump, and worth doing together rather than one at a time.
 - kind: defect
-- found: 2026-08-16
-
-### K9 · `check_solver_status` cannot tell a caller *which* solve it is being asked about
-
-- location: —
-- evidence: The hook takes `(status, int)`, which is the right signature for the fifteen methods that solve
-  once per step. It is thinner than it should be for the other four. DIRK calls it once per stage
-  with the same `int` every time, so an override cannot tell which of the `s` stage solves failed,
-  and sees `s` calls per step where every other method produces one. The three projections pass a
-  `ProjectionIntegrator`, so an override written as GeometricIntegratorsBase's documentation
-  suggests — on `GeometricIntegrator{<:MyMethod}` — never sees the projection solve at all, only the
-  inner integrator's.
-
-  Neither is wrong as far as it goes, and no test here depends on the distinction. But a caller
-  overriding the hook to reject a non-converged step gets a coarser instrument than the call sites
-  could support, and widening the signature is a GeometricIntegratorsBase decision.
-- kind: upstream
 - found: 2026-08-16
 
 ### K10 · RungeKutta's barred Lobatto tableaus carry 1E-77 where the plain ones carry exact zeros
@@ -226,10 +203,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K12 · Known-broken cases remain
 
 - location: —
-- evidence: The suite contains 21 `@test_broken` statements, concentrated in SPARK: 11 in
-  `test/spark/spark_integrators_tests.jl` and 5 in `test/verification/spark_convergence_tests.jl`,
-  with 2 DGVI, 1 variational, 1 RK and 1 PGLRK/VPRKpTableau making up the rest
-  (`git grep -c "@test_broken" -- test`). A run reports a different number of broken assertions,
+- evidence: The suite contains 15 `@test_broken` statements, concentrated in SPARK: 7 in
+  `test/spark/spark_integrators_tests.jl` and 2 in `test/verification/spark_convergence_tests.jl`,
+  with 2 VPRK projection, 1 DGVI, 1 variational, 1 RK and 1 PGLRK/VPRKpTableau making up the rest
+  (`git grep -c -E '^[[:space:]]*@test_broken' -- test`). A run reports a different number of broken assertions,
   because several statements sit inside loops and others are not reached.
 
   Most are inherent properties of the methods rather than implementation defects: symplectic plus
@@ -325,25 +302,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `Integrators`, which re-exports `GeometricBase` and `GeometricIntegratorsBase`.
 - kind: missing test
 - found: #267
-
-### K18 · The `LU()` default is not measured against `LapackLU` at this package's sizes
-
-- location: `src/integrators/solver_defaults.jl:14`
-- evidence: the SimpleSolvers 0.14.0 docstring at `linear/linear_solvers.jl:260–265` gives `LU()`
-  2× slower than `LapackLU` at n = 64 and 32× slower at n = 768. No measurement of the stage-system
-  sizes of this package exists.
-- kind: not verified
-- found: 2026-09-28
-
-### K19 · The root walk of `solver_defaults.jl` does not check that the default is applied
-
-- location: `test/integrators/solver_defaults.jl:63`
-- evidence: the walk checks only that `which(initsolver, …)` for each method root is defined in
-  GeometricIntegrators. Each of the four present overrides (the generic one, SPARK, DIRK and
-  StandardProjection) has a read-back of its own, but a future override that leaves out
-  `linear_solver_defaults` passes the walk.
-- kind: missing test
-- found: 2026-09-28
 
 ### K20 · `integrate` of a `BigFloat` problem fails in GeometricSolutions
 
@@ -582,3 +540,33 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   scaling of λ is a design question. Tracked in issue #299.
 - kind: defect
 - found: 2026-12-06
+
+### K42 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
+
+- location: `src/integrators/hpi/hpi_common.jl:6`
+- evidence: `GeometricIntegratorsBase.default_options(HPImidpoint(…), problem)` returns
+  `f_abstol = 1.7763568394002505e-15`, the floor 8 eps of GeometricIntegratorsBase's sized
+  default. Under GeometricSolvers 0.1.6 the residual floor of an HPI step grows like 1/Δt: 2.5e-16
+  at Δt = 1/10, 4.4e-15 at 1/160 and 8.8e-15 at 1/320 on the harmonic oscillator of
+  `test/verification/hpi_convergence_tests.jl`, so the floor exceeds the default once Δt is below
+  about 1/70. At
+  `f_abstol = 4e-15`, Δt = 1/160 gives 18 `STALLED` steps for `HPImidpoint` and 15 for
+  `HPItrapezoidal`; the test passes `f_abstol = 8e-15`. A `default_options(::HPIMethod, …)` with
+  an `f_abstol` proportional to eps/Δt is the candidate fix.
+- kind: defect
+- found: 2026-12-08
+
+### K43 · DIRK, DEL, PGLRK and the three projections fail on GeometricIntegratorsBase 0.8
+
+- location: `src/integrators/rk/integrators_dirk.jl:207`
+- evidence: their step sites still call `check_solver_status` or `solverstate`, which
+  GeometricIntegratorsBase 0.8 does not define, and the projections type their solver by
+  SimpleSolvers. On this branch `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
+  ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and
+  `integrate(HarmonicOscillator.iodeproblem(), MidpointProjection(VPRKGauss(2)))` throws a
+  `MethodError` of `ProjectionIntegrator`. The step sites of DIRK, DEL and the projections move in
+  the next part of the port, and PGLRK's step with its root finder in the part after it; their
+  test files fail until then.
+- kind: defect
+- found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
+  leaves to later parts

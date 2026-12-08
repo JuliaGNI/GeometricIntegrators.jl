@@ -31,6 +31,10 @@ remain a gap.
 * **Removed: the linear solver default of SimpleSolvers.** `linear_solver_defaults`, which
   gave `Newton` and `DogLeg` SimpleSolvers' `LU()`, and the two `initsolver` overrides that
   applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.
+* **Known issues closed by the move:** K1 (the status of a step is now acted on by the loop of
+  GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
+  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (no `initsolver` override
+  of this package remains for a test to walk).
 * **Bounds:** GeometricSolvers 0.1.5 is a dependency, GeometricIntegratorsBase is
   `"0.7.5, 0.8"` and resolves from its `main` through a `[sources]` entry until its 0.8
   release, and the floor is Julia 1.13. `docs` is no longer a project of the workspace,
