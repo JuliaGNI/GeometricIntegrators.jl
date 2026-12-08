@@ -30,10 +30,10 @@ The `ProjectionIntegrator` is the counterpart to the `GeometricIntegrator` for [
 struct ProjectionIntegrator{
     MT <: ProjectionMethod,
     PT <: AbstractProblem,
-    # `CacheDict`, not `CacheDict{PT, MT}`, as for `GeometricIntegrator`: with the dependent
-    # bound, inference on Julia 1.14 spends more than a minute in type intersection when it
-    # looks up this constructor with abstract argument types, as for
-    # `integrate(::AbstractProblem, method)`, and a second constructor method matches the call.
+    # `CacheDict`, not `CacheDict{PT, MT}`: with the dependent bound, inference on Julia 1.14
+    # spends more than a minute in type intersection when it looks up this constructor with
+    # abstract argument types, as for `integrate(::AbstractProblem, method)`, and a second
+    # constructor method matches the call.
     CT <: CacheDict,
     ST <: Union{NonlinearSolver, SolverMethod},
     IT <: Union{InitialGuess, Extrapolation},

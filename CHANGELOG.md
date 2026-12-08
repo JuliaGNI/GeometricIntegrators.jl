@@ -164,16 +164,17 @@ remain a gap.
   by step. Known issue K5 now lists `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary`.
 
 * **The type parameter `CT` of `ProjectionIntegrator` is bounded by `CacheDict` in place of
-  `CacheDict{PT, MT}`**, as GeometricIntegratorsBase does for `GeometricIntegrator`. With the
-  dependent bound, inference of `integrate(::AbstractProblem, method)` for a projected method on
-  Julia 1.14.0-beta2 took about 70 s in type intersection, against below 1 s with `CacheDict`,
-  when a second constructor method of `ProjectionIntegrator` with a parametric problem type
-  matched the call. No such method exists in this package, so the slowdown needs one from
-  another package, and the query with the methods of this package alone finishes in about 1 s on
-  both bounds; Julia 1.13 is not affected. The constructors build `CT` as `CacheDict{PT, MT}` as
-  before, so the concrete type of an integrator does not change, and no method dispatches on
-  `CT`. The test `test/projections/inference_tests.jl` checks the bound and runs the query with
-  such a method in a child process with a time limit of 120 s.
+  `CacheDict{PT, MT}`**, the bound that JuliaGNI/GeometricIntegratorsBase.jl#77 proposes for
+  `GeometricIntegrator`. With the dependent bound, inference of
+  `integrate(::AbstractProblem, method)` for a projected method on Julia 1.14.0-beta2 took
+  about 70 s in type intersection, against below 1 s with `CacheDict`, when a second
+  constructor method of `ProjectionIntegrator` with a parametric problem type matched the call.
+  No such method exists in this package, so the slowdown needs one from another package, and
+  the query with the methods of this package alone finishes in about 1 s on both bounds; Julia
+  1.13 is not affected. The constructors build `CT` as `CacheDict{PT, MT}` as before, so the
+  concrete type of an integrator does not change, and no method dispatches on `CT`. The test
+  `test/projections/inference_tests.jl` checks the bound. It does not time the query, because
+  no test here passes or fails on wall-clock time.
 
 ### Compatibility
 
