@@ -4,7 +4,7 @@ version = "0.20.0"
 authors = ["Michael Kraus <michael.kraus@ipp.mpg.de>"]
 
 [workspace]
-projects = ["test", "docs"]
+projects = ["test"]
 
 [deps]
 CompactBasisFunctions = "a09551c4-f815-4143-809e-dd1986753ba7"
@@ -12,6 +12,7 @@ GeometricBase = "9a0b12b7-583b-4f04-aa1f-d8551b6addc9"
 GeometricEquations = "c85262ba-a08a-430a-b926-d29770767bf2"
 GeometricIntegratorsBase = "71212ab4-08a2-48eb-a02b-4cbad0e9c44a"
 GeometricSolutions = "7843afe4-64f4-4df4-9231-049495c56661"
+GeometricSolvers = "3a2b8526-dde5-4630-ad43-3d2dcd69f118"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 OffsetArrays = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
 PrettyTables = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
@@ -26,8 +27,9 @@ StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 CompactBasisFunctions = "0.4.2"
 GeometricBase = "0.15.5"
 GeometricEquations = "0.21.9"
-GeometricIntegratorsBase = "0.7.2"
+GeometricIntegratorsBase = "0.7.5, 0.8"
 GeometricSolutions = "0.7.4"
+GeometricSolvers = "0.1.5"
 LinearAlgebra = "1"
 OffsetArrays = "1.14"
 PrettyTables = "3.0.9"
@@ -37,4 +39,7 @@ Reexport = "1.0"
 RungeKutta = "0.7.1"
 SimpleSolvers = "0.14.1"
 StaticArrays = "1.9.13"
-julia = "1.12"
+julia = "1.13"
+
+[sources]
+GeometricIntegratorsBase = {url = "https://github.com/JuliaGNI/GeometricIntegratorsBase.jl", rev = "1cc7e042ec184a2222eec00edda9cae435a7bca0"}
