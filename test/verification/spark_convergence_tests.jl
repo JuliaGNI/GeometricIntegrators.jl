@@ -6,6 +6,8 @@ using Logging
 using RungeKutta
 using Test
 
+import GeometricSolutions: ReturnCode
+
 include("../helpers/verification_utilities.jl")
 include("../helpers/rounding_sweep.jl")
 
@@ -48,16 +50,25 @@ end
 # naming the timestep and the status code of GeometricSolvers, and a `SINGULAR` or
 # `NONFINITE` step ends the run with the trajectory truncated there — so the deficiency
 # arrives as a nonsensical convergence order rather than as a throw, and is recorded broken
-# either way. The measurement runs under a `NullLogger`, because these (correct) warnings fire
-# from the diverging methods below.
+# either way. A run that ends with `ReturnCode.Unstable` or `ReturnCode.InternalLinearSolveFailed`
+# has the error `NaN`, and an order from a sweep with such a run is no estimate: two truncated
+# runs of `HPARKLobattoIIIAIIIB(2)`, ended `Unstable` after 4 of 10 and 3 of 20 steps with the
+# errors 3.53 and 1.0, gave the order 1.82 (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
+# measurement runs under a `NullLogger`, because these (correct) warnings fire from the
+# diverging methods below.
+function emq_truncated(sol, ref)
+    sol.retcode in (ReturnCode.Unstable, ReturnCode.InternalLinearSolveFailed) ? NaN :
+    emq(sol, ref)
+end
+
 function broken_order(builder, method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) (broken)" begin
         ok = try
             r = with_logger(NullLogger()) do
                 estimate_convergence_order(builder, method, tsteps;
-                    reference = ref_ode, errormetric = emq, plateau = 5e-13)
+                    reference = ref_ode, errormetric = emq_truncated, plateau = 5e-13)
             end
-            isapprox(r.order, expected; atol = 0.4)
+            !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
         catch
             false
         end
@@ -81,9 +92,9 @@ function broken_order_rate(method, tsteps, expected; label)
             try
                 r = with_logger(NullLogger()) do
                     estimate_convergence_order(build, method, tsteps;
-                        reference = reference, errormetric = emq, plateau = 5e-13)
+                        reference = reference, errormetric = emq_truncated, plateau = 5e-13)
                 end
-                isapprox(r.order, expected; atol = 0.4)
+                !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
             catch
                 false
             end
