@@ -238,6 +238,26 @@ end
 
 # end
 
+@testset "$(rpad("VPRK integrators that are not ported",80))" begin
+    # Each wrapper throws before it reads its arguments, so every call gives the same error,
+    # and its message names the wrapper, known issue K5 and the last release that runs it.
+    for wrapper in (VPRKpInternal, VPRKpLegendre)
+        name = string(nameof(wrapper))
+        for args in ((VPRKGauss(1),), (Gauss(1),), ())
+            e = try
+                wrapper(args...)
+                nothing
+            catch err
+                err
+            end
+            @test e isa ArgumentError
+            @test e isa ArgumentError && occursin(name, e.msg)
+            @test e isa ArgumentError && occursin("K5", e.msg)
+            @test e isa ArgumentError && occursin("v0.11.4", e.msg)
+        end
+    end
+end
+
 @testset "$(rpad("VPRK integrators in single precision",80))" begin
     # A named method builds its tableau in the time type of the problem, and a method built
     # from a Runge-Kutta method takes that type as its second argument. The result differs from
