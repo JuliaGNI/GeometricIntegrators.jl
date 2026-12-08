@@ -111,6 +111,14 @@ remain a gap.
   `VariationalProjectionOnP(method)`, or `VPRKpVariational` or `VPRKpVariationalP` for a `VPRK`
   method.
 
+* **Breaking for a minor release: `VPRKpInternal` and `VPRKpLegendre` throw an `ArgumentError`
+  at construction.** On 0.20.0 both returned a `ProjectedMethod`, and `integrate` threw a
+  `MethodError` of `initial_guess!` in the first step (known issue K5); a call with no argument
+  threw a `MethodError` of `VPRK`. Now every call throws an `ArgumentError` before it reads its
+  arguments, and its message names the wrapper, known issue K5 and release `v0.11.4`, the last
+  release that runs these integrators. Both names stay exported and documented. The
+  `(method::VPRKMethod)` methods of both are gone, so each has one method, `(args...; kwargs...)`.
+
 ### Fixes
 
 * **`integrate` of a `Float32` IODE or LODE returns a `Float32` solution with the `VPRK`
