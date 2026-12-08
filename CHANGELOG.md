@@ -163,6 +163,21 @@ remain a gap.
   `VPRKpVariational` again, with the bounds of `VPRKpVariationalP`, and compares the two step
   by step. Known issue K5 now lists `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary`.
 
+* **The type parameter `CT` of `ProjectionIntegrator` is bounded by `CacheDict` in place of
+  `CacheDict{PT, MT}`**, the bound that JuliaGNI/GeometricIntegratorsBase.jl#77 proposes for
+  `GeometricIntegrator`. With the dependent bound, inference of
+  `integrate(::AbstractProblem, method)` for a projected method on Julia 1.14.0-beta2 took
+  about 70 s in type intersection, against below 1 s with `CacheDict`, when a second
+  constructor method of `ProjectionIntegrator` with a parametric problem type matched the call.
+  No such method exists in this package, so the slowdown needs one from another package, and
+  the query with the methods of this package alone finishes in about 1 s on both bounds; Julia
+  1.13 is not affected. The constructors build `CT` as `CacheDict{PT, MT}` as before, so the
+  concrete type of an integrator does not change, and no method dispatches on `CT`. Only a
+  `ProjectionIntegrator{MT, PT, CT}` written with a `CacheDict` type `CT` other than
+  `CacheDict{PT, MT}` is accepted where it was refused. The test
+  `test/projections/inference_tests.jl` checks the bound. It does not time the query, because
+  no test here passes or fails on wall-clock time.
+
 ### Compatibility
 
 * **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
