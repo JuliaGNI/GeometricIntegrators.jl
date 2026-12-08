@@ -584,3 +584,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   scaling of λ is a design question. Tracked in issue #299.
 - kind: defect
 - found: 2026-12-06
+
+### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
+
+- location: `test/projections/projections_vprk_tests.jl:241`
+- evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
+  `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
+  No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
+  keyword argument, so the suite does not check that such a call throws the same
+  `ArgumentError`.
+- kind: missing test
+- found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
+  the testset names these three arguments

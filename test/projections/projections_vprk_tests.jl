@@ -89,7 +89,7 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 8E-16
 end
 
-# disabled: VPRKpInternal (InternalStageProjection) errors — no method matching initial_guess! for its state layout (projection not adapted to current API)
+# disabled: VPRKpInternal throws an ArgumentError (known issue K5); InternalStageProjection has no initial_guess! method for its state layout (projection not adapted to current API)
 # @testset "$(rpad("VPRK integrators with internal projection",80))" begin
 
 #     sol = integrate(iode, VPRKpInternal(VPRKGauss(1)))
@@ -224,7 +224,7 @@ end
     end
 end
 
-# disabled: VPRKpLegendre (LegendreProjection) errors — no method matching initial_guess! for its state layout (projection not adapted to current API)
+# disabled: VPRKpLegendre throws an ArgumentError (known issue K5); LegendreProjection has no initial_guess! method for its state layout (projection not adapted to current API)
 # @testset "$(rpad("VPRK integrators with Legendre projection",80))" begin
 
 #     sol = integrate(iode, VPRKpLegendre(VPRKGauss(1)))
