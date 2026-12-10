@@ -42,4 +42,4 @@ StaticArrays = "1.9.13"
 julia = "1.13"
 
 [sources]
-GeometricIntegratorsBase = {url = "https://github.com/JuliaGNI/GeometricIntegratorsBase.jl", rev = "1cc7e042ec184a2222eec00edda9cae435a7bca0"}
+GeometricIntegratorsBase = {url = "https://github.com/JuliaGNI/GeometricIntegratorsBase.jl", rev = "c7ea6c669d5965fac7d0bc16f91b27758edbf869"}
