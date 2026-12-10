@@ -376,7 +376,7 @@ end
 
     # converges to 5.2E-12. Its residual floor is ~3e-15, the highest of the SPARK family,
     # but so is its solversize (48), so the sized default f_abstol ≈ 1.1e-14 still clears it
-    # and the solve is silent — hence no suppression here, unlike the two SPARKLob*(3) cases.
+    # and the solve is silent.
     sol = integrate(idae, VSPARK(SPARKLobABD(4)))
     @test relative_maximum_error(sol.q, ref.q) < 8E-12
 
