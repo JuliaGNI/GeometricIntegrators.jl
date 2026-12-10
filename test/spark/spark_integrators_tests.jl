@@ -335,18 +335,22 @@ include("../helpers/rounding_sweep.jl")
 # The error of `method` from each start of `perturbed_starts(q₀, 24)`, 50 starts, against Gauss(8)
 # from the same start, where the run ends with `ReturnCode.Success`; `:singular` where a step
 # ends the run with the status `SINGULAR` or `NONFINITE`, and `:failed` where the run ends with
-# another return code.
-function errors_over_starts(method)
+# another return code. The keywords go to `integrate`.
+function errors_over_starts(method; kwargs...)
     map(perturbed_starts(q₀, 24)) do q
         ode_q = odeproblem(q; timespan = tspan, timestep = Δt, parameters = params)
         idae_q = idaeproblem(q; timespan = tspan, timestep = Δt, parameters = params)
-        sol = integrate(idae_q, method)
+        sol = integrate(idae_q, method; kwargs...)
         sol.retcode === ReturnCode.Success ?
         relative_maximum_error(sol.q, integrate(ode_q, Gauss(8)).q) :
         sol.retcode in (ReturnCode.InternalLinearSolveFailed, ReturnCode.Unstable) ?
         :singular : :failed
     end
 end
+
+# An accepted outcome of `errors_over_starts`: an error below `tol`, or a run that ends on a
+# singular or non-finite step, the mechanism of a singular stage system.
+accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
 
 @testset "$(rpad("VSPARK integrators",80))" begin
 
@@ -370,9 +374,13 @@ end
     # outcome, as for `SPARKLobattoIIIBIIIA(2)` below; the bound of 8E-6 on an answer is the one
     # measured with SimpleSolvers.
     outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)))
-    @test count(x -> x === :singular || (x isa Float64 && x < 8E-6), outcomes) ≥
-          3 * length(outcomes) / 4
+    @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
     @test count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4
+    # With the LU factorisation of `Newton()`, every one of the 50 starts ends the run with
+    # `ReturnCode.Unstable` (K45); a singular or non-finite step is an accepted outcome
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+    outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)); solver = GeometricSolvers.Newton())
+    @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
 
     # converges to 5.2E-12. Its residual floor is ~3e-15, the highest of the SPARK family,
     # but so is its solversize (48), so the sized default f_abstol ≈ 1.1e-14 still clears it
@@ -418,8 +426,7 @@ end
     # 45 of 50 on aarch64, 34 of 50 on an Ubuntu and a Windows CI runner and at least 38 of 50
     # on another x86 one.
     outcomes = errors_over_starts(VSPARK(SPARKLobattoIIIBIIIA(2)))
-    @test count(x -> x === :singular || (x isa Float64 && x < 1E-6), outcomes) ≥
-          length(outcomes) / 2
+    @test count(accepted(1E-6), outcomes) ≥ length(outcomes) / 2
 
     # --- known-broken (see docs/src/audit.md) --- assert the mechanism per case.
 

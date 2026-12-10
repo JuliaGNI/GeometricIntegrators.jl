@@ -61,6 +61,11 @@ function emq_truncated(sol, ref)
     emq(sol, ref)
 end
 
+# An order estimate `r` gives `expected` only where every run of its sweep reached its end: a
+# sweep with a truncated run can still fit an order near `expected`, as the two runs of
+# `HPARKLobattoIIIAIIIB(2)` above did.
+order_holds(r, expected) = !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
+
 function broken_order(builder, method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) (broken)" begin
         ok = try
@@ -68,7 +73,7 @@ function broken_order(builder, method, tsteps, expected; label)
                 estimate_convergence_order(builder, method, tsteps;
                     reference = ref_ode, errormetric = emq_truncated, plateau = 5e-13)
             end
-            !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
+            order_holds(r, expected)
         catch
             false
         end
@@ -94,7 +99,7 @@ function broken_order_rate(method, tsteps, expected; label)
                     estimate_convergence_order(build, method, tsteps;
                         reference = reference, errormetric = emq_truncated, plateau = 5e-13)
                 end
-                !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
+                order_holds(r, expected)
             catch
                 false
             end
@@ -119,6 +124,14 @@ function ref_ho(prob)
         timespan = (0.0, T_ho), timestep = timestep(prob)))
 end
 emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimestep(sol))
+
+@testset "An order estimate with a truncated run gives no order" begin
+    @test order_holds((errs = [4e-3, 1e-3], order = 2.0), 2)
+    @test !order_holds((errs = [4e-3, 1e-3], order = 1.5), 2)
+    # one run cut short, and an order within the tolerance of `expected`, the order 1.82 of the
+    # truncated sweep of `HPARKLobattoIIIAIIIB(2)`
+    @test !order_holds((errs = [NaN, 1.0, 0.25], order = 1.82), 2)
+end
 
 @testset "SPARK convergence" begin
     @testset "SLRK (LDAE)" begin
