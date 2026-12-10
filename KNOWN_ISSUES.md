@@ -120,19 +120,20 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - evidence: The entry above is one case of a general gap, and the `Known-broken cases remain` entry below
   already names the class — the *marginally* singular methods "which converge or zero-pivot depending
   on rounding, so that no single assertion is reliable for them". What makes them unassertable is
-  that nothing on the path distinguishes rank deficiency from a hard problem. SimpleSolvers' `LU`
-  linear solver raises `SingularException` only on an exact zero pivot; a pivot of 1E-17 is accepted,
-  and the Newton direction that comes back out of it is arbitrary in magnitude and direction. The
-  integrator sees a solve that stalls, not a matrix that has no rank, and the two call for opposite
-  responses.
+  that nothing on the path distinguishes rank deficiency from a hard problem. The
+  `LUFactorization` of GeometricSolvers' `Newton()` reports `SINGULAR` only on an exact zero
+  pivot; a pivot of 1E-17 is accepted, and the Newton direction that comes back out of it is
+  arbitrary in magnitude and direction. The integrator sees a step that stalls or turns
+  non-finite, not a matrix that has no rank, and the two call for opposite responses.
 
-  A rank-revealing factorization, or simply a pivot-magnitude threshold relative to `σmax`, would
-  make the outcome deterministic and let a caller distinguish "this method is degenerate here" from
-  "this step is hard". Both belong in SimpleSolvers rather than here, and neither is a compat-bump
-  change. Until then the SPARK suite asserts a rate over 50 perturbed starts for the cases whose
-  outcome depends on rounding: `VSPARK(SPARKLobattoIIIBIIIA(2))` (the entry above),
-  `VSPARK(SPARKLobABD(3))`, and the order of `SPARKLobattoIIIBIIIA(2)`, ≈ 2 from 1 of 50 starts there and from q₀ on an x86
-  CI runner. This package cannot tell a caller which outcome it got.
+  A rank-revealing factorization would make the outcome deterministic and let a caller
+  distinguish "this method is degenerate here" from "this step is hard". GeometricSolvers'
+  `SVDFactorization` is one, and only `VSPARK` solves with it by default (K45). The SPARK suite
+  asserts a rate over 50 perturbed starts for the cases whose outcome depends on rounding:
+  `VSPARK(SPARKLobattoIIIBIIIA(2))` (the entry above), `VSPARK(SPARKLobABD(3))`, and the order of
+  `SPARKLobattoIIIBIIIA(2)`, ≈ 2 from 1 of 50 starts there and from q₀ on an x86 CI runner. The
+  `retcode` of a run tells a caller whether the run ended early, not whether a `Success` came out
+  of a rank-deficient matrix.
 
   The outcomes of `VSPARK(SPARKLobABD(3))` over the 50 starts depend on the solver. With
   SimpleSolvers 0.14's Newton and its backtracking line search, 88 % give an error below 8E-6,
@@ -618,7 +619,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `test/integrators/galerkin_integrators_tests.jl` (on `HarmonicOscillator.iodeproblem()` and
   on the coupled oscillator) give 36 `STALLED` steps, 8 to 10 per run, and no other failure;
   the warned residual norms are 2.6e-15 to 5.0e-14 (GeometricSolvers 0.1.6, aarch64, Julia
-  1.13). At GeometricIntegratorsBase's earlier default `f_reltol = √eps` they gave none. The
+  1.13). With `f_reltol = √eps` they give none. The
   accuracy bounds of the file hold. The residual floor of these steps lies above the sized
   default `f_abstol`, as for HPI in K44; a `default_options` for the Galerkin methods with a
   larger `f_abstol` is a candidate fix.

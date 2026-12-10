@@ -440,11 +440,10 @@ accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
     @test step_status(idae, VSPARK(SPARKGLRK(2))).code == GeometricSolvers.MAXITERS
     @test step_status(idae, VSPARK(SPARKLobattoIIIAIIIB(2))).code ==
           GeometricSolvers.SUCCESS
-    # With SimpleSolvers, SPARKLobABC(2) stalled at the residual floor and SPARKLobABD(2)
-    # converged to an order-deficient answer (meas 0.06) — both marginal, so kept as
-    # @test_broken. With VSPARK's default of GeometricSolvers 0.1.6, SPARKLobABC(2) ends with
-    # `ReturnCode.Success` at an error of 5.0E-4, and SPARKLobABD(2) ends with
-    # `ReturnCode.Stalled` at 9.5E-2, after 9 warnings (aarch64, Julia 1.13).
+    # Singular stage systems at s = 2, both marginal, so kept as @test_broken. With VSPARK's
+    # default solver, SPARKLobABC(2) ends with `ReturnCode.Success` at an error of 5.0E-4, and
+    # SPARKLobABD(2) ends with `ReturnCode.Stalled` at 9.5E-2, after one `STALLED` step, at
+    # n = 2 (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
     @test_broken relative_maximum_error(  # issue #245
         integrate(idae, VSPARK(SPARKLobABC(2))).q,
         ref.q) < 1E-6
