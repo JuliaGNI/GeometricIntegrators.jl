@@ -2,6 +2,7 @@ using GeometricIntegrators
 using GeometricIntegrators.SPARK
 using GeometricProblems.LotkaVolterra2d
 using LinearAlgebra
+using Logging
 using RungeKutta
 import GeometricIntegratorsBase
 using Test
@@ -362,17 +363,12 @@ accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
     sol = integrate(idae, VSPARK(SPARKLobABC(4)))
     @test relative_maximum_error(sol.q, ref.q) < 1E-14
 
-    # order-reduced vs s=4. With SimpleSolvers' Newton and its backtracking line search, 88 %
-    # of the 50 starts of `errors_over_starts` gave an error below 8E-6, 10 % a singular stage
-    # system and 2 % 0.127, on aarch64 with Julia 1.12 and 1.13
-    # (`scripts/spark_rounding_sweep.jl`). With GeometricSolvers' `Newton()` and its LU
-    # factorisation, every one of the 50 starts ended the run with `ReturnCode.Unstable` (at q₀
-    # in the first step, with `NONFINITE` after 38 iterations and a residual norm of 4.2E8).
-    # With VSPARK's default, `Newton(; linsolve = SVDFactorization())`, every one of the 50
-    # starts gives 3.9E-6 with no warning (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
-    # first assertion counts a run that ends on a singular or non-finite step as an accepted
-    # outcome, as for `SPARKLobattoIIIBIIIA(2)` below; the bound of 8E-6 on an answer is the one
-    # measured with SimpleSolvers.
+    # order-reduced vs s=4. With VSPARK's default, `Newton(; linsolve = SVDFactorization())`,
+    # every one of the 50 starts of `errors_over_starts` gives 3.9E-6 with no warning
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13), and the bound of 8E-6 is about twice that
+    # error. The first assertion counts a run that ends on a singular or non-finite step as an
+    # accepted outcome, as for `SPARKLobattoIIIBIIIA(2)` below. K7 records the outcomes under
+    # other solvers.
     outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)))
     @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
     @test count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4
@@ -413,25 +409,22 @@ accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
     #
     # Whether the factorisation lands on an exact zero pivot, on one of ~1E-17 or on a usable
     # one is a rounding accident, which a start a few ULPs away or another CPU changes. With
-    # SimpleSolvers, 68 % of the 50 starts of `errors_over_starts` gave an error below 1E-6,
-    # 22 % a singular stage system and 10 % errors up to 3.1E-3, on aarch64 with Julia 1.12
-    # and 1.13 (`scripts/spark_rounding_sweep.jl`), and a CI runner gave 5.8E-4 at q₀. With
-    # GeometricSolvers' `Newton()` and its LU factorisation, 29 of the 50 starts gave 8.7E-7 to
-    # 8.9E-7 and 21 ended the run with `ReturnCode.Unstable`; with VSPARK's default, whose
-    # linear solve is an SVD, all 50 give 8.9E-7 (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
-    # So the test asserts the rate of the two accepted outcomes, the answer and the mechanism.
+    # GeometricSolvers' `Newton()` and its LU factorisation, 29 of the 50 starts of
+    # `errors_over_starts` give 8.7E-7 to 8.9E-7 and 21 end the run with `ReturnCode.Unstable`;
+    # with VSPARK's default, whose linear solve is an SVD, all 50 give 8.9E-7
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13). So the test asserts the rate of the two
+    # accepted outcomes, the answer and the mechanism.
     #
     # The margin is half of the starts. Because the stage system is numerically singular
-    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU; with SimpleSolvers it was
-    # 45 of 50 on aarch64, 34 of 50 on an Ubuntu and a Windows CI runner and at least 38 of 50
-    # on another x86 one.
+    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU. K6 records the rates under
+    # other solvers and CPUs.
     outcomes = errors_over_starts(VSPARK(SPARKLobattoIIIBIIIA(2)))
     @test count(accepted(1E-6), outcomes) ≥ length(outcomes) / 2
 
     # --- known-broken (see docs/src/audit.md) --- assert the mechanism per case.
 
     # Singular stage system at s=2 (the coinciding tableau pair). With an LU factorisation the
-    # first step gave `SINGULAR` for SPARKGLRK(1) and SPARKLobattoIIIAIIIB(2) and `NONFINITE`
+    # first step gives `SINGULAR` for SPARKGLRK(1) and SPARKLobattoIIIAIIIB(2) and `NONFINITE`
     # for SPARKGLRK(2). VSPARK's default solves by SVD, at the numerical rank: SPARKGLRK(1) and
     # SPARKGLRK(2) stop at `MAXITERS` after 100 iterations with residual norms of 1.1E-7 and
     # 3.2E-8, and SPARKLobattoIIIAIIIB(2) converges with `SUCCESS` in 2 iterations to 6.4E-16
@@ -797,6 +790,18 @@ end
         @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIIBA(s)))
         @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIID(s)))
         @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIIE(s)))
+    end
+
+    # TableauHSPARKLobattoIIIAB(2) ends the run at its first step, at the default options and
+    # at one Newton iteration: the status `SINGULAR`, the return code
+    # `InternalLinearSolveFailed` and one warning, which names the time step n = 1.
+    for kw in ((;), (max_iterations = 1,))
+        record = Vector{GeometricSolvers.SolverStatus{Float64}}(undef, nt)
+        sol = @test_logs (:warn,
+            r"^Nonlinear solver failed at timestep n=1: GeometricSolvers returned SINGULAR") min_level=Logging.Warn integrate(
+            hdae, TableauHSPARKLobattoIIIAB(2); record = record, kw...)
+        @test sol.retcode === ReturnCode.InternalLinearSolveFailed
+        @test record[1].code == GeometricSolvers.SINGULAR
     end
 end
 

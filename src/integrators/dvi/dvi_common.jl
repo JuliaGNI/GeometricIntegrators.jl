@@ -18,7 +18,7 @@ equal size: the first `D÷2` components carry the update rule, the second `D÷2`
 determined by the constraint `p = ϑ(q)`. For odd `D` there is no such splitting;
 the `div(D, 2)` bounds in the residuals then drop equations — for `D = 1` the
 update rules are lost entirely — and the nonlinear system degenerates. Without
-this check the methods fail with a `SingularException` instead of a useful message.
+this check the methods fail on the singular system instead of with a useful message.
 """
 function check_dvi_dimension(D)
     iseven(D) || throw(ArgumentError(

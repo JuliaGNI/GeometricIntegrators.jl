@@ -35,8 +35,8 @@ remain a gap.
   applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.
 * **Known issues closed by the move:** K1 (the status of a step is now acted on by the loop of
   GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
-  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (no `initsolver` override
-  of this package remains for a test to walk).
+  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (`linear_solver_defaults`
+  and the test that walked its `initsolver` overrides are gone).
 * **Bounds:** GeometricSolvers 0.1.5 is a dependency, GeometricIntegratorsBase is
   `"0.7.5, 0.8"` and resolves from its `main` through a `[sources]` entry until its 0.8
   release, at the commit whose `default_options` sets `f_reltol = 0`, and the floor is Julia

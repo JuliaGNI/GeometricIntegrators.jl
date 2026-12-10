@@ -91,7 +91,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   asks for — but the stall is a symptom. The stage system is **numerically singular**: cond ≈ 5.6E16, σmin = 5.7E-17
   against σmax = 3.2, with σmin an order below the `n·eps·σmax ≈ 1.8E-14` at which a 26×26 system
   stops having a numerical rank. That is the same matrix, to within a factor of 1.5 in σmin, as the
-  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings, whose first step gave `SINGULAR` and
+  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings, whose first step gives `SINGULAR` and
   `NONFINITE` with an LU factorisation; with the SVD solve of VSPARK's default solver it gives
   `SUCCESS` and `MAXITERS`, which the suite asserts (K45).
 
@@ -625,3 +625,33 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   larger `f_abstol` is a candidate fix.
 - kind: defect
 - found: 2026-12-09
+
+### K47 · `VPRKpTableau` loses accuracy on its design problem under GeometricSolvers' `Newton()`
+
+- location: `src/integrators/vi/vprk_ptableau.jl:241`
+- evidence: on `LotkaVolterra2d.iodeproblem([1.0, 1.0])` with the parameters
+  `(a₁ = 1, a₂ = 1, b₁ = -1, b₂ = -2)`, Δt = 0.01 and 10 steps, `VPRKpTableau(3)` ends
+  `Unstable` and `VPRKpTableau(6)` ends `MaxIters` at the error 1.79E-11 against `Gauss(8)`,
+  where SimpleSolvers 0.14 gives 1.13E-10 and 6.66E-16 (for s = 3 it accepts a stalled iterate);
+  s = 4 and 5 succeed at 8.9E-16 and 6.7E-16. On `Pendulum.iodeproblem()` with Δt = 0.1,
+  `VPRKpTableau(4)` ends `InternalLinearSolveFailed` at the first step (GeometricSolvers 0.1.6,
+  aarch64, Julia 1.13). No measured solver restores every case: with
+  `linsolve = SVDFactorization()`, s = 6 and the pendulum succeed, s = 3 stays `Unstable` and
+  the order of s = 5 is 6.12 against 9.23; `Backtracking()`, `max_iterations = 1000` and a QR
+  factorisation do not restore all either. The cause is the conditioning of the stage system
+  (K41, issue #299). `test/integrators/step_outcome_tests.jl` asserts the converging run of
+  s = 4.
+- kind: defect
+- found: 2026-12-10; the same conditioning as K41
+
+### K48 · PMVI has no `solversize` method, so its default `f_abstol` sits below its residual floor
+
+- location: `test/verification/variational_convergence_tests.jl:41`
+- evidence: `PMVImidpoint` and `PMVItrapezoidal` take GeometricIntegratorsBase's sized default
+  `f_abstol`, whose floor is 8 eps ≈ 1.78E-15. At the file's `f_abstol = 4e-15` they give
+  `STALLED` steps under GeometricSolvers 0.1.6, the first ones at n = 26 (residual norm
+  4.37E-15) and at n = 14 (4.15E-15), so the `@test_nowarn` of the file fails; at 6e-15 or
+  8e-15 they give none and the order stays 2.0. Raising the two `integrate_options` to
+  `f_abstol = 8e-15`, as for HPI in K44, is the candidate fix.
+- kind: defect
+- found: 2026-12-10

@@ -51,9 +51,9 @@ end
 # `NONFINITE` step ends the run with the trajectory truncated there — so the deficiency
 # arrives as a nonsensical convergence order rather than as a throw, and is recorded broken
 # either way. A run that ends with `ReturnCode.Unstable` or `ReturnCode.InternalLinearSolveFailed`
-# has the error `NaN`, and an order from a sweep with such a run is no estimate: two truncated
-# runs of `HPARKLobattoIIIAIIIB(2)`, ended `Unstable` after 4 of 10 and 3 of 20 steps with the
-# errors 3.53 and 1.0, gave the order 1.82 (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
+# has the error `NaN`, and an order from a sweep with such a run is no estimate: two runs of
+# `HPARKLobattoIIIAIIIB(2)` end `Unstable` after 4 of 10 and 3 of 20 steps, and their errors
+# 3.53 and 1.0 give the order 1.82 (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
 # measurement runs under a `NullLogger`, because these (correct) warnings fire from the
 # diverging methods below.
 function emq_truncated(sol, ref)
@@ -63,7 +63,7 @@ end
 
 # An order estimate `r` gives `expected` only where every run of its sweep reached its end: a
 # sweep with a truncated run can still fit an order near `expected`, as the two runs of
-# `HPARKLobattoIIIAIIIB(2)` above did.
+# `HPARKLobattoIIIAIIIB(2)` above do.
 order_holds(r, expected) = !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
 
 function broken_order(builder, method, tsteps, expected; label)

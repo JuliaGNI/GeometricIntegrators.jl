@@ -11,22 +11,15 @@ import GeometricSolvers
 
 const GS = GeometricSolvers
 
-# The run of `f`, and the time steps that the warnings of the integration loop name. Other
-# warnings, such as those of the Hermite extrapolation, name no time step and are skipped.
-function warned_steps(f)
-    logger = Test.TestLogger(min_level = Logging.Warn)
-    result = with_logger(f, logger)
-    found = [match(r"timestep n=(\d+)", string(r.message))
-             for r in logger.logs if r.level == Logging.Warn]
-    return result, [parse(Int, m[1]) for m in found if m !== nothing]
-end
-
-# the first warning of the run, or the empty string
-function first_warning(f)
+# The run of `f`, the message of each of its warnings, and the time step that each message
+# names, `nothing` for a message that names none. Only the integration loop warns in these
+# runs, so a warning of a step site of its own shows as an extra entry.
+function warnings(f)
     logger = Test.TestLogger(min_level = Logging.Warn)
     result = with_logger(f, logger)
     msgs = [string(r.message) for r in logger.logs if r.level == Logging.Warn]
-    return result, isempty(msgs) ? "" : first(msgs)
+    found = [match(r"timestep n=(\d+)", msg) for msg in msgs]
+    return result, msgs, [m === nothing ? nothing : parse(Int, m[1]) for m in found]
 end
 
 # one Newton iteration and no tolerance: every step of a nonlinear problem stops at MAXITERS
@@ -75,21 +68,23 @@ Dₐϕ(d, q̄, q, a, Δt) = d .= 0
         ("VPRKpTableau(4)", pendulum_iode, VPRKpTableau(4)),
         ("SPARKGLRK(2)", pendulum_idae, SPARKGLRK(2)))
         @testset "$name" begin
-            sol, steps = warned_steps(() -> integrate(prob, method; nonconv...))
+            sol, _, steps = warnings(() -> integrate(prob, method; nonconv...))
             @test sol.retcode === ReturnCode.MaxIters
             @test steps == [1, 2, 4, 8]
         end
     end
 
     # a step of these methods converges in one iteration from some starts, so the loop counts
-    # fewer failures than steps; the first step fails and is warned
+    # fewer failures than steps; the first step fails and is warned, and every warning is the
+    # loop's
     for (name, prob, method) in (
         ("DVIA", lotka_volterra_lode, DVIA()),
         ("HPImidpoint", oscillator_lode, HPImidpoint(ϕ, D₁ϕ, D₂ϕ, Dₐϕ, Float64[])))
         @testset "$name" begin
-            sol, steps = warned_steps(() -> integrate(prob, method; nonconv...))
+            sol, _, steps = warnings(() -> integrate(prob, method; nonconv...))
             @test sol.retcode !== ReturnCode.Success
             @test first(steps) == 1
+            @test all(!isnothing, steps)
         end
     end
 end
@@ -109,21 +104,35 @@ end
         ("HPImidpoint", oscillator_lode, HPImidpoint(ϕ, D₁ϕ, D₂ϕ, Dₐϕ, Float64[])),
         ("SPARKGLRK(2)", pendulum_idae, SPARKGLRK(2)))
         @testset "$name" begin
-            sol, steps = warned_steps(() -> integrate(prob, method))
+            sol, msgs, _ = warnings(() -> integrate(prob, method))
             @test sol.retcode === ReturnCode.Success
-            @test isempty(steps)
+            @test isempty(msgs)
             @test sol.q[end] != sol.q[0]
         end
+    end
+
+    # VPRKpTableau(4) converges on its Lotka–Volterra problem at Δt = 0.01, and its error against
+    # Gauss(8) is 8.9E-16 under GeometricSolvers 0.1.6. KNOWN_ISSUES K47 records the runs of
+    # VPRKpTableau that fail.
+    @testset "VPRKpTableau(4), Lotka–Volterra" begin
+        lv = (timespan = (0.0, 0.1), timestep = 0.01,
+            parameters = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0))
+        iode = LotkaVolterra2d.iodeproblem([1.0, 1.0]; lv...)
+        ode = LotkaVolterra2d.odeproblem([1.0, 1.0]; lv...)
+        sol, msgs, _ = warnings(() -> integrate(iode, VPRKpTableau(4)))
+        @test sol.retcode === ReturnCode.Success
+        @test isempty(msgs)
+        @test relative_maximum_error(sol.q, integrate(ode, Gauss(8)).q) < 1E-15
     end
 end
 
 @testset "$(rpad("A NaN in the vector field ends the run with Unstable",80))" begin
     fnan = ODEProblem((v, t, q, params) -> (v .= t > 0.22 ? NaN : -q[1]), (0.0, 0.5), 0.1, [1.0])
-    sol, steps = warned_steps(() -> integrate(fnan, Gauss(1)))
+    sol, msgs, steps = warnings(() -> integrate(fnan, Gauss(1)))
     @test sol.retcode === ReturnCode.Unstable
     @test steps == [3]
-    _, msg = first_warning(() -> integrate(fnan, Gauss(1)))
-    @test startswith(msg, "Nonlinear solver failed at timestep n=3: GeometricSolvers returned NONFINITE")
+    @test startswith(first(msgs),
+        "Nonlinear solver failed at timestep n=3: GeometricSolvers returned NONFINITE")
 end
 
 @testset "$(rpad("A Float32 run keeps its precision",80))" begin
