@@ -105,7 +105,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   give 8.7E-7 to 8.9E-7 and 21 end the run with `ReturnCode.Unstable`; with VSPARK's default,
   `Newton(; linsolve = SVDFactorization())`, all 50 give 8.9E-7 (aarch64, Julia 1.13). The test
   asserts
-  that at least half of these starts give one of the first two outcomes. What stays open is the
+  that at least half of these starts give one of the first two outcomes. The margin follows the
+  CPU: with SimpleSolvers 0.14, 45 of the 50 starts give one of them on aarch64, 34 of 50 on an
+  Ubuntu and a Windows CI runner, and at least 38 of 50 on another x86 one. What stays open is the
   method: `s = 2` is audit finding S8, degenerate at the
   lowest stage count, and the answer it sometimes returns is one produced by a Newton direction
   solved out of a rank-deficient matrix. It should not be treated as a supported configuration.
