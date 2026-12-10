@@ -32,7 +32,7 @@ Dₐϕ(d, q̄, q, a, Δt) = (d .= 0)
 @testset "Hamilton-Pontryagin convergence" begin
     # The HP integrators relax the solver residual tolerance to f_abstol = 8e-15. HPI has no
     # solversize method, so GeometricIntegratorsBase's default f_abstol is 8eps ≈ 1.78e-15
-    # (KNOWN_ISSUES K42). Under GeometricSolvers 0.1.6 the residual floor of a step grows like
+    # (KNOWN_ISSUES K44). Under GeometricSolvers 0.1.6 the residual floor of a step grows like
     # 1/Δt: 2.5e-16 at Δt = 1/10, 4.4e-15 at 1/160 and 8.8e-15 at 1/320. At f_abstol = 4e-15
     # the finest step, Δt = 1/160, stalls (18 midpoint and 15 trapezoidal STALLED steps); at
     # 8e-15, no step warns (aarch64, Julia 1.13). @test_nowarn is the tripwire: a converged

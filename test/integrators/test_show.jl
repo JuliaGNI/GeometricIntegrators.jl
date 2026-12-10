@@ -210,7 +210,9 @@ end
 
     # the projected integrators: `show` commented out in
     # src/projections/{midpoint,standard,symmetric}_projection.jl
-    test_show_default(GeometricIntegrator(iode, VPRKpInternal(Gauss(1))))
+    # not ported, so nothing to show (K5); projections_vprk_tests.jl asserts the message
+    # ast-grep-ignore: test-throws-bare-type
+    @test_throws ArgumentError VPRKpInternal(Gauss(1))
     test_show_default(GeometricIntegrator(iode, VPRKpMidpoint(Gauss(1))))
     test_show_default(GeometricIntegrator(ldae, VPRKpSecondary(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpStandard(Gauss(1))))

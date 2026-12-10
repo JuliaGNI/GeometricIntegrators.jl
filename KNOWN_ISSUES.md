@@ -69,11 +69,13 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K5 · `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary` do not run
 
 - location: `src/integrators/vi/vprk_projected.jl`
-- evidence: The three wrappers are exported and build a `ProjectedMethod` of
-  `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`, but none of these
-  has an `initial_guess!` method for its state layout, so `integrate` throws a `MethodError` of
-  `initial_guess!`. `VPRKpInternal` and `VPRKpSecondary` appear in
-  `test/integrators/test_show.jl`, which never solves. The tests of all three are commented out in
+- evidence: None of `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`
+  has an `initial_guess!` method for its state layout. `VPRKpInternal` and `VPRKpLegendre` are
+  exported, but every call throws an `ArgumentError` at construction that names this issue and
+  release `v0.11.4`, before it reads its arguments. `VPRKpSecondary` is exported and builds a
+  `ProjectedMethod` of `SecondaryProjection`, and `integrate` throws a `MethodError` of
+  `initial_guess!`. `VPRKpSecondary` appears in `test/integrators/test_show.jl`, which never
+  solves. The tests of all three are commented out in
   `test/projections/projections_vprk_tests.jl`, in the testsets "VPRK integrators with internal
   projection", "VPRK integrators with projection on secondary constraint" and "VPRK integrators
   with Legendre projection". The reference implementation is that of release `v0.11.4`, in
@@ -541,20 +543,17 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-06
 
-### K42 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
+### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
 
-- location: `src/integrators/hpi/hpi_common.jl:6`
-- evidence: `GeometricIntegratorsBase.default_options(HPImidpoint(…), problem)` returns
-  `f_abstol = 1.7763568394002505e-15`, the floor 8 eps of GeometricIntegratorsBase's sized
-  default. Under GeometricSolvers 0.1.6 the residual floor of an HPI step grows like 1/Δt: 2.5e-16
-  at Δt = 1/10, 4.4e-15 at 1/160 and 8.8e-15 at 1/320 on the harmonic oscillator of
-  `test/verification/hpi_convergence_tests.jl`, so the floor exceeds the default once Δt is below
-  about 1/70. At
-  `f_abstol = 4e-15`, Δt = 1/160 gives 18 `STALLED` steps for `HPImidpoint` and 15 for
-  `HPItrapezoidal`; the test passes `f_abstol = 8e-15`. A `default_options(::HPIMethod, …)` with
-  an `f_abstol` proportional to eps/Δt is the candidate fix.
-- kind: defect
-- found: 2026-12-08
+- location: `test/projections/projections_vprk_tests.jl:241`
+- evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
+  `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
+  No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
+  keyword argument, so the suite does not check that such a call throws the same
+  `ArgumentError`.
+- kind: missing test
+- found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
+  the testset names these three arguments
 
 ### K43 · DIRK, DEL, PGLRK and the three projections fail on GeometricIntegratorsBase 0.8
 
@@ -570,3 +569,18 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
   leaves to later parts
+
+### K44 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
+
+- location: `src/integrators/hpi/hpi_common.jl:6`
+- evidence: `GeometricIntegratorsBase.default_options(HPImidpoint(…), problem)` returns
+  `f_abstol = 1.7763568394002505e-15`, the floor 8 eps of GeometricIntegratorsBase's sized
+  default. Under GeometricSolvers 0.1.6 the residual floor of an HPI step grows like 1/Δt: 2.5e-16
+  at Δt = 1/10, 4.4e-15 at 1/160 and 8.8e-15 at 1/320 on the harmonic oscillator of
+  `test/verification/hpi_convergence_tests.jl`, so the floor exceeds the default once Δt is below
+  about 1/70. At
+  `f_abstol = 4e-15`, Δt = 1/160 gives 18 `STALLED` steps for `HPImidpoint` and 15 for
+  `HPItrapezoidal`; the test passes `f_abstol = 8e-15`. A `default_options(::HPIMethod, …)` with
+  an `f_abstol` proportional to eps/Δt is the candidate fix.
+- kind: defect
+- found: 2026-12-08
