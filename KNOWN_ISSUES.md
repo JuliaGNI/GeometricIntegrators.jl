@@ -567,12 +567,17 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - location: `src/integrators/rk/integrators_dirk.jl:207`
 - evidence: their step sites still call `check_solver_status` or `solverstate`, which
   GeometricIntegratorsBase 0.8 does not define, and the projections type their solver by
-  SimpleSolvers. On this branch `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
+  SimpleSolvers. So `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
   ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and
   `integrate(HarmonicOscillator.iodeproblem(), MidpointProjection(VPRKGauss(2)))` throws a
-  `MethodError` of `ProjectionIntegrator`. The step sites of DIRK, DEL and the projections move in
-  the next part of the port, and PGLRK's step with its root finder in the part after it; their
-  test files fail until then.
+  `MethodError` of `ProjectionIntegrator`. DIRK fails before its step:
+  `integrate(HarmonicOscillator.odeproblem(), Crouzeix())` throws
+  `ArgumentError: DIRK does not support problems of type ODE.`, because the `initsolver` of
+  GeometricIntegratorsBase finds no single `nlsolution` in DIRK's per-stage caches, and DIRK's
+  own `initsolver` (`integrators_dirk.jl:54`) takes a SimpleSolvers `Newton`, which an integrator
+  refuses, and calls `default_linesearch`, which GeometricIntegratorsBase 0.8 does not define.
+  The step sites of DIRK, DEL and the projections move in the next part of the port, and
+  PGLRK's step with its root finder in the part after it; their test files fail until then.
 - kind: defect
 - found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
   leaves to later parts
