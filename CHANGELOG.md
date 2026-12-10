@@ -122,7 +122,7 @@ remain a gap.
   itself; code that names `GeometricIntegrators.Simulations` or `Simulations` breaks.
   ProgressMeter leaves `[deps]` and `[compat]` of `Project.toml`: no code of the package used it,
   and the module's `using ProgressMeter` line was the only thing that loaded it. The test file
-  of the module, `test/simulations/simulations_tests.jl` in 0.20.0, and its group go too, since
+  of the module, `test/simulations/simulations_tests.jl` in 0.20.0, and its testset go too, since
   it held no active test, which closes known issue KI-4;
   `test/integrators/ensemble_integrators_tests.jl` tests the ensemble path. The docs page of the
   module, which no page list included, goes with it.
