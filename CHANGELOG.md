@@ -119,6 +119,16 @@ remain a gap.
   release that runs these integrators. Both names stay exported and documented. The
   `(method::VPRKMethod)` methods of both are gone, so each has one method, `(args...; kwargs...)`.
 
+* **Breaking for a minor release: the empty module `GeometricIntegrators.Simulations` and the
+  dependency ProgressMeter are removed.** The module defined and exported no name, so
+  `using GeometricIntegrators` still brings every name it brought before except `Simulations`
+  itself; code that names `GeometricIntegrators.Simulations` or `Simulations` breaks.
+  ProgressMeter leaves `[deps]` and `[compat]` of `Project.toml`: no code of the package used it,
+  and the module's `using ProgressMeter` line was the only thing that loaded it. The test file
+  `test/Simulations.jl` and its group go too, since it held no active test, which closes known
+  issue KI-4; `test/integrators/ensemble_integrators_tests.jl` tests the ensemble path. The docs
+  page of the module, which no page list included, goes with it.
+
 ### Fixes
 
 * **`integrate` of a `Float32` IODE or LODE returns a `Float32` solution with the `VPRK`
