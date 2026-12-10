@@ -90,7 +90,6 @@ makedocs(
             "Problems" => "modules/problems.md",
             "Projections" => "modules/projections.md",
             "Runge-Kutta Tableaus" => "modules/rungekutta.md",
-            # "Simulations"         => "modules/simulations.md",
             "Solutions" => "modules/solutions.md",
             "SPARK Methods" => "modules/spark.md"
         ],
