@@ -361,18 +361,18 @@ end
     # order-reduced vs s=4. With SimpleSolvers' Newton and its backtracking line search, 88 %
     # of the 50 starts of `errors_over_starts` gave an error below 8E-6, 10 % a singular stage
     # system and 2 % 0.127, on aarch64 with Julia 1.12 and 1.13
-    # (`scripts/spark_rounding_sweep.jl`). With GeometricSolvers' default `Newton()`, every one
-    # of the 50 starts ends the run with `ReturnCode.Unstable` (at q₀ in the first step, with
-    # `NONFINITE` after 38 iterations and a residual norm of 4.2E8); with
-    # `Newton(; globalization = Backtracking())`, 4 of 50 give 3.9E-6 and the others end with
-    # `MAXITERS`, `LINESEARCH_FAILED` or `STALLED` (GeometricSolvers 0.1.6, aarch64, Julia
-    # 1.13). The first assertion counts a run that ends on a singular or non-finite step as an
-    # accepted outcome, as for `SPARKLobattoIIIBIIIA(2)` below; the bound of 8E-6 on an answer is
-    # the one measured with SimpleSolvers, and the rate of answers alone stays broken.
+    # (`scripts/spark_rounding_sweep.jl`). With GeometricSolvers' `Newton()` and its LU
+    # factorisation, every one of the 50 starts ended the run with `ReturnCode.Unstable` (at q₀
+    # in the first step, with `NONFINITE` after 38 iterations and a residual norm of 4.2E8).
+    # With VSPARK's default, `Newton(; linsolve = SVDFactorization())`, every one of the 50
+    # starts gives 3.9E-6 with no warning (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
+    # first assertion counts a run that ends on a singular or non-finite step as an accepted
+    # outcome, as for `SPARKLobattoIIIBIIIA(2)` below; the bound of 8E-6 on an answer is the one
+    # measured with SimpleSolvers.
     outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)))
     @test count(x -> x === :singular || (x isa Float64 && x < 8E-6), outcomes) ≥
           3 * length(outcomes) / 4
-    @test_broken count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4  # issue #245
+    @test count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4
 
     # converges to 5.2E-12. Its residual floor is ~3e-15, the highest of the SPARK family,
     # but so is its solversize (48), so the sized default f_abstol ≈ 1.1e-14 still clears it
@@ -408,9 +408,10 @@ end
     # SimpleSolvers, 68 % of the 50 starts of `errors_over_starts` gave an error below 1E-6,
     # 22 % a singular stage system and 10 % errors up to 3.1E-3, on aarch64 with Julia 1.12
     # and 1.13 (`scripts/spark_rounding_sweep.jl`), and a CI runner gave 5.8E-4 at q₀. With
-    # GeometricSolvers' `Newton()`, 29 of the 50 starts give 8.7E-7 to 8.9E-7 and 21 end the
-    # run with `ReturnCode.Unstable` (GeometricSolvers 0.1.6, aarch64, Julia 1.13). So the test
-    # asserts the rate of the two accepted outcomes, the answer and the mechanism.
+    # GeometricSolvers' `Newton()` and its LU factorisation, 29 of the 50 starts gave 8.7E-7 to
+    # 8.9E-7 and 21 ended the run with `ReturnCode.Unstable`; with VSPARK's default, whose
+    # linear solve is an SVD, all 50 give 8.9E-7 (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+    # So the test asserts the rate of the two accepted outcomes, the answer and the mechanism.
     #
     # The margin is half of the starts. Because the stage system is numerically singular
     # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU; with SimpleSolvers it was
@@ -422,16 +423,21 @@ end
 
     # --- known-broken (see docs/src/audit.md) --- assert the mechanism per case.
 
-    # Singular stage system at s=2 (the coinciding tableau pair). The first step gives
-    # `SINGULAR` for SPARKGLRK(1) and SPARKLobattoIIIAIIIB(2) and `NONFINITE` for SPARKGLRK(2)
+    # Singular stage system at s=2 (the coinciding tableau pair). With an LU factorisation the
+    # first step gave `SINGULAR` for SPARKGLRK(1) and SPARKLobattoIIIAIIIB(2) and `NONFINITE`
+    # for SPARKGLRK(2). VSPARK's default solves by SVD, at the numerical rank: SPARKGLRK(1) and
+    # SPARKGLRK(2) stop at `MAXITERS` after 100 iterations with residual norms of 1.1E-7 and
+    # 3.2E-8, and SPARKLobattoIIIAIIIB(2) converges with `SUCCESS` in 2 iterations to 6.4E-16
     # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
-    @test issingular(step_status(idae, VSPARK(SPARKGLRK(1))))
-    @test issingular(step_status(idae, VSPARK(SPARKGLRK(2))))
-    @test issingular(step_status(idae, VSPARK(SPARKLobattoIIIAIIIB(2))))
+    @test step_status(idae, VSPARK(SPARKGLRK(1))).code == GeometricSolvers.MAXITERS
+    @test step_status(idae, VSPARK(SPARKGLRK(2))).code == GeometricSolvers.MAXITERS
+    @test step_status(idae, VSPARK(SPARKLobattoIIIAIIIB(2))).code ==
+          GeometricSolvers.SUCCESS
     # With SimpleSolvers, SPARKLobABC(2) stalled at the residual floor and SPARKLobABD(2)
     # converged to an order-deficient answer (meas 0.06) — both marginal, so kept as
-    # @test_broken. With GeometricSolvers 0.1.6, SPARKLobABC(2) gives `SINGULAR` in the first
-    # step and SPARKLobABD(2) ends the run with `ReturnCode.Unstable` (aarch64, Julia 1.13).
+    # @test_broken. With VSPARK's default of GeometricSolvers 0.1.6, SPARKLobABC(2) ends with
+    # `ReturnCode.Success` at an error of 5.0E-4, and SPARKLobABD(2) ends with
+    # `ReturnCode.Stalled` at 9.5E-2, after 9 warnings (aarch64, Julia 1.13).
     @test_broken relative_maximum_error(  # issue #245
         integrate(idae, VSPARK(SPARKLobABC(2))).q,
         ref.q) < 1E-6

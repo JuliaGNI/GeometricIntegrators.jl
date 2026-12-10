@@ -46,6 +46,14 @@ end
     @test isnewtonlu(solver(GeometricIntegrator(idae, SPARKGLRK(2))))
     @test isnewtonlu(solver(GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2))))
 
+    # VSPARK's stage Jacobian can be rank-deficient (KNOWN_ISSUES K45), so its Newton solves
+    # the linear systems by SVD
+    for method in (VSPARK(SPARKLobattoIIIAIIIB(3)), VSPARK(SPARKGLRK(2)))
+        s = solver(GeometricIntegrator(idae, method))
+        @test s isa GS.NonlinearSolver && s.method isa GS.Newton &&
+              s.method.linsolve isa GS.SVDFactorization
+    end
+
     # an explicit method has no solver
     @test solver(GeometricIntegrator(ode, RK4())) === nothing
 end
@@ -54,7 +62,7 @@ end
     own = [m
            for m in methods(GeometricIntegratorsBase.default_solver)
            if Base.moduleroot(m.module) === GI]
-    @test length(own) == 15
+    @test length(own) == 16
     for m in own
         T = Base.rewrap_unionall(Base.unwrap_unionall(m.sig).parameters[2], m.sig)
         rts = Base.return_types(GeometricIntegratorsBase.default_solver, Tuple{T})

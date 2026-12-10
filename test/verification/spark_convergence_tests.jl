@@ -192,6 +192,11 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
     end
 
     @testset "VSPARK general (IDAE)" begin
+        # Its stage system is singular at s = 2; the SVD solve of VSPARK's default solver
+        # converges at every step, with errors 2.46e-4 to 3.84e-6 and order 2.00
+        # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+        conv(build_idae, VSPARK(SPARKLobattoIIIAIIIB(2)), steps(20, 3),
+            2; label = "VSPARK(SPARKLobattoIIIAIIIB(2))")
         conv(build_idae, VSPARK(SPARKLobattoIIIAIIIB(3)), steps(20, 3),
             4; label = "VSPARK(SPARKLobattoIIIAIIIB(3))")
     end
@@ -274,8 +279,6 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
         # singular stage system at s = 2
         broken_order(build_idae, VSPARK(SPARKLobABC(2)), steps(10, 1),
             2; label = "VSPARK(SPARKLobABC(2))")
-        broken_order(build_idae, VSPARK(SPARKLobattoIIIAIIIB(2)), steps(10, 1),
-            2; label = "VSPARK(SPARKLobattoIIIAIIIB(2))")
 
         # HSPARK-secondary: residual singularity in the ω secondary-constraint block
         broken_order(build_hdae, TableauHSPARKLobattoIIIAB(2), steps(10, 1),
