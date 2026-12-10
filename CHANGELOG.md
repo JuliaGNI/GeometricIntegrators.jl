@@ -20,10 +20,12 @@ remain a gap.
   solve with GeometricSolvers through GeometricIntegratorsBase main.** Their step calls
   `solve_step!(int, sol, params)` and returns its `GeometricSolvers.SolverStatus`, and the
   loop of GeometricIntegratorsBase writes `retcode`, warns at a failed step and ends the run
-  at a `SINGULAR` or `NONFINITE` step; the step no longer warns itself. A singular stage
-  system gives the status `SINGULAR` or `NONFINITE` in place of a `SingularException`. Every
-  `default_solver` of this package returns `GeometricSolvers.Newton()`, whose linear solver
-  is `LUFactorization()`. The SimpleSolvers options `verbosity`, `warn_iterations`,
+  at a `SINGULAR` or `NONFINITE` step; the step no longer warns itself. Under an LU
+  factorisation a singular stage system gives the status `SINGULAR` or `NONFINITE` in place of
+  a `SingularException`. Every `default_solver` of this package returns a
+  `GeometricSolvers.Newton`: `Newton()`, whose linear solver is `LUFactorization()`, and for
+  `VSPARK` `Newton(; linsolve = SVDFactorization())`, because its stage Jacobian can be
+  rank-deficient (K45). The SimpleSolvers options `verbosity`, `warn_iterations`,
   `linear_solver_method` and the others of GeometricIntegratorsBase's list raise its
   `ArgumentError`, which names the replacement, and so does a SimpleSolvers solver passed as
   `solver`. This package does not re-export GeometricSolvers: write
@@ -37,7 +39,8 @@ remain a gap.
   of this package remains for a test to walk).
 * **Bounds:** GeometricSolvers 0.1.5 is a dependency, GeometricIntegratorsBase is
   `"0.7.5, 0.8"` and resolves from its `main` through a `[sources]` entry until its 0.8
-  release, and the floor is Julia 1.13. `docs` is no longer a project of the workspace,
+  release, at the commit whose `default_options` sets `f_reltol = 0`, and the floor is Julia
+  1.13. `docs` is no longer a project of the workspace,
   because Weave 0.10 of the documentation does not resolve together with GeometricSolvers.
 * **Breaking for a minor release: a method that holds a tableau keeps the element type of that
   tableau, and `integrate` throws an `ArgumentError` when the problem has another time type**

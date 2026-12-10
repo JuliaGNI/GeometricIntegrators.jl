@@ -91,8 +91,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   asks for — but the stall is a symptom. The stage system is **numerically singular**: cond ≈ 5.6E16, σmin = 5.7E-17
   against σmax = 3.2, with σmin an order below the `n·eps·σmax ≈ 1.8E-14` at which a 26×26 system
   stops having a numerical rank. That is the same matrix, to within a factor of 1.5 in σmin, as the
-  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings, whose first step the suite asserts
-  `SINGULAR` or `NONFINITE` for.
+  `SPARKLobattoIIIAIIIB(2)` and `SPARKGLRK(2)` siblings, whose first step gave `SINGULAR` and
+  `NONFINITE` with an LU factorisation; with the SVD solve of VSPARK's default solver it gives
+  `SUCCESS` and `MAXITERS`, which the suite asserts (K45).
 
   A plain `@test` on this case therefore reads one platform's luck as a property of the method.
   Whether the factorisation lands on an exact zero pivot, on one of ~1E-17 or on a usable one
@@ -100,8 +101,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   starts that differ from q₀ by up to 24 ULPs in one component, with SimpleSolvers 0.14 on aarch64
   with Julia 1.12 and 1.13, 68 % give an error below 1E-6, 22 % raise `SingularException` and 10 %
   give errors up to 3.1E-3 (`scripts/spark_rounding_sweep.jl`); an x86 CI runner gave 5.8E-4 at
-  q₀. With GeometricSolvers 0.1.6's `Newton()`, 29 of the 50 starts give 8.7E-7 to 8.9E-7 and 21
-  end the run with `ReturnCode.Unstable` (aarch64, Julia 1.13). The test asserts
+  q₀. With GeometricSolvers 0.1.6's `Newton()` and its LU factorisation, 29 of the 50 starts
+  give 8.7E-7 to 8.9E-7 and 21 end the run with `ReturnCode.Unstable`; with VSPARK's default,
+  `Newton(; linsolve = SVDFactorization())`, all 50 give 8.9E-7 (aarch64, Julia 1.13). The test
+  asserts
   that at least half of these starts give one of the first two outcomes. What stays open is the
   method: `s = 2` is audit finding S8, degenerate at the
   lowest stage count, and the answer it sometimes returns is one produced by a Newton direction
@@ -134,12 +137,13 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   The outcomes of `VSPARK(SPARKLobABD(3))` over the 50 starts depend on the solver. With
   SimpleSolvers 0.14's Newton and its backtracking line search, 88 % give an error below 8E-6,
   10 % raise `SingularException` and 2 % give 0.127 (aarch64, Julia 1.12 and 1.13). With
-  GeometricSolvers 0.1.6's default `Newton()`, every start ends the run with
+  GeometricSolvers 0.1.6's `Newton()` and its LU factorisation, every start ends the run with
   `ReturnCode.Unstable`; at q₀ the first step is `NONFINITE` after 38 iterations at a residual
   norm of 4.2E8. With `Newton(; globalization = Backtracking())`, 4 of 50 give 3.9E-6 and the
-  others end with `MAXITERS`, `LINESEARCH_FAILED` or `STALLED` (aarch64, Julia 1.13). The suite
-  asserts the rate of the two accepted outcomes, an answer below 8E-6 or a run that ends on a
-  singular or non-finite step, and keeps the rate of answers alone as `@test_broken`.
+  others end with `MAXITERS`, `LINESEARCH_FAILED` or `STALLED`. With VSPARK's default,
+  `Newton(; linsolve = SVDFactorization())`, all 50 give 3.9E-6 (aarch64, Julia 1.13; K45). The
+  suite asserts the rate of the two accepted outcomes, an answer below 8E-6 or a run that ends on
+  a singular or non-finite step, and the rate of answers alone.
 - kind: upstream
 - found: 2026-08-16
 
@@ -205,7 +209,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K12 · Known-broken cases remain
 
 - location: —
-- evidence: The suite contains 15 `@test_broken` statements, concentrated in SPARK: 7 in
+- evidence: The suite contains 14 `@test_broken` statements, concentrated in SPARK: 6 in
   `test/spark/spark_integrators_tests.jl` and 2 in `test/verification/spark_convergence_tests.jl`,
   with 2 VPRK projection, 1 DGVI, 1 variational, 1 RK and 1 PGLRK/VPRKpTableau making up the rest
   (`git grep -c -E '^[[:space:]]*@test_broken' -- test`). A run reports a different number of broken assertions,
@@ -584,3 +588,39 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   an `f_abstol` proportional to eps/Δt is the candidate fix.
 - kind: defect
 - found: 2026-12-08
+
+### K45 · The stage Jacobian of `VSPARK` is exactly rank-deficient on the degenerate Lotka–Volterra IDAE
+
+- location: `src/spark/integrators_vspark.jl:16`
+- evidence: at the first step of `LotkaVolterra2d.idaeproblem([1.0, 1.0])` with Δt = 0.01, the
+  SVD solve of VSPARK's default solver reports the numerical rank 34 of 38 unknowns for
+  `VSPARK(SPARKLobattoIIIAIIIB(3))`, 32 of 36 for `VSPARK(SPARKLobABD(3))` and 44 of 50 for
+  `VSPARK(SPARKLobattoIIIAIIIB(4))`; `VSPARK(SPARKGLRKLobattoIIIAIIIB(2))` has full rank 30,
+  and on `HarmonicOscillator.idaeproblem()` all four have full rank (GeometricSolvers 0.1.6,
+  aarch64, Julia 1.13). A diagnosis on the integrator of `SPARKLobattoIIIAIIIB(3)` found
+  singular values from 2e-17 to 3e-16 below the next one, 1.5e-2, with null vectors
+  V_i − Λ_i. With an LU factorisation, rounding grows along that null space until the step is
+  `NONFINITE`: `VSPARK(SPARKLobattoIIIAIIIB(3))` ended `Unstable` in
+  `test/verification/spark_convergence_tests.jl`, and `VSPARK(SPARKLobABD(3))` at every one of
+  50 perturbed starts in `test/spark/spark_integrators_tests.jl`. `default_solver(::VSPARK)`
+  therefore returns `Newton(; linsolve = SVDFactorization())`, which converges on these cases;
+  the null space itself stays. On the same problem, `VSPARK(SPARKGLRK(1))` and
+  `VSPARK(SPARKGLRK(2))` stop at `MAXITERS` after 100 iterations in the first step, at
+  residual norms of 1.1e-7 and 3.2e-8.
+- kind: defect
+- found: 2026-12-09
+
+### K46 · Continuous Galerkin steps stall at their residual floor under the default `f_abstol`
+
+- location: `test/integrators/galerkin_integrators_tests.jl:38`
+- evidence: with GeometricIntegratorsBase's `f_reltol = 0`, `f_abstol` alone ends a solve. The
+  four runs of `CGVI(BGau4, QGau4)` and `CGVINodal(BLob4, QLob4)` in
+  `test/integrators/galerkin_integrators_tests.jl` (on `HarmonicOscillator.iodeproblem()` and
+  on the coupled oscillator) give 36 `STALLED` steps, 8 to 10 per run, and no other failure;
+  the warned residual norms are 2.6e-15 to 5.0e-14 (GeometricSolvers 0.1.6, aarch64, Julia
+  1.13). At GeometricIntegratorsBase's earlier default `f_reltol = √eps` they gave none. The
+  accuracy bounds of the file hold. The residual floor of these steps lies above the sized
+  default `f_abstol`, as for HPI in K44; a `default_options` for the Galerkin methods with a
+  larger `f_abstol` is a candidate fix.
+- kind: defect
+- found: 2026-12-09
