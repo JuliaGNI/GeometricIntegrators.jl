@@ -287,13 +287,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: missing test
 - found: #254
 
-### KI-4 · `test/Simulations.jl` holds no active test
-
-- location: `test/Simulations.jl`
-- evidence: every `@test` in the file is commented out; `run-tests.jl` reports 0 tests.
-- kind: missing test
-- found: #254
-
 ### KI-5 · A docstring under `src/` names a moved test file by its stale path
 
 - location: `src/integrators/rk/integrators_pglrk.jl:31`

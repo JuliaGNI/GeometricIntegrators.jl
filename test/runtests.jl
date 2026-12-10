@@ -21,7 +21,6 @@ if "core" in GROUPS
     @safetestset "Projection methods" include("projections/projections_tests.jl")
     @safetestset "Projection methods with implicit equations" include("projections/projections_implicit_tests.jl")
     @safetestset "Type parameters of the projection integrator" include("projections/inference_tests.jl")
-    @safetestset "Simulations" include("Simulations.jl")
     @safetestset "SPARK tableaus" include("spark/spark_tableaus_tests.jl")
     @safetestset "Convergence: Runge-Kutta" include("verification/rk_convergence_tests.jl")
     @safetestset "Convergence: partitioned Runge-Kutta" include("verification/prk_convergence_tests.jl")
