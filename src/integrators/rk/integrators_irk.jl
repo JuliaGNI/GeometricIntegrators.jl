@@ -46,7 +46,7 @@ isimplicit(method::Union{IRKMethod, Type{<:IRKMethod}}) = true
 
 implicit_update(::IRKMethod) = false
 
-default_solver(::IRKMethod) = Newton()
+default_solver(::IRKMethod) = GeometricSolvers.Newton()
 default_iguess(::IRKMethod) = HermiteExtrapolation()
 
 function solversize(method::IRKMethod, problem::AbstractProblemODE)
@@ -237,11 +237,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:IRK, <:AbstractProblemODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # compute final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

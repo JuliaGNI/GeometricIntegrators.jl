@@ -8,6 +8,7 @@ if "core" in GROUPS
     @safetestset "Interface conformance" include("quality/interface.jl")
     @safetestset "Method list" include("integrators/method_list_tests.jl")
     @safetestset "Solver defaults" include("integrators/solver_defaults.jl")
+    @safetestset "Step outcomes" include("integrators/step_outcome_tests.jl")
     @safetestset "Runge-Kutta methods" include("integrators/rk/runge_kutta_methods_tests.jl")
     @safetestset "PGLRK coefficients" include("integrators/rk/pglrk_coefficients_tests.jl")
     @safetestset "Splitting methods" include("integrators/splitting/splitting_methods_tests.jl")

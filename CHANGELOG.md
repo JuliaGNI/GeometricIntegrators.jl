@@ -15,6 +15,33 @@ remain a gap.
 
 ### Changes
 
+* **Breaking: the implicit Runge-Kutta, partitioned Runge-Kutta, FLRK, VPRK, VPRKpTableau,
+  position-momentum, Galerkin, degenerate variational, Hamilton-Pontryagin and SPARK methods
+  solve with GeometricSolvers through GeometricIntegratorsBase main.** Their step calls
+  `solve_step!(int, sol, params)` and returns its `GeometricSolvers.SolverStatus`, and the
+  loop of GeometricIntegratorsBase writes `retcode`, warns at a failed step and ends the run
+  at a `SINGULAR` or `NONFINITE` step; the step no longer warns itself. Under an LU
+  factorisation a singular stage system gives the status `SINGULAR` or `NONFINITE` in place of
+  a `SingularException`. Every `default_solver` of this package returns a
+  `GeometricSolvers.Newton`: `Newton()`, whose linear solver is `LUFactorization()`, and for
+  `VSPARK` `Newton(; linsolve = SVDFactorization())`, because its stage Jacobian can be
+  rank-deficient (K45). The SimpleSolvers options `verbosity`, `warn_iterations`,
+  `linear_solver_method` and the others of GeometricIntegratorsBase's list raise its
+  `ArgumentError`, which names the replacement, and so does a SimpleSolvers solver passed as
+  `solver`. This package does not re-export GeometricSolvers: write
+  `GeometricSolvers.Newton(…)` or `using GeometricSolvers`.
+* **Removed: the linear solver default of SimpleSolvers.** `linear_solver_defaults`, which
+  gave `Newton` and `DogLeg` SimpleSolvers' `LU()`, and the two `initsolver` overrides that
+  applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.
+* **Known issues closed by the move:** K1 (the status of a step is now acted on by the loop of
+  GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
+  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (`linear_solver_defaults`
+  and the test that walked its `initsolver` overrides are gone).
+* **Bounds:** GeometricSolvers 0.1.5 is a dependency, GeometricIntegratorsBase is
+  `"0.7.5, 0.8"` and resolves from its `main` through a `[sources]` entry until its 0.8
+  release, at the commit whose `default_options` sets `f_reltol = 0`, and the floor is Julia
+  1.13. `docs` is no longer a project of the workspace,
+  because Weave 0.10 of the documentation does not resolve together with GeometricSolvers.
 * **Breaking for a minor release: a method that holds a tableau keeps the element type of that
   tableau, and `integrate` throws an `ArgumentError` when the problem has another time type**
   (#297). A named method (`Gauss(2)`, `RK4()`, `VPRKGauss(2)`, `VPRKLobattoIIIAIIIĀ(3)`,

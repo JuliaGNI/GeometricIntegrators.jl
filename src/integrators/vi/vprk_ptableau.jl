@@ -377,8 +377,7 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:VPRKpTableau, <:AbstractProblemIODE})
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    status = solve_step!(int, sol, params)
     update!(sol, params, nlsolution(int), int)
+    return status
 end

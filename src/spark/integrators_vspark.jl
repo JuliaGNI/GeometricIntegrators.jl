@@ -9,6 +9,14 @@ VSPARK(method::SPARKMethod) = VSPARK(tableau(method))
 
 tableau(method::VSPARK) = method.tableau
 
+# On a degenerate Lagrangian the stage Jacobian of VSPARK can be exactly rank-deficient
+# (KNOWN_ISSUES K45). An LU factorisation amplifies rounding along its null space until the
+# step is not finite; the SVD solve of GeometricSolvers truncates the pseudo-inverse at the
+# numerical rank instead.
+function GeometricIntegratorsBase.default_solver(::VSPARK)
+    GeometricSolvers.Newton(; linsolve = GeometricSolvers.SVDFactorization())
+end
+
 function solversize(method::VSPARK, problem::AbstractProblemIDAE)
     3 * length(vec(initial_conditions(problem).q)) * nstages(method) +
     3 * length(vec(initial_conditions(problem).q)) * pstages(method) +

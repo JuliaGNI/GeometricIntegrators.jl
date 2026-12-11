@@ -6,6 +6,8 @@ using Logging
 using RungeKutta
 using Test
 
+import GeometricSolutions: ReturnCode
+
 include("../helpers/verification_utilities.jl")
 include("../helpers/rounding_sweep.jl")
 
@@ -40,25 +42,38 @@ function build_ldae_slrk(Δt)
     ldaeproblem_slrk(q₀; timespan = (0.0, T), timestep = Δt, parameters = params)
 end
 
-# @test_broken helper for methods that do not converge, diverge, or raise
-# SingularException. The measurement runs at `verbosity = 0` to suppress the (correct)
-# solver-divergence warnings, and any thrown exception is recorded as broken (that is
-# exactly the deficiency under test).
+# @test_broken helper for methods that do not converge, diverge, or have a singular stage
+# system. Any thrown exception is recorded as broken (that is exactly the deficiency under
+# test).
 #
-# `NonlinearSolverException` no longer reaches this `catch`: since GeometricIntegratorsBase
-# 0.6 the time-stepping loop catches it itself, warns naming the timestep, and returns the
-# trajectory truncated there — so the deficiency now arrives as a nonsensical convergence
-# order rather than as a throw, and is recorded broken either way. That warning is
-# GeometricIntegratorsBase's own and `verbosity` does not gate it; it fires from the diverging
-# methods below, three times on aarch64 with Julia 1.13, a number that depends on rounding.
-# See the 0.11.0 update in docs/src/audit.md.
+# A failed step does not throw: the time-stepping loop of GeometricIntegratorsBase warns
+# naming the timestep and the status code of GeometricSolvers, and a `SINGULAR` or
+# `NONFINITE` step ends the run with the trajectory truncated there — so the deficiency
+# arrives as a nonsensical convergence order rather than as a throw, and is recorded broken
+# either way. A run that ends with `ReturnCode.Unstable` or `ReturnCode.InternalLinearSolveFailed`
+# has the error `NaN`, and an order from a sweep with such a run is no estimate: two runs of
+# `HPARKLobattoIIIAIIIB(2)` end `Unstable` after 4 of 10 and 3 of 20 steps, and their errors
+# 3.53 and 1.0 give the order 1.82 (GeometricSolvers 0.1.6, aarch64, Julia 1.13). The
+# measurement runs under a `NullLogger`, because these (correct) warnings fire from the
+# diverging methods below.
+function emq_truncated(sol, ref)
+    sol.retcode in (ReturnCode.Unstable, ReturnCode.InternalLinearSolveFailed) ? NaN :
+    emq(sol, ref)
+end
+
+# An order estimate `r` gives `expected` only where every run of its sweep reached its end: a
+# sweep with a truncated run can still fit an order near `expected`, as the two runs of
+# `HPARKLobattoIIIAIIIB(2)` above do.
+order_holds(r, expected) = !any(isnan, r.errs) && isapprox(r.order, expected; atol = 0.4)
+
 function broken_order(builder, method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) (broken)" begin
         ok = try
-            r = estimate_convergence_order(builder, method, tsteps;
-                reference = ref_ode, errormetric = emq, plateau = 5e-13,
-                integrate_options = (verbosity = 0, warn_iterations = 0))
-            isapprox(r.order, expected; atol = 0.4)
+            r = with_logger(NullLogger()) do
+                estimate_convergence_order(builder, method, tsteps;
+                    reference = ref_ode, errormetric = emq_truncated, plateau = 5e-13)
+            end
+            order_holds(r, expected)
         catch
             false
         end
@@ -69,7 +84,7 @@ end
 # `broken_order` as a rate, for an IDAE method whose order depends on rounding: the order is
 # estimated from each start of `perturbed_starts(q₀, 24)`, 50 starts, and the deficiency is that
 # fewer than 3/4 of them give `expected`. The sweep runs under a `NullLogger`, because the warning
-# of GeometricIntegratorsBase that `verbosity` does not gate would fire from most starts.
+# of the time-stepping loop of GeometricIntegratorsBase would fire from most starts.
 function broken_order_rate(method, tsteps, expected; label)
     @testset "$(label): order ≈ $(expected) over 50 starts (broken)" begin
         hits = map(perturbed_starts(q₀, 24)) do q
@@ -82,10 +97,9 @@ function broken_order_rate(method, tsteps, expected; label)
             try
                 r = with_logger(NullLogger()) do
                     estimate_convergence_order(build, method, tsteps;
-                        reference = reference, errormetric = emq, plateau = 5e-13,
-                        integrate_options = (verbosity = 0, warn_iterations = 0))
+                        reference = reference, errormetric = emq_truncated, plateau = 5e-13)
                 end
-                isapprox(r.order, expected; atol = 0.4)
+                order_holds(r, expected)
             catch
                 false
             end
@@ -110,6 +124,14 @@ function ref_ho(prob)
         timespan = (0.0, T_ho), timestep = timestep(prob)))
 end
 emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimestep(sol))
+
+@testset "An order estimate with a truncated run gives no order" begin
+    @test order_holds((errs = [4e-3, 1e-3], order = 2.0), 2)
+    @test !order_holds((errs = [4e-3, 1e-3], order = 1.5), 2)
+    # one run cut short, and an order within the tolerance of `expected`, the order 1.82 of the
+    # truncated sweep of `HPARKLobattoIIIAIIIB(2)`
+    @test !order_holds((errs = [NaN, 1.0, 0.25], order = 1.82), 2)
+end
 
 @testset "SPARK convergence" begin
     @testset "SLRK (LDAE)" begin
@@ -183,6 +205,11 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
     end
 
     @testset "VSPARK general (IDAE)" begin
+        # Its stage system is singular at s = 2; the SVD solve of VSPARK's default solver
+        # converges at every step, with errors 2.46e-4 to 3.84e-6 and order 2.00
+        # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+        conv(build_idae, VSPARK(SPARKLobattoIIIAIIIB(2)), steps(20, 3),
+            2; label = "VSPARK(SPARKLobattoIIIAIIIB(2))")
         conv(build_idae, VSPARK(SPARKLobattoIIIAIIIB(3)), steps(20, 3),
             4; label = "VSPARK(SPARKLobattoIIIAIIIB(3))")
     end
@@ -265,8 +292,6 @@ emq_abs(sol, ref) = maximum(n -> maximum(abs, sol.q[n] .- ref.q[n]), eachtimeste
         # singular stage system at s = 2
         broken_order(build_idae, VSPARK(SPARKLobABC(2)), steps(10, 1),
             2; label = "VSPARK(SPARKLobABC(2))")
-        broken_order(build_idae, VSPARK(SPARKLobattoIIIAIIIB(2)), steps(10, 1),
-            2; label = "VSPARK(SPARKLobattoIIIAIIIB(2))")
 
         # HSPARK-secondary: residual singularity in the ω secondary-constraint block
         broken_order(build_hdae, TableauHSPARKLobattoIIIAB(2), steps(10, 1),

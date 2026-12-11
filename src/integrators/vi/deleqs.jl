@@ -53,7 +53,7 @@ function solversize(::DiscreteEulerLagrange, problem::AbstractProblemDELE)
     length(vec(initial_conditions(problem).q))
 end
 
-default_solver(::DiscreteEulerLagrange) = Newton()
+default_solver(::DiscreteEulerLagrange) = GeometricSolvers.Newton()
 default_iguess(::DiscreteEulerLagrange) = HermiteExtrapolation()
 
 function initial_guess!(sol, history, params, int::GeometricIntegrator{<:DiscreteEulerLagrange})
