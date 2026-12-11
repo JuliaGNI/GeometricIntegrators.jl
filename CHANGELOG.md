@@ -246,6 +246,12 @@ remain a gap.
   GeometricSolutions 0.7.4, which the package now requires (see Compatibility). GeometricProblems
   0.9.1 to 0.10.0 allow only GeometricSolutions 0.6, so the docs and test environments require
   GeometricProblems 0.10.1; no bound of the package changes with it.
+* **The VPRK manual page states when the variational projections can be solved.**
+  `VPRKpVariational`, `VPRKpVariationalP` and `VPRKpVariationalQ` need an invertible Jacobian
+  `∇ϑ` of the one-form. On a degenerate Lagrangian with a component of `ϑ` that is zero
+  everywhere, such as the guiding-centre problem of GeometricProblems, the first step throws a
+  `SingularException` from the linear solver. Known issue K43 records that no error names this
+  cause.
 
 ### Tests
 

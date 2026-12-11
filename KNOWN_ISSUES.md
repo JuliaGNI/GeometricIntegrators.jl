@@ -381,9 +381,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K22 · Two figures in the VPRK manual page have an empty alt text
 
-- location: `docs/src/integrators/vprk.md:324`
-- evidence: `grep -n '!\[\]' docs/src/integrators/vprk.md` gives lines 324–325
-  (`omega-orthogonal-projection`) and 538–539 (`post-projection`), each `![](https://…)`. The
+- location: `docs/src/integrators/vprk.md` `omega-orthogonal-projection_light.svg`
+- evidence: `grep -n '!\[\]' docs/src/integrators/vprk.md` gives the light and the dark image
+  of `omega-orthogonal-projection` and of `post-projection`, each `![](https://…)`. The
   same two images are `![](../images/<name>.png)` on `7f59317`. GeometricFigures' `figures.toml`
   has a caption for both figures, and the italic line below each image holds one too.
 - kind: docs
@@ -596,3 +596,23 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: missing test
 - found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
   the testset names these three arguments
+
+### K43 · The variational projections fail with a `SingularException` where `∇ϑ` is singular, and no error names the cause
+
+- location: `src/projections/standard_projection.jl` `function VariationalProjectionOnP(`
+- evidence: the standard projection solves for `(q, λ)` with the residuals
+  `q - q̃ - Δt RU₂ λ` and `ϑ(q) - p̃ - Δt RG₂ ∇ϑ(q)ᵀ λ`. `VariationalProjectionOnP` has
+  `RU₂ = 1, RG₂ = 0`, so its Jacobian is `[I  -Δt I; ∇ϑ  0]`; `VariationalProjectionOnQ` has
+  `RU₂ = 0, RG₂ = 1`, so its Jacobian is `[I  0; …  -Δt ∇ϑᵀ]`. Both are singular when `∇ϑ` is
+  singular. At the initial guess `λ = 0` of the Newton step, `PostProjection` needs
+  `∇ϑᵀ - ∇ϑ` invertible instead. In `GeometricProblems.GuidingCenter4d`, at GeometricProblems
+  commit `0db351cb` (JuliaGNI/GeometricProblems.jl#139), `ϑ₄` is zero everywhere: at the
+  initial point of `iodeproblem()` and `λ = 0`, `∇ϑ` has rank 3 of 4 and `∇ϑᵀ - ∇ϑ` rank 4,
+  and the Jacobian of the projection has rank 7 of 8 for both variational projections and 8
+  of 8 for `PostProjection`. `integrate(GuidingCenter4d.iodeproblem(; timespan = (0.0, 1.0)),
+  VariationalProjectionOnP(VPRKGauss(2)))` throws "SingularException: matrix is singular;
+  factorization failed. Zero pivot found at index 8" from the `ldiv!` of the Newton step, and
+  `VariationalProjectionOnQ` throws the same. The VPRK manual page states the condition. A
+  check that throws an `ArgumentError` would need a rank test of `∇ϑ` in the step.
+- kind: defect
+- found: 2026-12-11

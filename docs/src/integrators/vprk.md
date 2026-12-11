@@ -65,6 +65,9 @@ For testing purposes [`VPRKpStandard`](@ref) provides some additional constructo
 | [`VPRKpVariationalP`](@ref) | VPRK integrator with variational projection on $(p_{n}, q_{n+1})$                                    |
 | [`VPRKpSymplectic`](@ref)   | VPRK integrator with [symplectic projection](@ref sec:symplectic-projection)                         |
 
+The variational projections, [`VPRKpVariational`](@ref), [`VPRKpVariationalP`](@ref) and [`VPRKpVariationalQ`](@ref), can be solved only where the Jacobian $\nabla \vartheta$ of the one-form is invertible.
+On a degenerate Lagrangian with a component of $\vartheta$ that is zero everywhere, such as the guiding-centre problem of GeometricProblems, the Jacobian of the projection is singular, and the first step fails with a `SingularException` (known issue K43).
+
 All of the above integrators are applied to either an [`IODEProblem`](@ref) or [`LODEProblem`](@ref) and instantiated as follows:
 ```julia
 int = GeometricIntegrator(iode, VPRK(Gauss(1)))
