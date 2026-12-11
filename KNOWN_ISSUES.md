@@ -153,16 +153,16 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 - location: `src/integrators/rk/integrators_dirk.jl`
   `solverstatus = solve_with_status!(nlsolution(cache(int), i)`
-- evidence: DIRK's per-stage loop uses the state-*building*
-  form of `solve_with_status!`, which constructs a `NonlinearSolverState` on every call — once per
-  stage per step. This is not a regression: the
-  `solve!(x, s, params)` form they replace goes through the same `NonlinearSolverState(x, value(cache(s)))`
-  convenience path, so nothing is slower. The cost is visible at these sites, and it is the objection
-  SimpleSolvers 0.12.1's own docstring raises against that form — *"a caller stepping through time
-  should build one `NonlinearSolver` and one `NonlinearSolverState` and reuse both"*.
+- evidence: DIRK's per-stage loop uses the state-*building* form of `solve_with_status!`, which
+  constructs a `NonlinearSolverState` on every call — once per stage per step. This is not a
+  regression: the `solve!(x, s, params)` form it replaces goes through the same
+  `NonlinearSolverState(x, value(cache(s)))` convenience path, so nothing is slower. The cost is
+  visible at this site, and it is the objection SimpleSolvers 0.12.1's own docstring raises against
+  that form — *"a caller stepping through time should build one `NonlinearSolver` and one
+  `NonlinearSolverState` and reuse both"*.
 
   Closing it means giving `SingleStageSolvers` one state per stage, a structural change to a type
-  that GeometricIntegratorsBase owns.
+  that this package owns.
 - kind: defect
 - found: 2026-08-16
 
