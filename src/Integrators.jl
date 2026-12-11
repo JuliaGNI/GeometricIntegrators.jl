@@ -63,7 +63,6 @@ import RungeKutta.Tableaus: lobatto_nullvector
 
 import GeometricEquations: problem
 
-import SimpleSolvers: SolverMethod
 import SimpleSolvers: initialize!
 # `status` is deliberately not exported by SimpleSolvers — it is a generic name a package doing
 # `using SimpleSolvers` may want for itself — so it is named explicitly here. PGLRK needs it to
