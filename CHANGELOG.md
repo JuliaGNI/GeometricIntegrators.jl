@@ -226,16 +226,6 @@ remain a gap.
   dependency of the package. GeometricSolutions 0.7.3 and later require GeometricEquations
   0.21.9, so the GeometricEquations floor rises from 0.21.5 to 0.21.9 with it.
 
-### Compatibility
-
-* **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where
-  the bound was `"0.6.6, 0.7"`. GeometricSolutions 0.6.6 to 0.7.3 can no longer be installed with
-  this package. Nothing in `src/` uses `ReturnCode`; the floor is the first version that has it,
-  which the manual renders. The bound sits in the root `Project.toml`, and `docs/Project.toml`
-  carries none, because the test-layout check forbids a docs-only `[compat]` entry for a
-  dependency of the package. GeometricSolutions 0.7.3 and later require GeometricEquations
-  0.21.9, so the GeometricEquations floor rises from 0.21.5 to 0.21.9 with it.
-
 ### Documentation
 
 * **The manual renders the docstring of `GeometricSolutions.ReturnCode`, and the docs build

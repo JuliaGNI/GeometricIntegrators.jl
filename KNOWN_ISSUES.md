@@ -296,8 +296,8 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### KI-5 · A docstring under `src/` names a moved test file by its stale path
 
-- location: `src/integrators/rk/integrators_pglrk.jl:31`
-- evidence: `src/integrators/rk/integrators_pglrk.jl:31` names
+- location: `src/integrators/rk/integrators_pglrk.jl` `test/methods/pglrk_coefficients_tests.jl`
+- evidence: the docstring in `src/integrators/rk/integrators_pglrk.jl` names
   `test/methods/pglrk_coefficients_tests.jl`, whose path is
   `test/integrators/rk/pglrk_coefficients_tests.jl`. The test migration changes nothing under
   `src/`.
@@ -330,7 +330,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K18 · The `LU()` default is not measured against `LapackLU` at this package's sizes
 
-- location: `src/integrators/solver_defaults.jl:14`
+- location: `src/integrators/solver_defaults.jl` `function linear_solver_defaults(::Union{Newton, DogLeg})`
 - evidence: the SimpleSolvers 0.14.0 docstring at `linear/linear_solvers.jl:260–265` gives `LU()`
   2× slower than `LapackLU` at n = 64 and 32× slower at n = 768. No measurement of the stage-system
   sizes of this package exists.
@@ -339,7 +339,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K19 · The root walk of `solver_defaults.jl` does not check that the default is applied
 
-- location: `test/integrators/solver_defaults.jl:63`
+- location: `test/integrators/solver_defaults.jl` `walk(T) = foreach(`
 - evidence: the walk checks only that `which(initsolver, …)` for each method root is defined in
   GeometricIntegrators. Each of the four present overrides (the generic one, SPARK, DIRK and
   StandardProjection) has a read-back of its own, but a future override that leaves out
@@ -362,7 +362,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K21 · The `scripts/` environment is not resolved or run at its new bounds
 
-- location: `scripts/Project.toml:15`
+- location: `scripts/Project.toml` `SimpleSolvers = "0.14.1"`
 - evidence: the floor raise to GeometricBase 0.15 sets `SimpleSolvers = "0.14.1"` and
   `GeometricIntegratorsBase = "0.6.9"` in `scripts/Project.toml`. No script has run on
   SimpleSolvers 0.13.0–0.13.3, 0.14.0 or 0.14.1. Known risks from the skipped CHANGELOGs: 0.13.0
@@ -414,7 +414,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K25 · `FLRKCache.jac` is typed `Any`
 
-- location: `src/integrators/rk/integrators_flrk.jl:172`
+- location: `src/integrators/rk/integrators_flrk.jl` `jac::Any`
 - evidence: `jac::Any` holds the ForwardDiff Jacobian of `v̄`, whose type depends on the problem's
   closure. The comment above the field says that a type parameter would make `CacheType` return an
   abstract type. A census of the struct fields of the package (every field concrete up to type
@@ -426,7 +426,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K26 · `MethodList.header` and `MethodList.data` are typed `Any`
 
-- location: `src/integrators/method_list.jl:265`
+- location: `src/integrators/method_list.jl` `header::Any`
 - evidence: `header::Any` and `data::Any`. The constructor builds `header` as a `Vector{String}`
   and `data` as `permutedims(hcat(data...))` from rows grown by splatting an untyped `[]`. A census
   of the struct fields of the package (every field concrete up to type variables) reports
@@ -460,7 +460,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K28 · Audit finding 2 lists the standalone `LobattoIIIG(3)` among the VPRK methods
 
-- location: `docs/src/audit.md:91`
+- location: `docs/src/audit.md` `→4). The order-2s`
 - evidence: the paragraph of finding 2 reads "as VPRK methods (`VPRKLobattoIIIF̄(2)`,
   `VPRKLobattoIIIG(2)`→2; `LobattoIIIG(3)`→4)". `LobattoIIIG(3)` is the single-tableau method,
   not a VPRK method; `grep -rn "LobattoIIIG(3)" test/` finds it only in the nonlinear testset of
@@ -470,7 +470,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K29 · A comment in `rk_convergence_tests.jl` tells the history of an order attribute
 
-- location: `test/verification/rk_convergence_tests.jl:74`
+- location: `test/verification/rk_convergence_tests.jl` `KraaijevangerSpijker is a first-order method`
 - evidence: the comment above the `KraaijevangerSpijker` test reads "its order attribute was
   corrected to 1 in RungeKutta.jl v0.5.22". A comment states the present; the history belongs in
   `CHANGELOG.md`.
@@ -479,7 +479,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K30 · The projection parameter of a tableau with a non-finite coefficient fails with an error that names neither the tableau nor the keyword `R∞`
 
-- location: `src/projections/common.jl:20`, and `:24-25` for a partitioned tableau
+- location: `src/projections/common.jl` `function projection_parameter(tab::Tableau)`, and
+  `src/projections/common.jl` `function projection_parameter(tab::PartitionedTableau{T}) where {T}`
+  for a partitioned tableau
 - evidence: `projection_parameter(Tableau(:NaNMid, 2, fill(NaN, 1, 1), [1.0], [0.5]))` throws
   "ArgumentError: the tableau has a coefficient that is not finite" from
   `RungeKutta.stability_at_infinity`, before the check of the projection parameter runs. The
@@ -490,7 +492,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K31 · `SymplecticProjection` with the keyword `R∞ = missing` throws a `TypeError`, not an `ArgumentError`
 
-- location: `src/projections/standard_projection.jl:23`
+- location: `src/projections/standard_projection.jl` `abs(R∞) ≤ _projection_tolerance(T)`
 - evidence: `SymplecticProjection(PRK(TableauGauss(2)); R∞ = missing)` throws "TypeError:
   non-boolean (Missing) used in boolean context" from the zero check `abs(R∞) ≤ …`. An explicit
   keyword is used as given and is checked only for zero, as the projection-parameter spec decides.
@@ -499,16 +501,20 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K32 · `SPARKLobatto` and `SPARKVPRK` accept the keyword `R∞` and never read it
 
-- location: `src/spark/tableaus_spark.jl:84`, and `:115` for `SPARKVPRK`
-- evidence: neither function body reads `R∞`, so the values that `SPARKLobABC` (`:103`) and
-  `SPARKLobABD` (`:111`) pass, `(-1)^(s+1)`, and that `SPARKGLVPRK` (`:142`) passes, `(-1)^s`,
+- location: `src/spark/tableaus_spark.jl` `function SPARKLobatto(name,`, and
+  `src/spark/tableaus_spark.jl` `function SPARKVPRK(` for `SPARKVPRK`
+- evidence: neither function body reads `R∞`, so the values that `SPARKLobABC`
+  (`src/spark/tableaus_spark.jl` `function SPARKLobABC(`) and `SPARKLobABD`
+  (`src/spark/tableaus_spark.jl` `function SPARKLobABD(`) pass, `(-1)^(s+1)`, and that
+  `SPARKGLVPRK` (`src/spark/tableaus_spark.jl` `function SPARKGLVPRK(`) passes, `(-1)^s`,
   change no coefficient of the tableau.
 - kind: dead code
 - found: #289
 
 ### K33 · The symmetric and midpoint projections do not store the multiplier λ in the solution
 
-- location: `src/projections/symmetric_projection.jl:238`, and `midpoint_projection.jl:226`
+- location: `src/projections/symmetric_projection.jl` `function update!(`, and
+  `src/projections/midpoint_projection.jl` `function update!(`
 - evidence: `update!` of either projection writes no λ into `sol`, so the λ of the solution
   stays at its initial zero. For `int = GeometricIntegrator(daeproblem(),
   SymmetricProjection(RK4(); R∞ = 1))` of `GeometricProblems.HarmonicOscillator`,
@@ -521,7 +527,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K34 · `SymmetricProjection(RadauIIA(2))` on a `DAEProblem` throws a `DimensionMismatch`
 
-- location: `src/projections/common.jl:45`
+- location: `src/projections/common.jl` `_copy_parent_nlsolution!(x̄, x::AbstractVector) = x̄ .= x`
 - evidence: `integrate(daeproblem(), SymmetricProjection(RadauIIA(2)))` of
   `GeometricProblems.HarmonicOscillator` throws "DimensionMismatch: array could not be broadcast
   to match destination" from `_copy_parent_nlsolution!`, which copies the initial guess of the
@@ -531,9 +537,11 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K37 · The symmetric, midpoint and symplectic projections of a named method keep `Float64` weights in a `Float32` run
 
-- location: `src/projections/common.jl:36`, with the parameter from
-  `src/projections/symmetric_projection.jl:34`, `midpoint_projection.jl:30` and
-  `standard_projection.jl:15`
+- location: `src/projections/common.jl` `DT = promote_type(eltype(RU), eltype(RG), typeof(R∞))`,
+  with the parameter from
+  `src/projections/symmetric_projection.jl` `SymmetricProjection(projection_parameter(tableau(method)), TableauParameter())`,
+  `src/projections/midpoint_projection.jl` `MidpointProjection(projection_parameter(tableau(method)), TableauParameter())`
+  and `src/projections/standard_projection.jl` `R∞ = projection_parameter(tableau(method)))`
 - evidence: the default projection parameter is `projection_parameter(tableau(method))`, which
   builds the tableau of a named method in `Float64` at construction. So
   `projection(SymmetricProjection(VPRKGauss(2)))` is a `SymmetricProjection{Float64}` with
@@ -546,7 +554,8 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K38 · `initmethod` of an `IRK` drops `implicit_update = true`
 
-- location: `src/integrators/rk/integrators_irk.jl:73`, with `src/integrators/rk/methods.jl:29`
+- location: `src/integrators/rk/integrators_irk.jl` `function initmethod(method::IRKMethod,`, with
+  `src/integrators/rk/methods.jl` `function IRK(method::RKMethod,`
 - evidence: `initmethod(method::IRKMethod, problem)` rebuilds an `IRK` through
   `IRK(method, TT)`, which calls `IRK(tableau(method, TT))` without the keyword, so
   `GeometricIntegrator(iode, IRK(Gauss(2); implicit_update = true)).method` has
@@ -557,7 +566,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K40 · `PGLRK` checks `λmax > 0` before it converts `λmax` to the element type of its coefficients
 
-- location: `src/integrators/rk/integrators_pglrk.jl:84`
+- location: `src/integrators/rk/integrators_pglrk.jl` `@assert λmax > 0`
 - evidence: `PGLRK(3, Float32; λmax = 1e-300).λmax` is `0.0f0`. The assertion `λmax > 0`
   reads the `Float64` keyword, and the field `λmax::T` then rounds it to zero in `Float32`, so
   the bracket of the λ search collapses to a point.
@@ -566,7 +575,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K41 · The stage system of `VPRKpTableau` is ill-conditioned by construction, and in `Float32` it returns wrong results for s ≥ 5
 
-- location: `src/integrators/vi/vprk_ptableau.jl:241`
+- location: `src/integrators/vi/vprk_ptableau.jl` `function update_tableau!(`
 - evidence: the multiplier λ enters the stage equations only through the high Legendre modes
   of `A(λ) = P W(λ) Q`, so the condition number of the stage Jacobian at the initial guess
   grows like `Δt^-3`. On `GeometricProblems.LotkaVolterra2d.iodeproblem([1, 1])` with the
@@ -587,7 +596,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
 
-- location: `test/projections/projections_vprk_tests.jl:241`
+- location: `test/projections/projections_vprk_tests.jl` `VPRK integrators that are not ported`
 - evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
   `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
   No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
