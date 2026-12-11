@@ -29,20 +29,22 @@ vref(prob) = integrate(prob, VPRKGauss(8); f_abstol = 4e-15)
 
 @testset "Variational integrator convergence" begin
     @testset "Position-momentum and discrete Euler-Lagrange" begin
-        # PMVI relaxes the solver residual tolerance to f_abstol = 4e-15 to avoid a
-        # spurious stagnation warning at the finest timestep, where the residual settles
-        # at a round-off floor of ~4e-15 — above the framework default
-        # f_abstol = max(8, solversize)·eps, here its floor 8eps ≈ 1.78e-15 (see
-        # docs/src/audit.md). The DEL solves stay below that floor and need no relaxation.
-        # @test_nowarn is the tripwire: a converged solve must not warn.
+        # PMVI relaxes the solver residual tolerance to f_abstol = 8e-15. PMVI has no
+        # solversize method, so GeometricIntegratorsBase's default f_abstol is 8eps ≈ 1.78e-15
+        # (KNOWN_ISSUES K48). Under GeometricSolvers 0.1.6, at f_abstol = 4e-15 the residual
+        # settles above the tolerance: the first STALLED step is at n = 26 (residual norm
+        # 4.37e-15) for the midpoint and at n = 14 (4.15e-15) for the trapezoidal method; at
+        # 6e-15 or 8e-15, no step warns, and the order stays 2.0. The DEL solves stay below the
+        # default and need no relaxation. @test_nowarn is the tripwire: a converged solve must
+        # not warn.
         @test_nowarn test_convergence_order(
             lbuild, PMVImidpoint(), steps(10, 4); reference = pref,
             errormetric = emq, expected = 2, label = "PMVImidpoint",
-            integrate_options = (f_abstol = 4e-15,))
+            integrate_options = (f_abstol = 8e-15,))
         @test_nowarn test_convergence_order(
             lbuild, PMVItrapezoidal(), steps(10, 4); reference = pref,
             errormetric = emq, expected = 2, label = "PMVItrapezoidal",
-            integrate_options = (f_abstol = 4e-15,))
+            integrate_options = (f_abstol = 8e-15,))
         @test_nowarn test_convergence_order(
             delbuild_m, DiscreteEulerLagrange(), steps(10, 4); reference = pref,
             errormetric = emq, expected = 2, label = "DEL-midpoint")
