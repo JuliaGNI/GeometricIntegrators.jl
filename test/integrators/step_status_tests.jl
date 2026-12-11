@@ -3,7 +3,7 @@ using GeometricEquations: DAEProblem, ODEProblem, SODEProblem
 using Logging
 using Test
 
-import GeometricIntegrators.Integrators: merge_status, subints, subint
+import GeometricIntegrators.Integrators: cache, merge_status, subints, subint
 import GeometricIntegratorsBase: current, history, integrate_step!, parameters,
                                  solutionstep,
                                  solver, withoutsolver
@@ -197,6 +197,28 @@ end
     @test sol.retcode == ReturnCode.Unstable
     @test sol.stats.naccept == 0
     @test calls[] == 0
+
+    # with `best = true`, a solve that ends without `SUCCESS` returns its best iterate, which
+    # need not be the last one it evaluated; the step of the standard projection computes the
+    # projection at the returned iterate. The constraint `H + 1 = 0` has no root, because the
+    # energy `H` is nonnegative, so the solve stops at `MAXITERS`.
+    rootless = DAEProblem(HO.oscillator_ode_v, HO.oscillator_dae_u,
+        HO._dae_energy_constraint(-1.0), (0.0, HO.DEFAULT_TIMESTEP), HO.DEFAULT_TIMESTEP,
+        HO.x₀, [0.0]; v̄ = HO.oscillator_ode_v, parameters = HO.default_parameters())
+    int = GeometricIntegrator(rootless, PostProjection(Gauss(1));
+        solver = GS.Newton(; best = true), max_iterations = 2)
+    r = record(Float64, 1)
+    quiet() do
+        integrate(int; record = r)
+    end
+    @test r[1].code == GS.MAXITERS
+    C = cache(int)
+    q̃, λ̃ = C.x̃[1:ndims(C)], C.x̃[(ndims(C) + 1):end]
+    @test C.q == q̃
+    @test C.λ == λ̃
+    u = zero(C.u)
+    HO.oscillator_dae_u(u, 0.0, q̃, λ̃, HO.default_parameters())
+    @test isapprox(C.U[2], u; rtol = 8eps())
 end
 
 @testset "$(rpad("Composition",80))" begin
