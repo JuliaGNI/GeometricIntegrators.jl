@@ -34,8 +34,8 @@ end
 
 # description(::PostProjection) = "Post projection"
 # description(::SymplecticProjection) = "Symplectic Projection"
-# description(::VariationalProjectionOnP) = @doc raw"Variational projection on $(q_{n}, p_{n+1})$"
-# description(::VariationalProjectionOnQ) = @doc raw"Variational projection on $(p_{n}, q_{n+1})$"
+# description(::VariationalProjectionOnP) = @doc raw"Variational projection on $(p_{n}, q_{n+1})$"
+# description(::VariationalProjectionOnQ) = @doc raw"Variational projection on $(q_{n}, p_{n+1})$"
 
 const StandardProjectionIntegrator{PT} = ProjectionIntegrator{
     <:ProjectedMethod{<:StandardProjection, <:GeometricMethod},
