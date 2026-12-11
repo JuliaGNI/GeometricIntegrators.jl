@@ -256,10 +256,9 @@ function update!(sol, params, x::AbstractVector{ST}, int::SymmetricProjectionInt
 end
 
 function integrate_step!(sol, history, params, int::SymmetricProjectionIntegrator)
-    # call nonlinear solver for projection and act on the outcome it reports. A
-    # `ProjectionIntegrator` carries no persistent solver state, so this is the state-building
-    # form of `solve_with_status!` rather than the state-taking one used by the integrators.
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), (sol, params, int))
+    # call nonlinear solver for projection and act on the outcome it reports
+    solverstatus = solve_with_status!(
+        nlsolution(int), solver(int), solverstate(int), (sol, params, int))
     check_solver_status(solverstatus, int)
 
     # check_jacobian(solver(int))

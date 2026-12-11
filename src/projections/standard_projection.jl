@@ -195,11 +195,9 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
     # copy initial guess for projected solution to common solution vector
     cache(int).x̃[1:ndims(cache(int))] .= sol.q
 
-    # call nonlinear solver for projection and act on the outcome it reports. A
-    # `ProjectionIntegrator` carries no persistent solver state, so this is the state-building
-    # form of `solve_with_status!` rather than the state-taking one used by the integrators.
+    # call nonlinear solver for projection and act on the outcome it reports
     _, x̃ = split_nlsolution(nlsolution(int), int)
-    solverstatus = solve_with_status!(x̃, solver(int), (sol, params, int))
+    solverstatus = solve_with_status!(x̃, solver(int), solverstate(int), (sol, params, int))
     check_solver_status(solverstatus, int)
 
     # check_jacobian(solver(int))
