@@ -528,7 +528,8 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
 
-- location: `test/projections/projections_vprk_tests.jl:241`
+- location: `test/projections/projections_vprk_tests.jl`
+  `rpad("VPRK integrators that are not ported"`
 - evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
   `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
   No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
@@ -655,3 +656,67 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-11; DEL's step moves to GeometricSolvers in part P2b-2 of the
   GeometricIntegratorsBase 0.8 port
+
+### K50 · A projection with a Gauss parent allocates on every step
+
+- location: `src/integrators/rk/abstract.jl` `nstages(method::RungeKuttaMethod)`
+- evidence: `nstages` of a named method builds its tableau, and
+  `src/integrators/rk/methods.jl` `function GeometricBase.tableau(method::Gauss` builds a new
+  `TableauGauss` on every call: `@allocated nstages(Gauss(1))` is 24848 bytes. The `CacheType`
+  of each projection and its `split_nlsolution` call `solversize(parent(method(int)),
+  problem(int))`, which calls `nstages` for an implicit Runge–Kutta parent, and
+  GeometricIntegratorsBase (`c7ea6c6`, `src/cache.jl:49`) evaluates `CacheType` on every cache
+  lookup. One step of `HarmonicOscillator.daeproblem()` of GeometricProblems, measured with
+  `@allocated` on `integrate_step!` after a warm-up (Julia 1.13.5, `--check-bounds=auto`),
+  allocates 372720 bytes with `PostProjection(Gauss(1))`, whose parent step alone allocates
+  0 bytes, and 1018768 bytes with `MidpointProjection(Gauss(1))` and with
+  `SymmetricProjection(Gauss(1))`; it allocates 0 bytes with `PostProjection(RK4())`,
+  `MidpointProjection(RK4(); R∞ = 1)` and `SymmetricProjection(RK4(); R∞ = 1)`. Before part
+  P2b-2 of the GeometricIntegratorsBase 0.8 port, `GeometricIntegrator(daeproblem(),
+  PostProjection(Gauss(1)))` throws a `MethodError` at the construction of the
+  `ProjectionIntegrator`, so that tree gives no figure to compare. A `solversize` that does not
+  build the tableau is the candidate fix.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K51 · A composition of DIRK sub-steps throws a `MethodError`
+
+- location: `src/integrators/rk/integrators_dirk.jl` `cache(int).x[i][k] = 0`
+- evidence: `integrate(HarmonicOscillator.sodeproblem(), Composition((Crouzeix(),
+  Crouzeix()), Strang()))` of GeometricProblems throws "MethodError: no method matching
+  setindex!(::Float64, ::Int64, ::Int64)" in DIRK's `initial_guess!`, called from the step of
+  `src/integrators/splitting/composition_integrator.jl` on a sub-step problem. The same call
+  throws the same error on the tree before part P2b-2 of the GeometricIntegratorsBase 0.8
+  port.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K52 · `MidpointProjection` and `SymmetricProjection` of a DIRK method throw a `MethodError`
+
+- location: `src/projections/midpoint_projection.jl`
+  `components!(x̄, soltemp, params, subint(int))`, and the same line of
+  `src/projections/symmetric_projection.jl`
+- evidence: the residual of either projection calls `components!` of its parent without a
+  stage index, and DIRK's `components!` takes one. So
+  `integrate(HarmonicOscillator.daeproblem(), MidpointProjection(Crouzeix()))` of
+  GeometricProblems throws "MethodError: no method matching components!(::SubArray{Float64, …},
+  …)" from the residual, and `SymmetricProjection(Crouzeix())` throws the same. Before part
+  P2b-2 of the GeometricIntegratorsBase 0.8 port both fail earlier, at the construction of the
+  `ProjectionIntegrator`, so the comparison with that tree is blocked.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K53 · A composition of Gauss sub-steps on a `Float32` SODE throws a `MethodError`
+
+- location: `src/integrators/rk/integrators_irk.jl`
+  `solutionstep!(soltmp, history, problem(int), iguess(int))`
+- evidence: with `sode = HarmonicOscillator.sodeproblem(Float32.(HarmonicOscillator.x₀);
+  timespan = Float32.(HarmonicOscillator.DEFAULT_TIMESPAN), timestep =
+  Float32(HarmonicOscillator.DEFAULT_TIMESTEP), parameters = map(Float32,
+  HarmonicOscillator.default_parameters()))` of GeometricProblems,
+  `integrate(sode, Composition((Gauss(1), Gauss(1)), Strang()))` throws "MethodError: no method
+  matching extrapolate!(::Float32, ::StateVariableWithError{Float32, …}, …)" in IRK's
+  `initial_guess!`, called from the step of the composition. The same call throws the same
+  error on the tree before part P2b-2 of the GeometricIntegratorsBase 0.8 port.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port

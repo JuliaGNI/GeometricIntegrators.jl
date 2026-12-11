@@ -4,7 +4,9 @@ using Logging
 using Test
 
 import GeometricIntegrators.Integrators: merge_status, subints, subint
-import GeometricIntegratorsBase: solver, withoutsolver
+import GeometricIntegratorsBase: current, history, integrate_step!, parameters,
+                                 solutionstep,
+                                 solver, withoutsolver
 import GeometricProblems: HarmonicOscillator
 import GeometricSolutions: ReturnCode
 import GeometricSolvers
@@ -87,10 +89,16 @@ end
 
     ode32 = HO.odeproblem(Float32.(HO.x₀); timespan = Float32.(HO.DEFAULT_TIMESPAN),
         timestep = Float32(HO.DEFAULT_TIMESTEP))
+    int32 = GeometricIntegrator(ode32, DIRK(TableauCrouzeix(Float32)))
+    # the status that one step returns, read without the typed record of a run, whose store
+    # refuses a status of another type
+    solstep = solutionstep(int32, integrate(int32)[0])
+    status32 = integrate_step!(current(solstep), history(solstep), parameters(solstep), int32)
+    @test status32 isa GS.SolverStatus{Float32}
+    @test status32.code == GS.SUCCESS && status32.iterations == 2
     r32 = record(Float32)
-    sol32 = integrate(ode32, DIRK(TableauCrouzeix(Float32)); record = r32)
+    sol32 = integrate(int32; record = r32)
     @test sol32.retcode == ReturnCode.Success
-    @test eltype(r32) == GS.SolverStatus{Float32}
     @test all(s -> s.code == GS.SUCCESS && s.iterations == 2, r32)
     @test eltype(sol32.q[end]) == Float32
     @test sol32.stats.nnonliniter == 20

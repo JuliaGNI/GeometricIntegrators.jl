@@ -212,7 +212,6 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
     cache(int).x̃[1:ndims(cache(int))] .= sol.q
 
     # call nonlinear solver for projection
-    _, x̃ = split_nlsolution(nlsolution(int), int)
     status = merge_status(parentstatus, solve_step!(int, sol, params))
 
     # check_jacobian(solver(int))
@@ -221,7 +220,7 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
     # TODO: copy λ/U/G to internal variables
 
     # add projection to solution
-    components!(x̃, sol, params, int)
+    components!(cache(int).x̃, sol, params, int)
     project!(sol, cache(int).U[2], cache(int).G[2], int)
 
     # println()
