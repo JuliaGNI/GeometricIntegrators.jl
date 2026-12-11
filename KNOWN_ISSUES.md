@@ -349,14 +349,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K20 · `integrate` of a `BigFloat` problem fails in GeometricSolutions
 
-- location: GeometricSolutions `src/timeseries.jl:8`
+- location: GeometricSolutions 0.6.5 `src/timeseries.jl:8`
 - evidence: with GeometricIntegratorsBase 0.6.8,
   `integrate(HarmonicOscillator.odeproblem(big.([0.5, 0.0]); timespan = (big(0.0), big(1.0)), timestep = big(0.1)), Gauss(1))`
   throws `TypeError: in Type, in parameter, expected Int64, got a value of type BigInt` in
   `TimeSeries(ti::StepRangeLen{BigFloat, BigFloat, BigFloat, BigInt}, Δt)`: its
   `new{T, n, typeof(t)}(t, Δt)` takes `n = length(ti) - 1`, a `BigInt`. The call comes from
   `GeometricSolution` (`geometric_solution.jl:77`), through GeometricIntegratorsBase
-  `src/integrate.jl:113`.
+  `src/integrate.jl:113`. The GeometricSolutions line numbers are those of GeometricSolutions
+  0.6.5.
 - kind: upstream
 - found: 2026-09-28
 
