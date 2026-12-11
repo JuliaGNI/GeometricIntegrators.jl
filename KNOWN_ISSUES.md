@@ -638,3 +638,20 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   larger `f_abstol`, as for HPI in K44, is the candidate fix.
 - kind: defect
 - found: 2026-12-10
+
+### K49 · DEL's default `f_abstol` sits below its residual floor at small time steps
+
+- location: `src/integrators/vi/deleqs.jl:52`
+- evidence: the `solversize` of `DiscreteEulerLagrange` is the dimension of the problem, so on
+  the harmonic oscillator its default `f_abstol` is the floor 8 eps ≈ 1.78E-15 of
+  GeometricIntegratorsBase's sized default. Under GeometricSolvers 0.1.6 the residual floor of a
+  DEL step grows like 1/Δt on the oscillator of
+  `test/verification/variational_convergence_tests.jl`: 2.5E-16 at Δt = 1/10 and 4.4E-15 at
+  1/160. At the default, Δt = 1/80 gives 15 `STALLED` steps for the midpoint and 12 for the
+  trapezoidal discrete Lagrangian, and 1/160 gives 94 and 102; at `f_abstol = 8e-15` it gives
+  none and the order stays 2.0 (aarch64, Julia 1.13). The test passes `f_abstol = 8e-15`. A
+  `default_options(::DiscreteEulerLagrange, …)` with an `f_abstol` proportional to eps/Δt, as
+  for HPI in K44, is the candidate fix.
+- kind: defect
+- found: 2026-12-11; DEL's step moves to GeometricSolvers in part P2b-2 of the
+  GeometricIntegratorsBase 0.8 port
