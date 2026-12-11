@@ -75,7 +75,7 @@ function initsolver(solvermethod::GeometricSolvers.NonlinearMethod,
 end
 
 function solve_step!(int::StandardProjectionIntegrator, sol, params)
-    _, x̃ = split_nlsolution(nlsolution(int), int)
+    x̃ = cache(int).x̃
     x = solver(int).x
     copyto!(x, x̃)
     status = last(GeometricSolvers.solve!(solver(int), x,
