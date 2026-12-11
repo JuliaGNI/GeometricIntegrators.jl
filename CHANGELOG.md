@@ -208,6 +208,7 @@ remain a gap.
   `solverstate(int)`, and passes it to the state-taking form of `solve_with_status!`. The solve
   resets every field of the state at its start. `ProjectionIntegrator` has one more type
   parameter for it; code that writes out its parameters must add it, and the constructors fill it.
+  Known issue K8 now covers DIRK's per-stage solves alone.
 
   No call changes. Solutions are bit-identical to those before, for all
   five projections over 100 steps of `LotkaVolterra2d`. The new
