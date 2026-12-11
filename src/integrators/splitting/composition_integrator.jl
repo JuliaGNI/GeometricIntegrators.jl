@@ -102,12 +102,19 @@ end
 
 function integrate_step!(sol, history, params,
         int::CompositionIntegrator{<:AbstractSplittingMethod, <:SODEProblem})
-    # compute composition steps
+    # compute composition steps; a sub-step without a solver gives no status, and a sub-step
+    # status `NONFINITE` or `SINGULAR` ends the step before the next sub-step
+    status = nothing
     for subint in subints(int)
         # compute initial guess for subint
         initial_guess!(sol, history, params, subint)
 
         # integrate one timestep with subint
-        integrate_step!(sol, history, params, subint)
+        result = integrate_step!(sol, history, params, subint)
+        substatus = result isa GeometricSolvers.SolverStatus ? result : nothing
+        status = merge_status(status, substatus)
+        GeometricIntegratorsBase.isfatal(substatus) && return status
     end
+
+    return status
 end
