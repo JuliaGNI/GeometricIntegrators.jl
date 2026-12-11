@@ -186,6 +186,36 @@ remain a gap.
   `test/projections/inference_tests.jl` checks the bound. It does not time the query, because
   no test here passes or fails on wall-clock time.
 
+* **A step of a projected method over a Runge-Kutta or `VPRK` parent no longer allocates
+  megabytes.** `ProjectionIntegrator` initialised the parent of its projected method only when
+  the parent was built, not with the problem, so the parent stayed the named method
+  (`VPRKGauss(2)`, `Gauss(2)`), whose `tableau` builds the Gauss tableau on every call.
+  `solversize` and `CacheType` call it in every residual evaluation, so on the `LotkaVolterra2d`
+  IODE with `VPRKGauss(2)` one step allocated 14.6 MB for `SymmetricProjection` and
+  `MidpointProjection` and 5.3 MB for the standard projections (`PostProjection`,
+  `SymplecticProjection`, `VariationalProjectionOnP`), and 4.8 kB after the fix; the remainder
+  lies outside the projection step, which allocates nothing. The new method
+  `initmethod(::ProjectedMethod, ::GeometricProblem)` calls `initmethod(parent, problem)`, as
+  `GeometricIntegrator` does for a method, so the parent holds its tableau. For a `VPRK` parent
+  the cost came with #297 (unreleased: the named `VPRK` methods lost their one-argument
+  `initmethod`); for a Runge-Kutta parent, as in `SymmetricProjection(Gauss(2))`, it is in 0.20.0
+  too.
+
+  The symmetric, midpoint and standard projections also stop building a `NonlinearSolverState`
+  in every step (672 bytes per step on the `LotkaVolterra2d` IODE with
+  `SymmetricProjection(VPRKGauss(2))`, 928 bytes on `GuidingCenter4d`). `ProjectionIntegrator`
+  holds one, built once with `SolverState(solver)`, in the new field `solverstate`, read with
+  `solverstate(int)`, and passes it to the state-taking form of `solve_with_status!`. The solve
+  resets every field of the state at its start. `ProjectionIntegrator` has one more type
+  parameter for it; code that writes out its parameters must add it, and the constructors fill it.
+  Known issue K8 now covers DIRK's per-stage solves alone.
+
+  No call changes. Solutions are bit-identical to those before, for all
+  five projections over 100 steps of `LotkaVolterra2d`. The new
+  `test/projections/allocation_tests.jl` asserts, for all five projections over `VPRKGauss(2)`,
+  that a step allocates under 16 bytes (the difference of a 100-step and a 10-step run) and that
+  the parent method is a `VPRK`.
+
 ### Compatibility
 
 * **Compat only, no change in behaviour or results:** GeometricSolutions 0.7.4 is required, where

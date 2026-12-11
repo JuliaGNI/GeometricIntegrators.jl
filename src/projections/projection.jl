@@ -19,6 +19,13 @@ function initmethod(projection::ProjectionMethod, method::GeometricMethod)
     ProjectedMethod(projection, method)
 end
 
+# The parent method as it integrates `problem`, as `GeometricIntegrator` initialises a method: a
+# named method, such as `VPRKGauss(2)`, builds its tableau here, once, and not in every
+# `solversize` of a step.
+function initmethod(method::ProjectedMethod, problem::GeometricProblem)
+    ProjectedMethod(projection(method), initmethod(parent(method), problem))
+end
+
 # The projected method that integrates `problem`. A projection whose parameter was not given
 # depends on the problem: the symmetric and the midpoint projection replace R(∞) by 1 on a
 # `DAEProblem` (see `symmetric_projection.jl`); every other method stays as it is.
@@ -38,7 +45,8 @@ struct ProjectionIntegrator{
     CT <: CacheDict,
     ST <: Union{NonlinearSolver, SolverMethod},
     IT <: Union{InitialGuess, Extrapolation},
-    SIT <: AbstractIntegrator
+    SIT <: AbstractIntegrator,
+    SST <: AbstractSolverState
 } <: AbstractIntegrator
     problem::PT
     method::MT
@@ -46,6 +54,8 @@ struct ProjectionIntegrator{
     solver::ST
     iguess::IT
     subint::SIT
+    # built once with the solver and reset by every solve, so a step builds no solver state
+    solverstate::SST
 end
 
 function ProjectionIntegrator(
@@ -54,7 +64,7 @@ function ProjectionIntegrator(
         solvermethod::SolverMethod,
         iguess::Union{InitialGuess, Extrapolation},
         subint::AbstractIntegrator;
-        method = initmethod(projectionmethod),
+        method = initmethod(projectionmethod, problem),
         caches = nothing,
         options...
 )
@@ -62,7 +72,8 @@ function ProjectionIntegrator(
     caches = something(caches, CacheDict(problem, method))
     solver = initsolver(solvermethod, method, caches;
         (isempty(options) ? default_options(projectionmethod, problem) : options)...)
-    ProjectionIntegrator(problem, method, caches, solver, iguess, subint)
+    ProjectionIntegrator(
+        problem, method, caches, solver, iguess, subint, SolverState(solver))
 end
 
 function ProjectionIntegrator(
@@ -99,6 +110,7 @@ solver(int::ProjectionIntegrator) = int.solver
 iguess(int::ProjectionIntegrator) = int.iguess
 initialguess(int::ProjectionIntegrator) = int.iguess
 subint(int::ProjectionIntegrator) = int.subint
+solverstate(int::ProjectionIntegrator) = int.solverstate
 # solstep(int::ProjectionIntegrator) = int.solstep
 
 cache(int::ProjectionIntegrator, DT) = caches(int)[DT]
