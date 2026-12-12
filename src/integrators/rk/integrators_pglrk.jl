@@ -401,8 +401,8 @@ function solve_λ!(sol, params, int::GeometricIntegrator{<:PGLRK, <:AbstractProb
         return probes[]::GeometricSolvers.SolverStatus{DT}
     end
 
-    # ITP evaluates both ends itself; with no sign change across the bracket it returns
-    # NOBRACKET, and without a residual test of its own `f_reltol = 0` keeps `ftol` the bound
+    # ITP evaluates both ends itself and returns NOBRACKET where they have one sign;
+    # `f_reltol = 0` makes `ftol` the only bound of its residual test
     local options = GeometricSolvers.Options(DT; f_abstol = ftol, f_reltol = zero(DT),
         x_abstol = zero(DT), x_reltol = 8eps(DT))
     λ, interval = GeometricSolvers.solve(
