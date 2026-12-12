@@ -202,7 +202,7 @@ const FLRK_K = [2.0 0.5; 0.5 3.0]
         @test c.J[i]≈Jᵢ atol=8eps(maximum(abs, Jᵢ))
     end
 
-    # The update of a step after its stage solve, called as `integrate_step!` calls it, allocates
+    # The update of a step after its stage solve, called as a projection calls it, allocates
     # the step's one configuration and no more per stage: a stage that builds its own
     # configuration adds about 290 bytes, and a cache whose type is not inferred adds kilobytes.
     # The callbacks allocate nothing, and the bound of 64 bytes per stage leaves room for
