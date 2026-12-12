@@ -1,4 +1,6 @@
 using GeometricIntegrators
+using GeometricEquations
+using GeometricSolutions
 using GeometricProblems.HarmonicOscillator
 using RungeKutta.Tableaus
 using Test
@@ -138,6 +140,33 @@ end
     # symplecticity is an open conjecture. The trait must stay `missing`.
     @test ismissing(issymplectic(FLRK(Gauss(2))))
     @test !isenergypreserving(FLRK(Gauss(2)))
+end
+
+# The FLRK cache holds the Jacobian ∂v̄/∂q at the internal stages, from ForwardDiff with a config
+# built once with the cache. On the LODE with v̄ = p − K q, the Jacobian is −K exactly, and it is
+# taken in q, not in p (whose Jacobian is the identity).
+const FLRK_K = [2.0 0.5; 0.5 3.0]
+
+@testset "$(rpad("Formal Lagrangian Runge-Kutta cache",80))" begin
+    flrk_lode = LODEProblem((p, t, q, v, params) -> (p .= v; nothing),
+        (f, t, q, v, params) -> (f .= -q; nothing),
+        (g, t, q, v, λ, params) -> (g .= λ; nothing),
+        (ω, t, q, params) -> (ω .= 0; nothing),
+        (t, q, v, params) -> (v' * v - q' * q) / 2,
+        (0.0, 1.0), 0.1, [1.0, 0.5], [0.0, 0.2];
+        v̄ = (v, t, q, p, params) -> (v .= p .- FLRK_K * q; nothing))
+    int = GeometricIntegrator(flrk_lode, FLRK(Gauss(2)))
+    c = GeometricIntegratorsBase.cache(int)
+    CT = GeometricIntegratorsBase.CacheType(Float64, GeometricIntegratorsBase.problem(int),
+        GeometricIntegratorsBase.method(int))
+
+    @test typeof(c) === CT
+    @test all(isconcretetype, fieldtypes(CT))
+
+    sol = GeometricSolution(flrk_lode)
+    integrate!(sol, int)
+    @test sol.retcode === GeometricSolutions.ReturnCode.Success
+    @test all(J == -FLRK_K for J in c.J)
 end
 
 @testset "$(rpad("Runge-Kutta methods in the time type of the problem",80))" begin
