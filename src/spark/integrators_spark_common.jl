@@ -28,7 +28,7 @@ function copy_internal_variables!(solstep::SolutionStep{PDAE}, cache::Integrator
 
     haskey(internal(solstep), :Qp) && copyto!(internal(solstep).Qp, cache.Qp)
     haskey(internal(solstep), :Pp) && copyto!(internal(solstep).Pp, cache.Pp)
-    haskey(internal(solstep), :Vp) && copyto!(internal(solstep).Λp, cache.Λp)
+    haskey(internal(solstep), :Λp) && copyto!(internal(solstep).Λp, cache.Λp)
     haskey(internal(solstep), :Φp) && copyto!(internal(solstep).Φp, cache.Φp)
 end
 
