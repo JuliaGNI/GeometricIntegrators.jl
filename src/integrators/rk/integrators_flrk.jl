@@ -348,7 +348,9 @@ end
 Solve the linear stage equations of the adjoint (momentum) variable and assemble the
 total adjoint force ``\dot{P} = F + J^{T} (\Theta - P)``.
 
-Runs on the `DT` cache only, after the position stages have converged.
+Runs on the `DT` cache only, after the position stages have converged. Returns `false`, and
+leaves `P` and `Ṗ` unchanged, where the matrix ``I + h \, (a \otimes J^{T})`` is singular,
+otherwise `true`.
 """
 function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK},
         ::Type{DT}) where {DT}
@@ -406,7 +408,9 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK},
     end
 
     # solve A P = δP
-    LinearAlgebra.ldiv!(LinearAlgebra.lu!(C.A), C.δP)
+    F = LinearAlgebra.lu!(C.A; check = false)
+    LinearAlgebra.issuccess(F) || return false
+    LinearAlgebra.ldiv!(F, C.δP)
 
     for l in eachstage(int)
         for i in 1:D
@@ -424,6 +428,8 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK},
             C.Ṗ[l][i] = C.F[l][i] + C.G[l][i]
         end
     end
+
+    return true
 end
 
 function update!(sol, params, int::GeometricIntegrator{<:FLRK}, ::Type{DT}) where {DT}
@@ -434,19 +440,28 @@ function update!(sol, params, int::GeometricIntegrator{<:FLRK}, ::Type{DT}) wher
     update!(sol.p, cache(int, DT).Ṗ, tableau(int), timestep(int))
 end
 
+# The update after a converged stage solve, as a projection calls it on its parent integrator: it
+# has no status to return, so a singular matrix of the adjoint solve throws.
 function update!(sol, params, x::AbstractVector{DT}, int::GeometricIntegrator{<:FLRK}) where {DT}
     components!(x, sol, params, int)
-    adjoint_components!(sol, params, int, DT)
+    adjoint_components!(sol, params, int, DT) || throw(LinearAlgebra.SingularException(0))
     update!(sol, params, int, DT)
 end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:FLRK, <:AbstractProblemIODE})
-    # solve the position stages
+    # solve the position stages; a `NONFINITE` or `SINGULAR` solve ends the step, as its stages
+    # may hold an `Inf` or a `NaN`
     status = solve_step!(int, sol, params)
+    GeometricIntegratorsBase.isfatal(status) && return status
 
-    # compute the adjoint momentum and the final update
-    update!(sol, params, nlsolution(int), int)
+    # compute the adjoint momentum and the final update; a singular matrix of the adjoint solve
+    # ends the step with the code `SINGULAR` and the counts of the position solve
+    x = nlsolution(int)
+    components!(x, sol, params, int)
+    adjoint_components!(sol, params, int, eltype(x)) ||
+        return with_code_and_counts(GeometricSolvers.SINGULAR, status, status)
+    update!(sol, params, int, eltype(x))
 
     return status
 end

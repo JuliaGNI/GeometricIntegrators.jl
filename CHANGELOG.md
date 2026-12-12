@@ -11,6 +11,21 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased] — targeting 0.21.1
+
+### Fixes
+
+* **An FLRK step ends after a failed position solve, and reports a singular adjoint matrix.** A
+  step whose position solve returned `NONFINITE` or `SINGULAR` went on to the adjoint solve, at
+  stages that could hold a `NaN`. Where the matrix `I + h (a ⊗ Jᵀ)` of the adjoint solve is
+  singular, for example for a constant `J` with an eigenvalue `-1/(h μ)` for an eigenvalue `μ`
+  of `a`, `lu!` threw a `SingularException` out of `integrate`. The step now returns the status
+  of a failed position solve before the adjoint solve, and returns the code `SINGULAR` for a
+  singular adjoint matrix, so the run ends with `InternalLinearSolveFailed` and a warning. Under
+  `MidpointProjection` and `SymmetricProjection`, whose update of the FLRK step has no status to
+  return, a singular adjoint matrix still throws a `SingularException` out of `integrate`.
+
+
 ## [0.21.0] — 2026-12-12
 
 ### Breaking Changes
