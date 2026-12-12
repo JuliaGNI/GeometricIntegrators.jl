@@ -135,6 +135,50 @@ end
         "Nonlinear solver failed at timestep n=3: GeometricSolvers returned NONFINITE")
 end
 
+@testset "$(rpad("A failed FLRK solve ends the step before the adjoint solve",80))" begin
+    # v̄ is NaN after t = 0.22, so the position solve of step 3 ends with NONFINITE. ϑ is evaluated
+    # by the adjoint solve, at the position stages, and records whether a stage was not finite.
+    seen = Ref(false)
+    function ϑ(θ, t, q, v, params)
+        seen[] |= !all(isfinite, q)
+        θ .= 2 .* q
+    end
+    f(f, t, q, v, params) = f .= -3 .* q
+    ω(ω, t, q, v, params) = ω .= 0
+    l(t, q, v, params) = zero(eltype(q))
+    v̄(v, t, q, p, params) = v .= t > 0.22 ? NaN : -0.5 .* q
+    fnan = LODEProblem(ϑ, f, ω, l, (0.0, 0.5), 0.1, [1.0], [2.0]; v̄ = v̄)
+    sol, msgs, steps = warnings(() -> integrate(fnan, FLRK(Gauss(1))))
+    @test sol.retcode === ReturnCode.Unstable
+    @test steps == [3]
+    @test startswith(first(msgs),
+        "Nonlinear solver failed at timestep n=3: GeometricSolvers returned NONFINITE")
+    @test !seen[]
+end
+
+@testset "$(rpad("A singular adjoint matrix of FLRK ends the run with InternalLinearSolveFailed",80))" begin
+    # Gauss(1) has a = 1/2. With v̄ = λq and h = 1/8, the adjoint matrix 1 + h a λ is 0 exactly
+    # at λ = -16, and the position matrix 1 - h a λ is 2; at λ = -15 both are regular.
+    ϑ(θ, t, q, v, params) = θ .= 2 .* q
+    f(f, t, q, v, params) = f .= -3 .* q
+    ω(ω, t, q, v, params) = ω .= 0
+    l(t, q, v, params) = zero(eltype(q))
+    linear(λ) = LODEProblem(ϑ, f, ω, l, (0.0, 0.5), 0.125, [1.0], [2.0];
+        v̄ = (v, t, q, p, params) -> v .= λ .* q)
+
+    sol, msgs, steps = warnings(() -> integrate(linear(-16.0), FLRK(Gauss(1))))
+    @test sol.retcode === ReturnCode.InternalLinearSolveFailed
+    @test steps == [1]
+    @test startswith(first(msgs),
+        "Nonlinear solver failed at timestep n=1: GeometricSolvers returned SINGULAR")
+
+    sol, msgs, _ = warnings(() -> integrate(linear(-15.0), FLRK(Gauss(1))))
+    @test sol.retcode === ReturnCode.Success
+    @test isempty(msgs)
+    # the midpoint rule on q̇ = λq multiplies q by (1 + hλ/2) / (1 - hλ/2) in each step
+    @test isapprox(sol.q[end][1], ((1 - 15 / 16) / (1 + 15 / 16))^4; rtol = 8eps())
+end
+
 @testset "$(rpad("A Float32 run keeps its precision",80))" begin
     f32 = ODEProblem((v, t, q, params) -> (v .= -q), (0.0f0, 1.0f0), 0.1f0, [1.0f0])
     record = Vector{GS.SolverStatus{Float32}}(undef, 10)
