@@ -130,8 +130,6 @@ Base.ndims(int::ProjectionIntegrator) = ndims(cache(int))
 equations(int::ProjectionIntegrator) = functions(problem(int))
 timestep(int::ProjectionIntegrator) = timestep(problem(int))
 
-initialize!(int::ProjectionIntegrator) = initialize!(subint(int))
-
 # The projection integrator `int` without its solvers: a `ProjectionIntegrator` with the problem,
 # the method, the caches and the initial guess of `int`, the solver `nothing`, and the
 # sub-integrator `withoutsolver(subint(int))`. It is the last of the parameters

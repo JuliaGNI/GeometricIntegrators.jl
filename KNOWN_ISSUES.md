@@ -708,10 +708,12 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   Julia 1.13.5 and the same pins (GeometricIntegratorsBase `7e9fe42`, GeometricSolvers
   0.1.7). The CI run of the part's base, 48894405092, reached neither file: its jobs
   "Julia 1" and "Julia pre" stop at the PGLRK convergence file with "UndefVarError:
-  `check_solver_status` not defined". Part P2b-3 changes neither `VPRKpTableau` nor the
-  computations of these testsets. The likely cause is the conditioning of the stage system
-  (K41, issue #299), under which the rounding of the platform decides the outcome of a run;
-  no x86_64 run here confirms it.
+  `check_solver_status` not defined". Part P2b-3 changes no source of `VPRKpTableau`, but it
+  moves the GeometricIntegratorsBase pin from `c7ea6c6` to `7e9fe42` and drops SimpleSolvers,
+  and no x86_64 run of an earlier part reached these files. So whether the dependence on the
+  runner comes from this part or from an earlier one is not known. The likely cause is the
+  conditioning of the stage system (K41, issue #299), under which the rounding of the
+  platform decides the outcome of a run; no x86_64 run here confirms it.
 
   In CI run 48938708676 of the same part, two x86_64 jobs on the same Julia 1.13.5
   disagree. "Julia 1" errors with an Unexpected Pass of the s = 4 and 5 order assertions,
@@ -785,17 +787,3 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47
-
-### K56 · `initialize!` of `CompositionIntegrator` and `ProjectionIntegrator` is called by nothing
-
-- location: `src/integrators/splitting/composition_integrator.jl`
-  `function initialize!(cint::CompositionIntegrator)`
-- evidence: the two methods, and `initialize!(int::ProjectionIntegrator)` in
-  `src/projections/projection.jl`, are the only methods of `initialize!` in the package, a
-  function of its own since SimpleSolvers is no dependency; outside them no file of `src/` or
-  `test/` calls it (`grep -rn 'initialize!' src test` lists only these definitions and
-  comments). Each calls `initialize!` on its sub-integrators, which for a `GeometricIntegrator`
-  has no method, so a call raises a `MethodError`.
-- kind: dead code
-- found: 2026-12-12, in part P2b-3 of the GeometricIntegratorsBase 0.8 port, which removes
-  `import SimpleSolvers: initialize!`

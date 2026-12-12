@@ -106,12 +106,6 @@ timestep(int::CompositionIntegrator) = timestep(problem(int))
 
 initial_guess!(sol, history, params, ::CompositionIntegrator) = nothing
 
-function initialize!(cint::CompositionIntegrator)
-    for int in subints(cint)
-        initialize!(int)
-    end
-end
-
 function integrate_step!(sol, history, params,
         int::CompositionIntegrator{<:AbstractSplittingMethod, <:SODEProblem})
     # compute composition steps; a sub-step without a solver gives no status, and a sub-step
