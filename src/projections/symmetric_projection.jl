@@ -62,7 +62,7 @@ end
     ST, timetype(problem), typeof(problem),
     nconstraints(problem), solversize(parent(method), problem)}
 
-default_solver(::ProjectedMethod{<:SymmetricProjection}) = Newton()
+default_solver(::ProjectedMethod{<:SymmetricProjection}) = GeometricSolvers.Newton()
 default_iguess(::ProjectedMethod{<:SymmetricProjection}) = HermiteExtrapolation()
 
 # function Base.show(io::IO, int::ProjectedMethod{<:SymmetricProjection})
@@ -256,10 +256,8 @@ function update!(sol, params, x::AbstractVector{ST}, int::SymmetricProjectionInt
 end
 
 function integrate_step!(sol, history, params, int::SymmetricProjectionIntegrator)
-    # call nonlinear solver for projection and act on the outcome it reports
-    solverstatus = solve_with_status!(
-        nlsolution(int), solver(int), solverstate(int), (sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver for projection
+    status = solve_step!(int, sol, params)
 
     # check_jacobian(solver(int))
     # print_jacobian(solver(int))
@@ -269,4 +267,6 @@ function integrate_step!(sol, history, params, int::SymmetricProjectionIntegrato
 
     # update solution step
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

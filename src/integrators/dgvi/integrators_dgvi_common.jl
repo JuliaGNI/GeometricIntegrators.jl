@@ -59,7 +59,7 @@ issymmetric(::Union{DGVIMethod, Type{<:DGVIMethod}}) = missing
 issymplectic(::Union{DGVIMethod, Type{<:DGVIMethod}}) = missing
 isiodemethod(::Union{DGVIMethod, Type{<:DGVIMethod}}) = true
 
-default_solver(::DGVIMethod) = Newton()
+default_solver(::DGVIMethod) = GeometricSolvers.Newton()
 default_iguess(::DGVIMethod) = HermiteExtrapolation()
 
 basis(method::DGVIMethod) = method.basis
@@ -609,8 +609,7 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:DGVIMethod, <:AbstractProblemIODE})
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    status = solve_step!(int, sol, params)
     update!(sol, params, nlsolution(int), int)
+    return status
 end

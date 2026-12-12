@@ -2,6 +2,8 @@ using GeometricIntegrators
 using GeometricIntegrators.Integrators: projection_parameter, method as integrator_method
 using GeometricProblems.HarmonicOscillator
 using GeometricProblems: LotkaVolterra2d
+import GeometricSolutions: ReturnCode
+import GeometricSolvers
 using LinearAlgebra: norm
 using RungeKutta
 using Test
@@ -143,10 +145,13 @@ end
     @test projection(SymplecticProjection(VPSRK3())).RU≈[0, -1] atol=32eps()
 
     # the parameter reaches the integration: R(∞) of Lobatto IIIC(2) is 0, and the midpoint
-    # projection with it is accurate to 1E-3 on the harmonic oscillator, with R∞ = -1 it is not
+    # projection with it is accurate to 1E-3 on the harmonic oscillator, with R∞ = -1 it is not;
+    # the run with R∞ = -1 solves with a line search, without which it diverges (K54)
     sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2))))
     @test relative_maximum_error(sol.q, ref.q) < 1E-3
-    sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1))
+    sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1);
+        solver = GeometricSolvers.Newton(; globalization = GeometricSolvers.Backtracking()))
+    @test sol.retcode == ReturnCode.Success
     @test relative_maximum_error(sol.q, ref.q) ≥ 1E-3
 
     # the VPRK wrappers pass the keyword to the projection, for a VPRK method and for a tableau;

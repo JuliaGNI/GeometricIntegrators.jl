@@ -43,10 +43,9 @@ struct ProjectionIntegrator{
     # constructor method with a parametric problem type, which another package can add,
     # matches the call.
     CT <: CacheDict,
-    ST <: Union{NonlinearSolver, SolverMethod},
+    ST <: Union{Nothing, GeometricSolvers.NonlinearSolver},
     IT <: Union{InitialGuess, Extrapolation},
-    SIT <: AbstractIntegrator,
-    SST <: AbstractSolverState
+    SIT <: AbstractIntegrator
 } <: AbstractIntegrator
     problem::PT
     method::MT
@@ -54,14 +53,14 @@ struct ProjectionIntegrator{
     solver::ST
     iguess::IT
     subint::SIT
-    # built once with the solver and reset by every solve, so a step builds no solver state
-    solverstate::SST
 end
 
+# The solver is typed by the parameters of a step, `(sol, params, withoutsolver(int))`, as the
+# solver of a `GeometricIntegrator` is.
 function ProjectionIntegrator(
         problem::AbstractProblem,
         projectionmethod::ProjectionMethod,
-        solvermethod::SolverMethod,
+        solvermethod,
         iguess::Union{InitialGuess, Extrapolation},
         subint::AbstractIntegrator;
         method = initmethod(projectionmethod, problem),
@@ -70,18 +69,23 @@ function ProjectionIntegrator(
 )
     method = resolve_projection(problem, method)
     caches = something(caches, CacheDict(problem, method))
-    solver = initsolver(solvermethod, method, caches;
+    view = ProjectionIntegrator(problem, method, caches, nothing, iguess,
+        GeometricIntegratorsBase.withoutsolver(subint))
+    solstep = GeometricIntegratorsBase.step_solution(problem)
+    p = (GeometricIntegratorsBase.current(solstep),
+        GeometricIntegratorsBase.parameters(solstep),
+        view)
+    solver = initsolver(solvermethod, method, caches, p;
         (isempty(options) ? default_options(projectionmethod, problem) : options)...)
-    ProjectionIntegrator(
-        problem, method, caches, solver, iguess, subint, SolverState(solver))
+    ProjectionIntegrator(problem, method, caches, solver, iguess, subint)
 end
 
 function ProjectionIntegrator(
         problem::AbstractProblem,
         projectionmethod::ProjectionMethod,
-        solvermethod::SolverMethod,
+        solvermethod,
         iguess::Union{InitialGuess, Extrapolation},
-        parent_solvermethod::SolverMethod,
+        parent_solvermethod,
         parent_iguess::Union{InitialGuess, Extrapolation};
         kwargs...
 )
@@ -103,6 +107,17 @@ function GeometricIntegrator(
         parent_solver, parent_initialguess; kwargs...)
 end
 
+# The run of a projection integrator over the steps `n₁:n₂` into `sol`, as GeometricIntegratorsBase
+# builds it for a `GeometricIntegrator`; `integrate(problem, method)` is `solve!(init(…))`.
+function GeometricIntegratorsBase.init(sol::GeometricSolution, int::ProjectionIntegrator,
+        n₁::Int = 1, n₂::Int = ntime(sol); kwargs...)
+    GeometricIntegratorsBase.IntegratorRun(sol, int, n₁, n₂; kwargs...)
+end
+
+function GeometricIntegratorsBase.init(int::ProjectionIntegrator; kwargs...)
+    GeometricIntegratorsBase.init(GeometricIntegratorsBase.Solution(problem(int)), int; kwargs...)
+end
+
 problem(int::ProjectionIntegrator) = int.problem
 method(int::ProjectionIntegrator) = int.method
 caches(int::ProjectionIntegrator) = int.caches
@@ -110,7 +125,6 @@ solver(int::ProjectionIntegrator) = int.solver
 iguess(int::ProjectionIntegrator) = int.iguess
 initialguess(int::ProjectionIntegrator) = int.iguess
 subint(int::ProjectionIntegrator) = int.subint
-solverstate(int::ProjectionIntegrator) = int.solverstate
 # solstep(int::ProjectionIntegrator) = int.solstep
 
 cache(int::ProjectionIntegrator, DT) = caches(int)[DT]
@@ -123,7 +137,22 @@ Base.ndims(int::ProjectionIntegrator) = ndims(cache(int))
 equations(int::ProjectionIntegrator) = functions(problem(int))
 timestep(int::ProjectionIntegrator) = timestep(problem(int))
 
-initialize!(int::ProjectionIntegrator) = initialize!(subint(int))
+# The projection integrator `int` without its solvers: a `ProjectionIntegrator` with the problem,
+# the method, the caches and the initial guess of `int`, the solver `nothing`, and the
+# sub-integrator `withoutsolver(subint(int))`. It is the last of the parameters
+# `(sol, params, withoutsolver(int))` that the residual of the projection receives.
+function GeometricIntegratorsBase.withoutsolver(int::ProjectionIntegrator)
+    ProjectionIntegrator(problem(int), method(int), caches(int), nothing, iguess(int),
+        GeometricIntegratorsBase.withoutsolver(subint(int)))
+end
+
+# Solve the nonlinear system of the projection of one step in `nlsolution(int)`, with
+# `solver(int)` and the parameters `(sol, params, withoutsolver(int))`, and return its
+# `GeometricSolvers.SolverStatus`.
+function solve_step!(int::ProjectionIntegrator, sol, params)
+    last(GeometricSolvers.solve!(solver(int), nlsolution(int),
+        (sol, params, GeometricIntegratorsBase.withoutsolver(int))))
+end
 
 # const DAEProjectionIntegrator{MT} = ProjectionIntegrator{MT, <:DAEProblem} where {{MT <: ProjectionMethod}}
 # const IODEProjectionIntegrator{MT} = ProjectionIntegrator{MT, <:IODEProblem} where {{MT <: ProjectionMethod}}

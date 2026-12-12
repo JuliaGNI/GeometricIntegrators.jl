@@ -2,6 +2,7 @@ using GeometricIntegrators
 using GeometricIntegrators.SPARK
 using GeometricProblems.LotkaVolterra2d
 using LinearAlgebra
+using Logging
 using RungeKutta
 import GeometricIntegratorsBase
 using Test
@@ -24,41 +25,31 @@ ldae_slrk = ldaeproblem_slrk(q₀; timespan = tspan, timestep = Δt, parameters 
 ref = integrate(ode, Gauss(8))
 
 # Several known-broken / order-reduced SPARK methods below genuinely diverge, hit singular
-# stage systems, or reduce order (see the "SPARK suite" section of docs/src/audit.md). Their
-# solves emit nonlinear-solver stagnation, iteration-cap and backtracking line-search
-# warnings that are correct symptoms and not fixable via the solver (a different solver,
-# line search or iteration cap does not help). Silencing them takes both kwargs:
-# `verbosity` gates the stagnation and line-search messages, `warn_iterations` the "Solver
-# took N iterations" cap message. Neither touches the tolerances, so the measured errors
-# are unaffected.
-#
-# One warning is *not* silenced by either, and is expected: since SimpleSolvers 0.11 a
-# non-finite direction throws instead of stalling silently, and GeometricIntegratorsBase
-# catches that in its time-stepping loop, warns naming the timestep, and returns the
-# trajectory truncated at the previous step. That warning is GeometricIntegratorsBase's own,
-# so no SimpleSolvers option reaches it. It fires once here, from a diverging `@test_broken`
-# method, and is left in place as a correct symptom — see the 0.11.0 update in the
-# "warning census" of docs/src/audit.md.
+# stage systems, or reduce order (see the "SPARK suite" section of docs/src/audit.md). The
+# integration loop of GeometricIntegratorsBase warns at a failed step, naming the time step
+# and the status code of GeometricSolvers; a step whose status is `SINGULAR` or `NONFINITE`
+# ends the run, and the trajectory is valid up to the step before. These warnings are correct
+# symptoms of the known-broken methods and are left in place.
 
 # Where the mechanism is unambiguous, the known-broken cases below assert *why* each fails
-# rather than merely that it is inaccurate: a structurally singular stage system throws a
-# `SingularException` (`@test_throws`); an order-deficient/unstable method whose per-step
-# solves are healthy is asserted `converged`; a solve that stalls at the residual floor is
-# asserted `stalled`. `nlsolve_outcome` drives one step manually and reads the nonlinear
-# solver's status (`status`/`isconverged`/`isstalled` are public but unexported, hence the
-# explicit import). The remaining cases are only *marginally* singular — they converge or
-# zero-pivot depending on rounding — so neither assertion is reliable and they stay
-# `@test_broken`.
-using GeometricIntegratorsBase: solver, solverstate
-using SimpleSolvers: status, isconverged, isstalled, config
-function nlsolve_outcome(prob, method)
-    int = GeometricIntegrator(prob, method; verbosity = 0, warn_iterations = 0)
+# rather than merely that it is inaccurate, by the status code of the first step: a
+# structurally singular stage system gives `SINGULAR`, where the LU factorisation meets an
+# exact zero pivot, or `NONFINITE`, where the factorisation passes and the Newton step or
+# the residual is not finite; which of the two a case gives depends on rounding, so both
+# codes are accepted. An order-deficient/unstable method whose per-step
+# solves are healthy gives `SUCCESS`. `step_status` drives one step manually and returns the
+# `GeometricSolvers.SolverStatus` that `integrate!(solstep, int)` returns. The remaining
+# cases are only *marginally* singular — they converge or fail depending on rounding — so
+# neither assertion is reliable and they stay `@test_broken`.
+import GeometricSolutions: ReturnCode
+import GeometricSolvers
+function step_status(prob, method)
+    int = GeometricIntegrator(prob, method)
     ss = GeometricIntegratorsBase.solutionstep(int, GeometricIntegratorsBase.initialstate(prob))
     GeometricIntegratorsBase.reset!(ss, Δt)
     GeometricIntegratorsBase.integrate!(ss, int)
-    st = status(solver(int), solverstate(int))
-    (converged = isconverged(st), stalled = isstalled(st, config(solver(int))))
 end
+issingular(status) = status.code in (GeometricSolvers.SINGULAR, GeometricSolvers.NONFINITE)
 
 @testset "$(rpad("SLRK integrators",80))" begin
     sol = integrate(ldae_slrk, SLRKLobattoIIIAB(2))
@@ -291,18 +282,18 @@ end
 
     # order-deficient at s=2 (only order 1, meas 0.18)
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, SPARKLobattoIIIAIIIB(2); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, SPARKLobattoIIIAIIIB(2)).q,
         ref.q) < 1E-6
 
     # SPARKLobattoIIIBIIIA diverges (non-finite at s=2; finite-but-wrong at s=3/s=4, meas 0.58 / 0.03)
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, SPARKLobattoIIIBIIIA(2); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, SPARKLobattoIIIBIIIA(2)).q,
         ref.q) < 1E-6
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, SPARKLobattoIIIBIIIA(3); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, SPARKLobattoIIIBIIIA(3)).q,
         ref.q) < 1E-6
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, SPARKLobattoIIIBIIIA(4); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, SPARKLobattoIIIBIIIA(4)).q,
         ref.q) < 2E-10
 end
 
@@ -343,45 +334,53 @@ end
 include("../helpers/rounding_sweep.jl")
 
 # The error of `method` from each start of `perturbed_starts(q₀, 24)`, 50 starts, against Gauss(8)
-# from the same start; `:singular` where the solve raises `SingularException`.
+# from the same start, where the run ends with `ReturnCode.Success`; `:singular` where a step
+# ends the run with the status `SINGULAR` or `NONFINITE`, and `:failed` where the run ends with
+# another return code. The keywords go to `integrate`.
 function errors_over_starts(method; kwargs...)
     map(perturbed_starts(q₀, 24)) do q
         ode_q = odeproblem(q; timespan = tspan, timestep = Δt, parameters = params)
         idae_q = idaeproblem(q; timespan = tspan, timestep = Δt, parameters = params)
-        try
-            relative_maximum_error(integrate(idae_q, method; kwargs...).q,
-                integrate(ode_q, Gauss(8)).q)
-        catch err
-            err isa SingularException || rethrow()
-            :singular
-        end
+        sol = integrate(idae_q, method; kwargs...)
+        sol.retcode === ReturnCode.Success ?
+        relative_maximum_error(sol.q, integrate(ode_q, Gauss(8)).q) :
+        sol.retcode in (ReturnCode.InternalLinearSolveFailed, ReturnCode.Unstable) ?
+        :singular : :failed
     end
 end
 
+# An accepted outcome of `errors_over_starts`: an error below `tol`, or a run that ends on a
+# singular or non-finite step, the mechanism of a singular stage system.
+accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
+
 @testset "$(rpad("VSPARK integrators",80))" begin
 
-    # converges to 2.7E-10 but the backtracking line search struggles in the tail
-    # (many "did not satisfy sufficient decrease" warnings without hitting the
-    # solver iteration cap); tolerance tuning does not clear them, so they are silenced
-    # with `verbosity = 0`.
-    sol = integrate(idae, VSPARK(SPARKLobABC(3)); verbosity = 0, warn_iterations = 0)
+    # converges to 2.7E-10, with every step solved and no warning (GeometricSolvers 0.1.6,
+    # aarch64, Julia 1.13)
+    sol = integrate(idae, VSPARK(SPARKLobABC(3)))
     @test relative_maximum_error(sol.q, ref.q) < 4E-10
 
     sol = integrate(idae, VSPARK(SPARKLobABC(4)))
     @test relative_maximum_error(sol.q, ref.q) < 1E-14
 
-    # order-reduced vs s=4; the solver stalls at a few steps regardless of tolerance
-    # or solver choice, so its warnings are silenced with `verbosity = 0` rather than
-    # tuned away. Its outcome depends on rounding: from the 50 starts of `errors_over_starts`,
-    # 88 % give an error below 8E-6, 10 % raise `SingularException` and 2 % give 0.127, on
-    # aarch64 with Julia 1.12 and 1.13 (`scripts/spark_rounding_sweep.jl`). A CI runner raised
-    # `SingularException` at q₀. So the test asserts the rate, with a margin for other CPUs.
-    outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)); verbosity = 0, warn_iterations = 0)
+    # order-reduced vs s=4. With VSPARK's default, `Newton(; linsolve = SVDFactorization())`,
+    # every one of the 50 starts of `errors_over_starts` gives 3.9E-6 with no warning
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13), and the bound of 8E-6 is about twice that
+    # error. The first assertion counts a run that ends on a singular or non-finite step as an
+    # accepted outcome, as for `SPARKLobattoIIIBIIIA(2)` below. K7 records the outcomes under
+    # other solvers.
+    outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)))
+    @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
     @test count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4
+    # With the LU factorisation of `Newton()`, every one of the 50 starts ends the run with
+    # `ReturnCode.Unstable` (K45); a singular or non-finite step is an accepted outcome
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+    outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)); solver = GeometricSolvers.Newton())
+    @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
 
     # converges to 5.2E-12. Its residual floor is ~3e-15, the highest of the SPARK family,
     # but so is its solversize (48), so the sized default f_abstol ≈ 1.1e-14 still clears it
-    # and the solve is silent — hence no suppression here, unlike the two SPARKLob*(3) cases.
+    # and the solve is silent.
     sol = integrate(idae, VSPARK(SPARKLobABD(4)))
     @test relative_maximum_error(sol.q, ref.q) < 8E-12
 
@@ -402,41 +401,47 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 1E-14
 
     # The BIIIA s=2 stage system is **numerically singular**, exactly like the AIIIB partner
-    # asserted `SingularException` below — the residual Jacobian at the first step has
+    # asserted singular below — the residual Jacobian at the first step has
     # σmin/σmax ≈ 5.7E-17/3.2, i.e. cond ≈ 5.6E16, against 8.5E16 for `SPARKLobattoIIIAIIIB(2)`
     # and 3.0E17 for `SPARKGLRK(2)`. Its σmin sits an order *below* the n·eps·σmax ≈ 1.8E-14
     # at which a 26×26 system stops having a numerical rank, so this is audit finding S8 for
     # the whole s = 2 family and not a case that happens to be better conditioned.
     #
     # Whether the factorisation lands on an exact zero pivot, on one of ~1E-17 or on a usable
-    # one is a rounding accident, which a start a few ULPs away or another CPU changes. From the
-    # 50 starts of `errors_over_starts`, 68 % give an error below 1E-6, 22 % raise
-    # `SingularException` and 10 % give errors up to 3.1E-3, on aarch64 with Julia 1.12 and 1.13
-    # (`scripts/spark_rounding_sweep.jl`); a CI runner gave 5.8E-4 at q₀. So the test asserts the
-    # rate of the two accepted outcomes, the answer and the mechanism, with a margin for other
-    # CPUs. Where it does return, the solve stalls at rfₐ ≈ 3.6E-5 on some steps, so the sweep
-    # runs at `verbosity = 0`.
+    # one is a rounding accident, which a start a few ULPs away or another CPU changes. With
+    # GeometricSolvers' `Newton()` and its LU factorisation, 29 of the 50 starts of
+    # `errors_over_starts` give 8.7E-7 to 8.9E-7 and 21 end the run with `ReturnCode.Unstable`;
+    # with VSPARK's default, whose linear solve is an SVD, all 50 give 8.9E-7
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13). So the test asserts the rate of the two
+    # accepted outcomes, the answer and the mechanism.
     #
     # The margin is half of the starts. Because the stage system is numerically singular
-    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU: it is 45 of 50 on aarch64,
-    # 34 of 50 on an Ubuntu and a Windows CI runner and at least 38 of 50 on another x86 one.
-    outcomes = errors_over_starts(VSPARK(SPARKLobattoIIIBIIIA(2)); verbosity = 0,
-        warn_iterations = 0)
-    @test count(x -> x === :singular || x < 1E-6, outcomes) ≥ length(outcomes) / 2
+    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU. K6 records the rates under
+    # other solvers and CPUs.
+    outcomes = errors_over_starts(VSPARK(SPARKLobattoIIIBIIIA(2)))
+    @test count(accepted(1E-6), outcomes) ≥ length(outcomes) / 2
 
     # --- known-broken (see docs/src/audit.md) --- assert the mechanism per case.
 
-    # Singular stage system at s=2 (the coinciding tableau pair) → SingularException.
-    @test_throws SingularException integrate(idae, VSPARK(SPARKGLRK(1)))
-    @test_throws SingularException integrate(idae, VSPARK(SPARKGLRK(2)))
-    @test_throws SingularException integrate(idae, VSPARK(SPARKLobattoIIIAIIIB(2)))
-    # SPARKLobABC(2) stalls at the residual floor, SPARKLobABD(2) converges to an
-    # order-deficient answer (meas 0.06) — both marginal, so kept as @test_broken.
+    # Singular stage system at s=2 (the coinciding tableau pair). With an LU factorisation the
+    # first step gives `SINGULAR` for SPARKGLRK(1) and SPARKLobattoIIIAIIIB(2) and `NONFINITE`
+    # for SPARKGLRK(2). VSPARK's default solves by SVD, at the numerical rank: SPARKGLRK(1) and
+    # SPARKGLRK(2) stop at `MAXITERS` after 100 iterations with residual norms of 1.1E-7 and
+    # 3.2E-8, and SPARKLobattoIIIAIIIB(2) converges with `SUCCESS` in 2 iterations to 6.4E-16
+    # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+    @test step_status(idae, VSPARK(SPARKGLRK(1))).code == GeometricSolvers.MAXITERS
+    @test step_status(idae, VSPARK(SPARKGLRK(2))).code == GeometricSolvers.MAXITERS
+    @test step_status(idae, VSPARK(SPARKLobattoIIIAIIIB(2))).code ==
+          GeometricSolvers.SUCCESS
+    # Singular stage systems at s = 2, both marginal, so kept as @test_broken. With VSPARK's
+    # default solver, SPARKLobABC(2) ends with `ReturnCode.Success` at an error of 5.0E-4, and
+    # SPARKLobABD(2) ends with `ReturnCode.Stalled` at 9.5E-2, after one `STALLED` step, at
+    # n = 2 (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, VSPARK(SPARKLobABC(2)); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, VSPARK(SPARKLobABC(2))).q,
         ref.q) < 1E-6
     @test_broken relative_maximum_error(  # issue #245
-        integrate(idae, VSPARK(SPARKLobABD(2)); verbosity = 0, warn_iterations = 0).q,
+        integrate(idae, VSPARK(SPARKLobABD(2))).q,
         ref.q) < 1E-6
 
     sol = integrate(idae, VSPARK(SPARKGLRKLobattoIIIAIIIB(1)))
@@ -640,11 +645,14 @@ end
     # --- known-broken (see docs/src/audit.md) ---
 
     # The per-step solves converge cleanly, but the method is unstable on this problem:
-    # the trajectory grows instead of tracking the reference (meas 20.0 / 11.3 / 1.61 / 0.15).
-    @test nlsolve_outcome(pdae, TableauHPARKLobattoIIIAIIIB(2)).converged
-    @test nlsolve_outcome(pdae, TableauHPARKLobattoIIIAIIIB(3)).converged
-    @test nlsolve_outcome(pdae, TableauHPARKLobattoIIIBIIIA(2)).converged
-    @test nlsolve_outcome(pdae, TableauHPARKLobattoIIIBIIIA(3)).converged
+    # the trajectory grows instead of tracking the reference (meas 20.0 / 11.3 / 1.61 / 0.15;
+    # with GeometricSolvers 0.1.6 the runs of LobattoIIIAIIIB(3) and LobattoIIIBIIIA(2) end
+    # with `ReturnCode.Unstable` at n = 9, the first with a `NONFINITE` step and the second
+    # with NaNs in the solution). The first step gives `SUCCESS`.
+    @test step_status(pdae, TableauHPARKLobattoIIIAIIIB(2)).code == GeometricSolvers.SUCCESS
+    @test step_status(pdae, TableauHPARKLobattoIIIAIIIB(3)).code == GeometricSolvers.SUCCESS
+    @test step_status(pdae, TableauHPARKLobattoIIIBIIIA(2)).code == GeometricSolvers.SUCCESS
+    @test step_status(pdae, TableauHPARKLobattoIIIBIIIA(3)).code == GeometricSolvers.SUCCESS
 end
 
 # TODO: Replace pdae with hdae !!!
@@ -704,13 +712,14 @@ end
 
     # --- known-broken (see docs/src/audit.md) ---
 
-    # Singular stage system (the coinciding Lobatto pair) → SingularException at every s.
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIAIIIB(2)))
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIAIIIB(3)))
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIAIIIB(4)))
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIBIIIA(2)))
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIBIIIA(3)))
-    @test_throws SingularException integrate(pdae, HSPARK(SPARKLobattoIIIBIIIA(4)))
+    # Singular stage system (the coinciding Lobatto pair) at every s: the first step gives
+    # `SINGULAR` in each of the six cases (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIAIIIB(2))))
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIAIIIB(3))))
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIAIIIB(4))))
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIBIIIA(2))))
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIBIIIA(3))))
+    @test issingular(step_status(pdae, HSPARK(SPARKLobattoIIIBIIIA(4))))
 end
 
 @testset "$(rpad("HSPARK integrators with projection on primary constraint",80))" begin
@@ -764,32 +773,35 @@ end
     ### HSPARKsecondary Integrators ###
 
     # HSPARKsecondary is EXPERIMENTAL: a residual singularity in the ω secondary-constraint
-    # block makes every variant raise a SingularException at every s, which is what is
-    # asserted here. Three of the 24 solves iterate and warn before the factorisation
-    # aborts (TableauHSPARKLobattoIIID(2), TableauHSPARKGLRKLobattoIIIE(2) and
-    # TableauHSPARKGLRKLobattoIIIAB(4) — 12 warning events between them), so all of them
-    # run at `verbosity = 0, warn_iterations = 0`. See the "SPARK submodule" pass in
-    # docs/src/audit.md for the two implementation bugs fixed along the way (the
+    # block makes the stage system of every variant singular at every s, which is what is
+    # asserted here. The first step gives `SINGULAR` for TableauHSPARKLobattoIIIAB(2),
+    # TableauHSPARKLobattoIIIBA(2) and TableauHSPARKLobattoIIIE(2), and `NONFINITE` for the
+    # other 21 (GeometricSolvers 0.1.6, aarch64, Julia 1.13). See the "SPARK submodule" pass
+    # in docs/src/audit.md for the two implementation bugs fixed along the way (the
     # a_p_2 / a_p_3 shape in getTableauHSPARK, and the disabled null-vector residual that
     # left an unconstrained Jacobian row).
     for s in (2, 3, 4)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKLobattoIIIAB(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKLobattoIIIBA(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKLobattoIIID(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKLobattoIIIE(s); verbosity = 0, warn_iterations = 0)
+        @test issingular(step_status(hdae, TableauHSPARKLobattoIIIAB(s)))
+        @test issingular(step_status(hdae, TableauHSPARKLobattoIIIBA(s)))
+        @test issingular(step_status(hdae, TableauHSPARKLobattoIIID(s)))
+        @test issingular(step_status(hdae, TableauHSPARKLobattoIIIE(s)))
 
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKGLRKLobattoIIIAB(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKGLRKLobattoIIIBA(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKGLRKLobattoIIID(s); verbosity = 0, warn_iterations = 0)
-        @test_throws SingularException integrate(
-            hdae, TableauHSPARKGLRKLobattoIIIE(s); verbosity = 0, warn_iterations = 0)
+        @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIIAB(s)))
+        @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIIBA(s)))
+        @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIID(s)))
+        @test issingular(step_status(hdae, TableauHSPARKGLRKLobattoIIIE(s)))
+    end
+
+    # TableauHSPARKLobattoIIIAB(2) ends the run at its first step, at the default options and
+    # at one Newton iteration: the status `SINGULAR`, the return code
+    # `InternalLinearSolveFailed` and one warning, which names the time step n = 1.
+    for kw in ((;), (max_iterations = 1,))
+        record = Vector{GeometricSolvers.SolverStatus{Float64}}(undef, nt)
+        sol = @test_logs (:warn,
+            r"^Nonlinear solver failed at timestep n=1: GeometricSolvers returned SINGULAR") min_level=Logging.Warn integrate(
+            hdae, TableauHSPARKLobattoIIIAB(2); record = record, kw...)
+        @test sol.retcode === ReturnCode.InternalLinearSolveFailed
+        @test record[1].code == GeometricSolvers.SINGULAR
     end
 end
 
@@ -832,12 +844,12 @@ end
         @test_throws mismatch(name, Float64, T) integrate(prob32, method(Float64))
         @test_throws mismatch(name, T, Float64) integrate(prob64, method(T))
 
-        # HSPARKsecondary is singular in every type (see the testset above). The exception comes
-        # from the LU factorisation of LinearAlgebra and has no message of its own.
+        # HSPARKsecondary is singular in every type (see the testset above): in `Float32` the
+        # first step gives `NONFINITE` and ends the run with `ReturnCode.Unstable`
+        # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
         if name == "HSPARKsecondary"
-            # ast-grep-ignore: test-throws-bare-type
-            @test_throws SingularException integrate(
-                prob32, method(T); verbosity = 0, warn_iterations = 0)
+            @test integrate(prob32, method(T)).retcode in
+                  (ReturnCode.InternalLinearSolveFailed, ReturnCode.Unstable)
             continue
         end
 

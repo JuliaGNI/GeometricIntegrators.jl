@@ -3,7 +3,7 @@ abstract type HPIMethod <: LODEMethod end
 
 isiodemethod(::Union{HPIMethod, Type{<:HPIMethod}}) = true
 
-default_solver(::HPIMethod) = Newton()
+default_solver(::HPIMethod) = GeometricSolvers.Newton()
 default_iguess(::HPIMethod) = HermiteExtrapolation()
 
 function initial_guess!(sol, history, params, int::GeometricIntegrator{<:HPIMethod})
@@ -38,11 +38,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:HPIMethod, <:AbstractProblemIODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # compute final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

@@ -56,7 +56,7 @@ abstract type IPRKMethod <: PRKMethod end
 isexplicit(method::Union{IPRKMethod, Type{<:IPRKMethod}}) = false
 isimplicit(method::Union{IPRKMethod, Type{<:IPRKMethod}}) = true
 
-default_solver(::IPRKMethod) = Newton()
+default_solver(::IPRKMethod) = GeometricSolvers.Newton()
 default_iguess(::IPRKMethod) = HermiteExtrapolation()
 
 """
@@ -260,11 +260,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:IPRK, <:AbstractProblemPODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # compute vector fields at internal stages
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

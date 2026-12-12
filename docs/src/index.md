@@ -83,7 +83,6 @@ Pages = [
     "modules/projections.md",
     "modules/problems.md",
     "modules/rungekutta.md",
-    # "modules/simulations.md",
     "modules/solutions.md",
     "modules/spark.md",
 ]

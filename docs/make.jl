@@ -3,7 +3,6 @@ using DocumenterCitations
 using DocumenterInterLinks
 using GeometricIntegrators
 using RungeKutta
-using Weave
 
 ENV["GKSwstype"] = "100"
 
@@ -26,7 +25,31 @@ fallbacks = ExternalFallbacks(
 
 DocMeta.setdocmeta!(GeometricIntegrators, :DocTestSetup, :(using GeometricIntegrators); recursive = true)
 
-weave(joinpath(@__DIR__, "src", "methods.jmd"), out_path = joinpath(@__DIR__, "src"), doctype = "github")
+# The Methods page: the list of all methods, then one list per problem type with more than one
+# method, as `MethodList` writes them in Markdown.
+open(joinpath(@__DIR__, "src", "methods.md"), "w") do io
+    print(io, "# List of all Methods\n\n")
+    show(io, "text/markdown", GeometricIntegrators.Integrators.MethodList(refs = true))
+    for (prob, selector) in (
+        ("ODE", GeometricIntegrators.Integrators.isodemethod),
+        ("PODE", GeometricIntegrators.Integrators.ispodemethod),
+        ("HODE", GeometricIntegrators.Integrators.ishodemethod),
+        ("IODE", GeometricIntegrators.Integrators.isiodemethod),
+        ("LODE", GeometricIntegrators.Integrators.islodemethod),
+        ("SODE", GeometricIntegrators.Integrators.issodemethod),
+        ("DAE", GeometricIntegrators.Integrators.isdaemethod),
+        ("PDAE", GeometricIntegrators.Integrators.ispdaemethod),
+        ("HDAE", GeometricIntegrators.Integrators.ishdaemethod),
+        ("IDAE", GeometricIntegrators.Integrators.isidaemethod),
+        ("LDAE", GeometricIntegrators.Integrators.isldaemethod)
+    )
+        methods = GeometricIntegrators.Integrators.MethodList(selector = selector, refs = true)
+        if length(methods) > 1
+            print(io, "\n## $(prob) Methods\n\n")
+            show(io, "text/markdown", methods)
+        end
+    end
+end
 
 makedocs(
     sitename = "GeometricIntegrators.jl",
@@ -90,7 +113,6 @@ makedocs(
             "Problems" => "modules/problems.md",
             "Projections" => "modules/projections.md",
             "Runge-Kutta Tableaus" => "modules/rungekutta.md",
-            # "Simulations"         => "modules/simulations.md",
             "Solutions" => "modules/solutions.md",
             "SPARK Methods" => "modules/spark.md"
         ],

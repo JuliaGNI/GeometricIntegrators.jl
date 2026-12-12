@@ -15,6 +15,77 @@ remain a gap.
 
 ### Changes
 
+* **Breaking: the implicit Runge-Kutta, partitioned Runge-Kutta, FLRK, VPRK, VPRKpTableau,
+  position-momentum, Galerkin, degenerate variational, Hamilton-Pontryagin and SPARK methods
+  solve with GeometricSolvers through GeometricIntegratorsBase main.** Their step calls
+  `solve_step!(int, sol, params)` and returns its `GeometricSolvers.SolverStatus`, and the
+  loop of GeometricIntegratorsBase writes `retcode`, warns at a failed step and ends the run
+  at a `SINGULAR` or `NONFINITE` step; the step no longer warns itself. Under an LU
+  factorisation a singular stage system gives the status `SINGULAR` or `NONFINITE` in place of
+  a `SingularException`. Every `default_solver` of this package returns a
+  `GeometricSolvers.Newton`: `Newton()`, whose linear solver is `LUFactorization()`, and for
+  `VSPARK` `Newton(; linsolve = SVDFactorization())`, because its stage Jacobian can be
+  rank-deficient (K45). The SimpleSolvers options `verbosity`, `warn_iterations`,
+  `linear_solver_method` and the others of GeometricIntegratorsBase's list raise its
+  `ArgumentError`, which names the replacement, and so does a SimpleSolvers solver passed as
+  `solver`. This package does not re-export GeometricSolvers: write
+  `GeometricSolvers.Newton(…)` or `using GeometricSolvers`.
+* **Breaking: DIRK, `DiscreteEulerLagrange`, the standard, midpoint and symmetric projections
+  and the composition solve with GeometricSolvers too, and a step with several solves returns
+  one merged status.** DIRK holds one solver for all its stages and solves stage `i` with the
+  parameters `(sol, params, withoutsolver(int), i)`; `SingleStageSolvers` goes. The Jacobian of
+  a stage treats the earlier stages as constants, so a linear problem converges in one
+  iteration per stage. `DiscreteEulerLagrange` solves with `(sol, history, params,
+  withoutsolver(int))`. `ProjectionIntegrator` has methods of `withoutsolver`, which drops its
+  solver and that of its sub-integrator, and of `solve_step!`, which returns the status of the
+  projection's solve; its solver is a `GeometricSolvers.NonlinearSolver`. The step of DIRK
+  over its stages, of the standard projection over its parent's step and its projection, and
+  of the composition over its sub-steps returns the merged status of its solves: the summed
+  iterations, residual evaluations, Jacobian–vector products and step-rule failures, the larger
+  residual norm, and the code of the first failure, unless a later solve ends the step with
+  `NONFINITE` or `SINGULAR`, which also ends the step at once. The loop of
+  GeometricIntegratorsBase so counts the solves of a composition in `stats`, and ends its run
+  at a sub-step that returns `NONFINITE` or `SINGULAR`.
+  Known issue K8 (the state-building solves of DIRK and the projections) is closed.
+* **Removed: the linear solver default of SimpleSolvers.** `linear_solver_defaults`, which
+  gave `Newton` and `DogLeg` SimpleSolvers' `LU()`, and the two `initsolver` overrides that
+  applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.
+* **Known issues closed by the move:** K1 (the status of a step is now acted on by the loop of
+  GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
+  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (`linear_solver_defaults`
+  and the test that walked its `initsolver` overrides are gone).
+* **Breaking: PGLRK finds λ with GeometricSolvers' `ITP` in place of SimpleSolvers'
+  `bisection`, and its step returns the merged status of all its stage solves.** The root that
+  `ITP` returns in `[-λmax, +λmax]` is accepted, also at `±λmax`, which the bisection's test
+  `abs(λ) ≥ λmax` rejected. Where the energy residual does not change sign across the bracket,
+  `ITP` returns `NOBRACKET` and the step falls back to the plain Gauss step at `λ = 0`, counted
+  in `nfallback`, as before. A residual that is `NaN` or `Inf` at a trial `λ`, `λ = 0` and a
+  non-finite reference energy included, now fails the step with the status `NONFINITE`, so that
+  the run ends with `retcode` `Unstable`; it is no fall-back. `PGLRK` refuses with an
+  `AssertionError` a `λmax` whose double is not finite in its element type, such as `Inf` or
+  `floatmax()`, and a `λmax` that is not positive in that type, such as `1e-50` for `Float32`,
+  which it accepted before and rounded to zero; known issue K40 is closed. The status of a
+  step sums the iterations, residual evaluations, Jacobian–vector products and step-rule
+  failures of every stage solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`,
+  and the final one at the accepted `λ`, so `stats` counts them all; its code is that of the
+  final solve, unless an earlier solve ended with `NONFINITE` or `SINGULAR`.
+* **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
+  concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
+  of `q` whose type `CacheType` names. The ForwardDiff configuration, whose chunk size follows
+  from the dimension, is built once per step and is no field of the cache. Known issue K25 is
+  closed.
+* **`init` of GeometricIntegratorsBase 0.8 takes a projection and a composition.**
+  GeometricIntegratorsBase 0.8 runs `integrate` as `solve!(init(…))` and defines `init` for a
+  `GeometricIntegrator` only; this package adds the `init` methods for `ProjectionIntegrator`
+  and `CompositionIntegrator`, so that `integrate` runs both as before.
+* **Removed: the dependency on SimpleSolvers.** No file of the package or of its tests loads it.
+  Known issues K11 (the test suite's override of the `check_solver_status` hook, which
+  GeometricIntegratorsBase 0.8 does not have) and K43 (PGLRK fails on GeometricIntegratorsBase
+  0.8) are closed.
+* **Bounds:** GeometricSolvers 0.1.5 and ForwardDiff 1.4 are dependencies, and
+  GeometricIntegratorsBase is `"0.8"`, from the registry. The floor is Julia 1.13. The
+  documentation no longer uses Weave: `docs/make.jl` writes the Methods page itself, and `docs`
+  is a project of the workspace again.
 * **Breaking for a minor release: a method that holds a tableau keeps the element type of that
   tableau, and `integrate` throws an `ArgumentError` when the problem has another time type**
   (#297). A named method (`Gauss(2)`, `RK4()`, `VPRKGauss(2)`, `VPRKLobattoIIIAIIIĀ(3)`,
@@ -94,12 +165,9 @@ remain a gap.
   `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
   `ParallelSimulation` in `src/simulations/` (2 files). None of them was loaded, so no name of the
   package and no result changes. The VPRK integrators of the package are those of
-  `src/integrators/vi/`, which stay. The module `Simulations` stays and defines no name, as
-  before; its commented-out includes and its commented-out exports of `SerialSimulation`,
-  `ParallelSimulation` and `run!` go. The removal of `src/spark/integrators_spark_parameters.jl`
-  closes known issue K16. The test file of the module moves from `test/simulations/simulations_tests.jl`
-  to `test/Simulations.jl`, which mirrors `src/Simulations.jl`, and loses its commented-out
-  `ParallelSimulation` block; it still holds no active test (known issue KI-4).
+  `src/integrators/vi/`, which stay. The commented-out includes of the module `Simulations` and
+  its commented-out exports of `SerialSimulation`, `ParallelSimulation` and `run!` go. The removal
+  of `src/spark/integrators_spark_parameters.jl` closes known issue K16.
 
 * **Breaking for a minor release: `VariationalProjection` is a function, no longer a type, and
   `VariationalProjection()` is a `MethodError`** (#303). On 0.20.0, `VariationalProjection` was the
@@ -118,6 +186,17 @@ remain a gap.
   arguments, and its message names the wrapper, known issue K5 and release `v0.11.4`, the last
   release that runs these integrators. Both names stay exported and documented. The
   `(method::VPRKMethod)` methods of both are gone, so each has one method, `(args...; kwargs...)`.
+
+* **Breaking for a minor release: the empty module `GeometricIntegrators.Simulations` and the
+  dependency ProgressMeter are removed.** The module defined and exported no name, so
+  `using GeometricIntegrators` still brings every name it brought before except `Simulations`
+  itself; code that names `GeometricIntegrators.Simulations` or `Simulations` breaks.
+  ProgressMeter leaves `[deps]` and `[compat]` of `Project.toml`: no code of the package used it,
+  and the module's `using ProgressMeter` line was the only thing that loaded it. The test file
+  of the module, `test/simulations/simulations_tests.jl` in 0.20.0, and its testset go too, since
+  it held no active test, which closes known issue KI-4;
+  `test/integrators/ensemble_integrators_tests.jl` tests the ensemble path. The docs page of the
+  module, which no page list included, goes with it.
 
 ### Fixes
 
@@ -201,20 +280,15 @@ remain a gap.
   `initmethod`); for a Runge-Kutta parent, as in `SymmetricProjection(Gauss(2))`, it is in 0.20.0
   too.
 
-  The symmetric, midpoint and standard projections also stop building a `NonlinearSolverState`
-  in every step (672 bytes per step on the `LotkaVolterra2d` IODE with
-  `SymmetricProjection(VPRKGauss(2))`, 928 bytes on `GuidingCenter4d`). `ProjectionIntegrator`
-  holds one, built once with `SolverState(solver)`, in the new field `solverstate`, read with
-  `solverstate(int)`, and passes it to the state-taking form of `solve_with_status!`. The solve
-  resets every field of the state at its start. `ProjectionIntegrator` has one more type
-  parameter for it; code that writes out its parameters must add it, and the constructors fill it.
-  Known issue K8 now covers DIRK's per-stage solves alone.
-
-  No call changes. Solutions are bit-identical to those before, for all
-  five projections over 100 steps of `LotkaVolterra2d`. The new
-  `test/projections/allocation_tests.jl` asserts, for all five projections over `VPRKGauss(2)`,
-  that a step allocates under 16 bytes (the difference of a 100-step and a 10-step run) and that
-  the parent method is a `VPRK`.
+  The figures were measured with the SimpleSolvers solver of 0.20.0. On
+  `HarmonicOscillator.daeproblem()` with the GeometricSolvers solver, a step with the initial
+  guess allocates 49696 bytes with `PostProjection(Gauss(1))` and 596352 bytes with
+  `MidpointProjection(Gauss(1))` and `SymmetricProjection(Gauss(1))` before the fix, and
+  0 bytes after it (Julia 1.13.5); known issue K50 is closed. The projections build no
+  solver state in a step either: their GeometricSolvers solver holds its workspace (see
+  Changes). No call changes. The new `test/projections/allocation_tests.jl` asserts, for all
+  five projections over `VPRKGauss(2)`, that a step allocates under 16 bytes (the difference of
+  a 100-step and a 10-step run) and that the parent method is a `VPRK`.
 
 ### Compatibility
 
@@ -239,9 +313,9 @@ remain a gap.
 * **The VPRK manual page states when the variational projections can be solved.**
   `VPRKpVariational`, `VPRKpVariationalP` and `VPRKpVariationalQ` need an invertible Jacobian
   `∇ϑ` of the one-form. On a degenerate Lagrangian with a component of `ϑ` that is zero
-  everywhere, such as the guiding-centre problem of GeometricProblems, the first step throws a
-  `SingularException` from the linear solver. Known issue K43 records that no error names this
-  cause.
+  everywhere, such as the guiding-centre problem of GeometricProblems, the first step fails with
+  the solver status `SINGULAR`, and the run ends with `retcode` `InternalLinearSolveFailed`.
+  Known issue K57 records that no message names this cause.
 
 ### Tests
 

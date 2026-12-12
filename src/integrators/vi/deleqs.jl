@@ -53,7 +53,7 @@ function solversize(::DiscreteEulerLagrange, problem::AbstractProblemDELE)
     length(vec(initial_conditions(problem).q))
 end
 
-default_solver(::DiscreteEulerLagrange) = Newton()
+default_solver(::DiscreteEulerLagrange) = GeometricSolvers.Newton()
 default_iguess(::DiscreteEulerLagrange) = HermiteExtrapolation()
 
 function initial_guess!(sol, history, params, int::GeometricIntegrator{<:DiscreteEulerLagrange})
@@ -121,13 +121,24 @@ function update!(sol, history, params, x::AbstractVector{DT},
     sol.q .= cache(int, DT).q
 end
 
+# The solver solves with the history of the step, `(sol, history, params, withoutsolver(int))`,
+# the order in which `residual!` takes them.
+function GeometricIntegratorsBase.step_parameters(::GeometricSolvers.NonlinearMethod,
+        view::GeometricIntegrator{<:DiscreteEulerLagrange})
+    solstep = GeometricIntegratorsBase.step_solution(problem(view))
+    return (GeometricIntegratorsBase.current(solstep),
+        GeometricIntegratorsBase.history(solstep),
+        GeometricIntegratorsBase.parameters(solstep), view)
+end
+
 function integrate_step!(sol, history, params,
         int::GeometricIntegrator{<:DiscreteEulerLagrange, <:AbstractProblemDELE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(
-        nlsolution(int), solver(int), solverstate(int), (sol, history, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = last(GeometricSolvers.solve!(solver(int), nlsolution(int),
+        (sol, history, params, GeometricIntegratorsBase.withoutsolver(int))))
 
     # compute final update
     update!(sol, history, params, nlsolution(int), int)
+
+    return status
 end

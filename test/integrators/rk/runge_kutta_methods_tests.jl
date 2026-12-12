@@ -1,9 +1,12 @@
 using GeometricIntegrators
+using GeometricEquations
+using GeometricSolutions
 using GeometricProblems.HarmonicOscillator
+using LinearAlgebra: Diagonal, mul!
 using RungeKutta.Tableaus
 using Test
 
-using GeometricIntegrators.Integrators: tableau
+using GeometricIntegrators.Integrators: tableau, flrk_jacobian_config, update!
 
 ode = odeproblem()
 pode = podeproblem()
@@ -138,6 +141,88 @@ end
     # symplecticity is an open conjecture. The trait must stay `missing`.
     @test ismissing(issymplectic(FLRK(Gauss(2))))
     @test !isenergypreserving(FLRK(Gauss(2)))
+end
+
+# The FLRK cache holds the Jacobian ∂v̄/∂q at the internal stages, from ForwardDiff with a config
+# built once per step. On the LODE with v̄ = p − K q, the Jacobian is −K exactly, and it is
+# taken in q, not in p (whose Jacobian is the identity).
+const FLRK_K = [2.0 0.5; 0.5 3.0]
+
+@testset "$(rpad("Formal Lagrangian Runge-Kutta cache",80))" begin
+    flrk_lode = LODEProblem((p, t, q, v, params) -> (p .= v; nothing),
+        (f, t, q, v, params) -> (f .= -q; nothing),
+        (g, t, q, v, λ, params) -> (g .= λ; nothing),
+        (ω, t, q, params) -> (ω .= 0; nothing),
+        (t, q, v, params) -> (v' * v - q' * q) / 2,
+        (0.0, 1.0), 0.1, [1.0, 0.5], [0.0, 0.2];
+        v̄ = (v, t, q, p, params) -> (v .= p .- FLRK_K * q; nothing))
+    int = GeometricIntegrator(flrk_lode, FLRK(Gauss(2)))
+    c = GeometricIntegratorsBase.cache(int)
+    CT = GeometricIntegratorsBase.CacheType(Float64, GeometricIntegratorsBase.problem(int),
+        GeometricIntegratorsBase.method(int))
+
+    @test typeof(c) === CT
+    @test all(isconcretetype, fieldtypes(CT))
+    # the configuration that `adjoint_components!` builds once per step has an inferred type
+    @test isconcretetype(typeof(@inferred flrk_jacobian_config(c)))
+
+    sol = GeometricSolution(flrk_lode)
+    integrate!(sol, int)
+    @test sol.retcode === GeometricSolutions.ReturnCode.Success
+    @test all(J == -FLRK_K for J in c.J)
+
+    # With v̄ = p − K q − c t (p ∘ q), the Jacobian at stage i of a step from tₙ is
+    # −K − c tᵢ Diagonal(pₙ), tᵢ = tₙ₊₁ + Δt (cᵢ − 1): it reads the stage's t, the step's p and
+    # the parameter c. The run is that of the second member of an ensemble, whose integrator is
+    # the first member's with the member's problem, so its c is not the one the cache was built
+    # with.
+    ϑ_tp(p, t, q, v, params) = (p .= v; nothing)
+    f_tp(f, t, q, v, params) = (f .= -q; nothing)
+    g_tp(g, t, q, v, λ, params) = (g .= λ; nothing)
+    ω_tp(ω, t, q, params) = (ω .= 0; nothing)
+    l_tp(t, q, v, params) = (v' * v - q' * q) / 2
+    v̄_tp(v, t, q, p, params) = (v .= p .- FLRK_K * q .- params.c * t .* p .* q; nothing)
+    function flrk_tp(c)
+        LODEProblem(ϑ_tp, f_tp, g_tp, ω_tp, l_tp, (0.0, 1.0), 0.1, [1.0, 0.5], [0.3, 0.2];
+            v̄ = v̄_tp, parameters = (c = c,))
+    end
+    first_member = GeometricIntegrator(flrk_tp(0.7), FLRK(Gauss(2)))
+    int = GeometricIntegrator(flrk_tp(0.4), GeometricIntegratorsBase.method(first_member),
+        GeometricIntegratorsBase.caches(first_member),
+        GeometricIntegratorsBase.solver(first_member),
+        GeometricIntegratorsBase.iguess(first_member))
+    c = GeometricIntegratorsBase.cache(int)
+    sol = GeometricSolution(flrk_tp(0.4))
+    integrate!(sol, int)
+    @test sol.retcode === GeometricSolutions.ReturnCode.Success
+    nodes = tableau(int).c
+    for i in eachindex(c.J)
+        tᵢ = sol.t[end] + 0.1 * (nodes[i] - 1)
+        Jᵢ = -FLRK_K - 0.4 * tᵢ * Diagonal(sol.p[end - 1])
+        @test c.J[i]≈Jᵢ atol=8eps(maximum(abs, Jᵢ))
+    end
+
+    # The update of a step after its stage solve, called as `integrate_step!` calls it, allocates
+    # the step's one configuration and no more per stage: a stage that builds its own
+    # configuration adds about 290 bytes, and a cache whose type is not inferred adds kilobytes.
+    # The callbacks allocate nothing, and the bound of 64 bytes per stage leaves room for
+    # allocation figures quantised to 16 bytes.
+    ϑ_na(p, t, q, v, params) = (p .= v; nothing)
+    f_na(f, t, q, v, params) = (f .= .-q; nothing)
+    v̄_na(v, t, q, p, params) = (v .= p; mul!(v, FLRK_K, q, -1, 1); nothing)
+    function adjoint_allocations(s)
+        prob = LODEProblem(ϑ_na, f_na, g_tp, ω_tp, l_tp, (0.0, 1.0), 0.1, [1.0, 0.5],
+            [0.3, 0.2]; v̄ = v̄_na)
+        int = GeometricIntegrator(prob, FLRK(Gauss(s)))
+        solstep = GeometricIntegratorsBase.step_solution(prob)
+        sol = GeometricIntegratorsBase.current(solstep)
+        params = GeometricIntegratorsBase.parameters(solstep)
+        x = GeometricIntegratorsBase.nlsolution(int)
+        measure(sol, params, int) = @allocated update!(sol, params, x, int)
+        measure(sol, params, int)
+        return measure(sol, params, int)
+    end
+    @test adjoint_allocations(3) - adjoint_allocations(2) ≤ 64
 end
 
 @testset "$(rpad("Runge-Kutta methods in the time type of the problem",80))" begin
