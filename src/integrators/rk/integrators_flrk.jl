@@ -140,7 +140,8 @@ Formal Lagrangian Runge-Kutta integrator cache.
 ### Fields
 
 * `x`: nonlinear solver solution vector
-* `q̃`, `p̃`, `ṽ`, `f̃`: temporaries for the initial guess
+* `q̃`, `p̃`, `ṽ`, `f̃`: temporaries; `ṽ` takes the value of ``\bar{v}`` in the Jacobian
+  evaluation
 * `Q`, `V`, `Y`: internal stages of the position, its vector field and `Y = h A V`
 * `Θ`: one-form ``\vartheta`` at the internal stages
 * `P`: adjoint momentum at the internal stages
@@ -149,9 +150,10 @@ Formal Lagrangian Runge-Kutta integrator cache.
 * `Ṗ`: total adjoint force ``F + G``
 * `J`: Jacobians ``\partial v / \partial q`` at the internal stages
 * `A`, `δP`: system matrix and right-hand side of the linear adjoint solve
-* `jac`: automatic-differentiation Jacobian of ``\bar{v}``
+* `v̄q`: ``\bar{v}`` as a function of ``q`` at the ``(t, p, params)`` of a stage, whose
+  Jacobian ForwardDiff takes
 """
-struct FLRKCache{ST, D, S} <: IODEIntegratorCache{ST}
+struct FLRKCache{ST, D, S, VQ} <: IODEIntegratorCache{ST}
     x::Vector{ST}
 
     q̃::Vector{ST}
@@ -173,14 +175,9 @@ struct FLRKCache{ST, D, S} <: IODEIntegratorCache{ST}
     A::Matrix{ST}
     δP::Vector{ST}
 
-    # Type-erased on purpose. The concrete `Jacobian` type depends on the problem's `v̄`
-    # closure, so it cannot be spelled in `CacheType` — and carrying it as a cache type
-    # parameter instead would leave `CacheType` returning an *abstract* type, which makes
-    # every field access above dynamic. Boxing this one field costs a single dynamic call
-    # per stage, inside a ForwardDiff call that dwarfs it.
-    jac::Any
+    v̄q::VQ
 
-    function FLRKCache{ST, D, S}(jac) where {ST, D, S}
+    function FLRKCache{ST, D, S}(v̄q::VQ) where {ST, D, S, VQ}
         x = zeros(ST, D * S)
 
         q̃ = zeros(ST, D)
@@ -202,32 +199,45 @@ struct FLRKCache{ST, D, S} <: IODEIntegratorCache{ST}
         A = zeros(ST, D * S, D * S)
         δP = zeros(ST, D * S)
 
-        new{ST, D, S}(x, q̃, p̃, ṽ, f̃, Q, V, Y, Θ, P, F, G, Ṗ, J, A, δP, jac)
+        new{ST, D, S, VQ}(x, q̃, p̃, ṽ, f̃, Q, V, Y, Θ, P, F, G, Ṗ, J, A, δP, v̄q)
     end
 end
 
 nlsolution(cache::FLRKCache) = cache.x
 
+# `v̄(v, t, q, p, params)` as the function `(v, q) -> v̄(v, t, q, p, params)` of `q`, whose Jacobian
+# ForwardDiff takes. `t`, `p` and `params` are set at each stage. A callable struct, not a closure,
+# so that `CacheType` names its type from the problem alone. The cache holds no ForwardDiff
+# configuration: its `Dual` buffers would put a `ForwardDiff.Dual` into the type of the
+# parameters of the stage solve, which hold the integrator and so its caches, and
+# GeometricSolvers refuses such parameters.
+mutable struct FLRKVelocity{VT, TT, ST, PT}
+    v̄::VT
+    t::TT
+    p::Vector{ST}
+    params::PT
+end
+
+(f::FLRKVelocity)(v, q) = f.v̄(v, f.t, q, f.p, f.params)
+
+function FLRKVelocity{ST}(problem::AbstractProblemIODE, D) where {ST}
+    FLRKVelocity(initialguess(problem).v, zero(timestep(problem)), zeros(ST, D),
+        parameters(problem))
+end
+
 function Cache{ST}(problem::AbstractProblemIODE, method::FLRK; kwargs...) where {ST}
     D = length(vec(initial_conditions(problem).q))
     S = nstages(method)
-
-    # ∂v̄/∂q at fixed (t, p, params). The extra arguments travel through the
-    # `Jacobian` functor's `params` slot as a NamedTuple.
-    local v̄ = initialguess(problem).v
-    v_q!(v, q, p) = v̄(v, p.t, q, p.p, p.params)
-
-    FLRKCache{ST, D, S}(Jacobian{ST}(v_q!, D, D); kwargs...)
+    FLRKCache{ST, D, S}(FLRKVelocity{ST}(problem, D); kwargs...)
 end
 
-# Returns a concrete type — the Jacobian is type-erased in the cache rather than carried
-# as a parameter, precisely so that this assertion constrains the field types. Note this is
-# evaluated on *every* cache access (as a type assertion inside `CacheDict`'s `getindex`),
-# so it must stay allocation-free; in particular it must not build a `Jacobian` to learn
-# its type.
+# The type of `Cache{ST}(problem, method)`, built from types alone: this is evaluated on every
+# cache access, as a type assertion inside `CacheDict`'s `getindex`, so it builds no cache.
 @inline function CacheType(ST, problem::AbstractProblemIODE, method::FLRK)
     D = length(vec(initial_conditions(problem).q))
-    FLRKCache{ST, D, nstages(method)}
+    VQ = FLRKVelocity{typeof(initialguess(problem).v), typeof(timestep(problem)), ST,
+        typeof(parameters(problem))}
+    FLRKCache{ST, D, nstages(method), VQ}
 end
 
 function internal_variables(method::FLRK, problem::AbstractProblemIODE{
@@ -342,7 +352,10 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
         tᵢ = sol.t + h * (tableau(int).c[i] - 1)
         equations(int).ϑ(C.Θ[i], tᵢ, C.Q[i], C.V[i], params)
         equations(int).f(C.F[i], tᵢ, C.Q[i], C.V[i], params)
-        C.jac(C.J[i], C.Q[i], (t = tᵢ, p = sol.p, params = params))
+        C.v̄q.t = tᵢ
+        copyto!(C.v̄q.p, sol.p)
+        C.v̄q.params = params
+        ForwardDiff.jacobian!(C.J[i], C.v̄q, C.ṽ, C.Q[i])
     end
 
     # G = Jᵀ Θ

@@ -100,6 +100,17 @@ function GeometricIntegrator(
         parent_solver, parent_initialguess; kwargs...)
 end
 
+# The run of a projection integrator over the steps `n₁:n₂` into `sol`, as GeometricIntegratorsBase
+# builds it for a `GeometricIntegrator`; `integrate(problem, method)` is `solve!(init(…))`.
+function GeometricIntegratorsBase.init(sol::GeometricSolution, int::ProjectionIntegrator,
+        n₁::Int = 1, n₂::Int = ntime(sol); kwargs...)
+    GeometricIntegratorsBase.IntegratorRun(sol, int, n₁, n₂; kwargs...)
+end
+
+function GeometricIntegratorsBase.init(int::ProjectionIntegrator; kwargs...)
+    GeometricIntegratorsBase.init(GeometricIntegratorsBase.Solution(problem(int)), int; kwargs...)
+end
+
 problem(int::ProjectionIntegrator) = int.problem
 method(int::ProjectionIntegrator) = int.method
 caches(int::ProjectionIntegrator) = int.caches

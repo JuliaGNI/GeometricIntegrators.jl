@@ -5,7 +5,6 @@ using LinearAlgebra: Diagonal
 using QuadratureRules
 using RungeKutta
 using RungeKutta.Tableaus
-using SimpleSolvers
 
 using GeometricBase
 using GeometricEquations
