@@ -63,7 +63,6 @@ import RungeKutta.Tableaus: lobatto_nullvector
 
 import GeometricEquations: problem
 
-import SimpleSolvers: SolverMethod
 import SimpleSolvers: initialize!
 # `status` is deliberately not exported by SimpleSolvers — it is a generic name a package doing
 # `using SimpleSolvers` may want for itself — so it is named explicitly here. PGLRK needs it to
@@ -140,6 +139,7 @@ include("integrators/rk/tableaus.jl")
 include("integrators/rk/integrators_erk.jl")
 include("integrators/rk/integrators_irk.jl")
 include("integrators/rk/integrators_irk_implicit.jl")
+include("integrators/merge_status.jl")
 include("integrators/rk/integrators_dirk.jl")
 # include("integrators/rk/integrators_midpoint_implicit.jl")
 # include("integrators/rk/integrators_srk_implicit.jl")

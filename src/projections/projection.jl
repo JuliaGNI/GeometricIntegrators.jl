@@ -36,7 +36,7 @@ struct ProjectionIntegrator{
     # constructor method with a parametric problem type, which another package can add,
     # matches the call.
     CT <: CacheDict,
-    ST <: Union{NonlinearSolver, SolverMethod},
+    ST <: Union{Nothing, GeometricSolvers.NonlinearSolver},
     IT <: Union{InitialGuess, Extrapolation},
     SIT <: AbstractIntegrator
 } <: AbstractIntegrator
@@ -48,10 +48,12 @@ struct ProjectionIntegrator{
     subint::SIT
 end
 
+# The solver is typed by the parameters of a step, `(sol, params, withoutsolver(int))`, as the
+# solver of a `GeometricIntegrator` is.
 function ProjectionIntegrator(
         problem::AbstractProblem,
         projectionmethod::ProjectionMethod,
-        solvermethod::SolverMethod,
+        solvermethod,
         iguess::Union{InitialGuess, Extrapolation},
         subint::AbstractIntegrator;
         method = initmethod(projectionmethod),
@@ -60,7 +62,13 @@ function ProjectionIntegrator(
 )
     method = resolve_projection(problem, method)
     caches = something(caches, CacheDict(problem, method))
-    solver = initsolver(solvermethod, method, caches;
+    view = ProjectionIntegrator(problem, method, caches, nothing, iguess,
+        GeometricIntegratorsBase.withoutsolver(subint))
+    solstep = GeometricIntegratorsBase.step_solution(problem)
+    p = (GeometricIntegratorsBase.current(solstep),
+        GeometricIntegratorsBase.parameters(solstep),
+        view)
+    solver = initsolver(solvermethod, method, caches, p;
         (isempty(options) ? default_options(projectionmethod, problem) : options)...)
     ProjectionIntegrator(problem, method, caches, solver, iguess, subint)
 end
@@ -68,9 +76,9 @@ end
 function ProjectionIntegrator(
         problem::AbstractProblem,
         projectionmethod::ProjectionMethod,
-        solvermethod::SolverMethod,
+        solvermethod,
         iguess::Union{InitialGuess, Extrapolation},
-        parent_solvermethod::SolverMethod,
+        parent_solvermethod,
         parent_iguess::Union{InitialGuess, Extrapolation};
         kwargs...
 )
@@ -112,6 +120,23 @@ equations(int::ProjectionIntegrator) = functions(problem(int))
 timestep(int::ProjectionIntegrator) = timestep(problem(int))
 
 initialize!(int::ProjectionIntegrator) = initialize!(subint(int))
+
+# The projection integrator `int` without its solvers: a `ProjectionIntegrator` with the problem,
+# the method, the caches and the initial guess of `int`, the solver `nothing`, and the
+# sub-integrator `withoutsolver(subint(int))`. It is the last of the parameters
+# `(sol, params, withoutsolver(int))` that the residual of the projection receives.
+function GeometricIntegratorsBase.withoutsolver(int::ProjectionIntegrator)
+    ProjectionIntegrator(problem(int), method(int), caches(int), nothing, iguess(int),
+        GeometricIntegratorsBase.withoutsolver(subint(int)))
+end
+
+# Solve the nonlinear system of the projection of one step in `nlsolution(int)`, with
+# `solver(int)` and the parameters `(sol, params, withoutsolver(int))`, and return its
+# `GeometricSolvers.SolverStatus`.
+function solve_step!(int::ProjectionIntegrator, sol, params)
+    last(GeometricSolvers.solve!(solver(int), nlsolution(int),
+        (sol, params, GeometricIntegratorsBase.withoutsolver(int))))
+end
 
 # const DAEProjectionIntegrator{MT} = ProjectionIntegrator{MT, <:DAEProblem} where {{MT <: ProjectionMethod}}
 # const IODEProjectionIntegrator{MT} = ProjectionIntegrator{MT, <:IODEProblem} where {{MT <: ProjectionMethod}}

@@ -64,10 +64,24 @@ function split_nlsolution(x::AbstractVector, int::StandardProjectionIntegrator)
     return (x̄, x̃)
 end
 
-function initsolver(solvermethod::Newton, ::ProjectedMethod{<:StandardProjection},
-        caches::CacheDict; kwargs...)
+# The projection solves for `x̃`, a view into the solution vector of the cache. A GeometricSolvers
+# solver built on a view holds a `Vector` iterate of the view's length, `solver.x`, in which
+# `solve_step!` solves.
+function initsolver(solvermethod::GeometricSolvers.NonlinearMethod,
+        ::ProjectedMethod{<:StandardProjection}, caches::CacheDict, p; options...)
     _, x̃ = split_nlsolution(cache(caches))
-    NewtonSolver(zero(x̃), residual!, zero(x̃); kwargs...)
+    GeometricSolvers.init(GeometricSolvers.NonlinearProblem(residual!), x̃, solvermethod, p;
+        options = GeometricIntegratorsBase.solver_options(real(eltype(x̃)); options...))
+end
+
+function solve_step!(int::StandardProjectionIntegrator, sol, params)
+    x̃ = cache(int).x̃
+    x = solver(int).x
+    copyto!(x, x̃)
+    status = last(GeometricSolvers.solve!(solver(int), x,
+        (sol, params, GeometricIntegratorsBase.withoutsolver(int))))
+    copyto!(x̃, x)
+    return status
 end
 
 # function Base.show(io::IO, int::ProjectedMethod{<:StandardProjection})
@@ -188,18 +202,17 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
     # (same vector field as previous time step)
     project!(sol, cache(int).U[1], cache(int).G[1], int)
 
-    # integrate one step with parent method
-    integrate_step!(sol, history, params, subint(int))
+    # integrate one step with parent method; the step of a parent without a solver gives no
+    # status, and a parent status `NONFINITE` or `SINGULAR` ends the step before the projection
+    result = integrate_step!(sol, history, params, subint(int))
+    parentstatus = result isa GeometricSolvers.SolverStatus ? result : nothing
+    GeometricIntegratorsBase.isfatal(parentstatus) && return parentstatus
 
     # copy initial guess for projected solution to common solution vector
     cache(int).x̃[1:ndims(cache(int))] .= sol.q
 
-    # call nonlinear solver for projection and act on the outcome it reports. A
-    # `ProjectionIntegrator` carries no persistent solver state, so this is the state-building
-    # form of `solve_with_status!` rather than the state-taking one used by the integrators.
-    _, x̃ = split_nlsolution(nlsolution(int), int)
-    solverstatus = solve_with_status!(x̃, solver(int), (sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver for projection
+    status = merge_status(parentstatus, solve_step!(int, sol, params))
 
     # check_jacobian(solver(int))
     # print_jacobian(solver(int))
@@ -207,7 +220,7 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
     # TODO: copy λ/U/G to internal variables
 
     # add projection to solution
-    components!(x̃, sol, params, int)
+    components!(cache(int).x̃, sol, params, int)
     project!(sol, cache(int).U[2], cache(int).G[2], int)
 
     # println()
@@ -220,4 +233,6 @@ function integrate_step!(sol, history, params, int::StandardProjectionIntegrator
 
     # # update solution step
     # update!(sol, params, nlsolution(int), int)
+
+    return status
 end

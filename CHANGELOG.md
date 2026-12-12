@@ -30,6 +30,23 @@ remain a gap.
   `ArgumentError`, which names the replacement, and so does a SimpleSolvers solver passed as
   `solver`. This package does not re-export GeometricSolvers: write
   `GeometricSolvers.Newton(…)` or `using GeometricSolvers`.
+* **Breaking: DIRK, `DiscreteEulerLagrange`, the standard, midpoint and symmetric projections
+  and the composition solve with GeometricSolvers too, and a step with several solves returns
+  one merged status.** DIRK holds one solver for all its stages and solves stage `i` with the
+  parameters `(sol, params, withoutsolver(int), i)`; `SingleStageSolvers` goes. The Jacobian of
+  a stage treats the earlier stages as constants, so a linear problem converges in one
+  iteration per stage. `DiscreteEulerLagrange` solves with `(sol, history, params,
+  withoutsolver(int))`. `ProjectionIntegrator` has methods of `withoutsolver`, which drops its
+  solver and that of its sub-integrator, and of `solve_step!`, which returns the status of the
+  projection's solve; its solver is a `GeometricSolvers.NonlinearSolver`. The step of DIRK
+  over its stages, of the standard projection over its parent's step and its projection, and
+  of the composition over its sub-steps returns the merged status of its solves: the summed
+  iterations, residual evaluations, Jacobian–vector products and step-rule failures, the larger
+  residual norm, and the code of the first failure, unless a later solve ends the step with
+  `NONFINITE` or `SINGULAR`, which also ends the step at once. The loop of
+  GeometricIntegratorsBase so counts the solves of a composition in `stats`, and ends its run
+  at a sub-step that returns `NONFINITE` or `SINGULAR`.
+  Known issue K8 (the state-building solves of DIRK and the projections) is closed.
 * **Removed: the linear solver default of SimpleSolvers.** `linear_solver_defaults`, which
   gave `Newton` and `DogLeg` SimpleSolvers' `LU()`, and the two `initsolver` overrides that
   applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.

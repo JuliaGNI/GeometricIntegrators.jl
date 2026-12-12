@@ -150,23 +150,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: upstream
 - found: 2026-08-16
 
-### K8 · The four state-building `solve_with_status!` sites allocate a state per call
-
-- location: —
-- evidence: 0.18.2 leaves DIRK's per-stage loop and the three projection integrators on the state-*building*
-  form of `solve_with_status!`, which constructs a `NonlinearSolverState` on every call — once per
-  stage per step for DIRK, once per step for each projection. This is not a regression: the
-  `solve!(x, s, params)` form they replace goes through the same `NonlinearSolverState(x, value(cache(s)))`
-  convenience path, so nothing is slower. The cost is visible at these sites, and it is the objection
-  SimpleSolvers 0.12.1's own docstring raises against that form — *"a caller stepping through time
-  should build one `NonlinearSolver` and one `NonlinearSolverState` and reuse both"*.
-
-  Closing it means giving `ProjectionIntegrator` a `solverstate` field and `SingleStageSolvers` one
-  state per stage, both structural changes to types that GeometricIntegratorsBase and this package
-  own respectively. Out of a compat bump, and worth doing together rather than one at a time.
-- kind: defect
-- found: 2026-08-16
-
 ### K10 · RungeKutta's barred Lobatto tableaus carry 1E-77 where the plain ones carry exact zeros
 
 - location: —
@@ -545,7 +528,8 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
 
-- location: `test/projections/projections_vprk_tests.jl:241`
+- location: `test/projections/projections_vprk_tests.jl`
+  `rpad("VPRK integrators that are not ported"`
 - evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
   `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
   No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
@@ -555,22 +539,16 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
   the testset names these three arguments
 
-### K43 · DIRK, DEL, PGLRK and the three projections fail on GeometricIntegratorsBase 0.8
+### K43 · PGLRK fails on GeometricIntegratorsBase 0.8
 
-- location: `src/integrators/rk/integrators_dirk.jl:207`
-- evidence: their step sites still call `check_solver_status` or `solverstate`, which
-  GeometricIntegratorsBase 0.8 does not define, and the projections type their solver by
-  SimpleSolvers. So `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
-  ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and
-  `integrate(HarmonicOscillator.iodeproblem(), MidpointProjection(VPRKGauss(2)))` throws a
-  `MethodError` of `ProjectionIntegrator`. DIRK fails before its step:
-  `integrate(HarmonicOscillator.odeproblem(), Crouzeix())` throws
-  `ArgumentError: DIRK does not support problems of type ODE.`, because the `initsolver` of
-  GeometricIntegratorsBase finds no single `nlsolution` in DIRK's per-stage caches, and DIRK's
-  own `initsolver` (`integrators_dirk.jl:54`) takes a SimpleSolvers `Newton`, which an integrator
-  refuses, and calls `default_linesearch`, which GeometricIntegratorsBase 0.8 does not define.
-  The step sites of DIRK, DEL and the projections move in the next part of the port, and
-  PGLRK's step with its root finder in the part after it; their test files fail until then.
+- location: `src/integrators/rk/integrators_pglrk.jl:348`
+- evidence: its stage solve still calls `solve_with_status!` with `solverstate(int)`, which
+  GeometricIntegratorsBase 0.8 does not define, and its root finder is SimpleSolvers'
+  `bisection`. So `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
+  ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and the
+  testset "Projected Gauss-Legendre Runge-Kutta integrators" of
+  `test/integrators/rk_integrators_tests.jl` errors. PGLRK's step moves with its root finder in
+  the next part of the port; its tests fail until then.
 - kind: defect
 - found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
   leaves to later parts
@@ -638,20 +616,125 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   aarch64, Julia 1.13). No measured solver restores every case: with
   `linsolve = SVDFactorization()`, s = 6 and the pendulum succeed, s = 3 stays `Unstable` and
   the order of s = 5 is 6.12 against 9.23; `Backtracking()`, `max_iterations = 1000` and a QR
-  factorisation do not restore all either. The cause is the conditioning of the stage system
+  factorisation do not restore all either. In `Float32`, with the problem's data converted,
+  `VPRKpTableau(3, Float32)` succeeds and its result differs from the `Float64` result by
+  8.4E6 `eps(Float32)`, against the bound `8nt * eps(Float32)` of the testset "VPRK integrators
+  in single precision", and `VPRKpTableau(4, Float32)` ends `Unstable` with a Dirac constraint
+  of `Inf`. The cause is the conditioning of the stage system
   (K41, issue #299). `test/integrators/step_outcome_tests.jl` asserts the converging run of
-  s = 4.
+  s = 4; `test/projections/projections_vprk_tests.jl` marks the failing assertions of these
+  runs `@test_broken`.
 - kind: defect
 - found: 2026-12-10; the same conditioning as K41
 
 ### K48 · PMVI has no `solversize` method, so its default `f_abstol` sits below its residual floor
 
-- location: `test/verification/variational_convergence_tests.jl:41`
+- location: `src/integrators/vi/position_momentum_common.jl:2`
 - evidence: `PMVImidpoint` and `PMVItrapezoidal` take GeometricIntegratorsBase's sized default
-  `f_abstol`, whose floor is 8 eps ≈ 1.78E-15. At the file's `f_abstol = 4e-15` they give
-  `STALLED` steps under GeometricSolvers 0.1.6, the first ones at n = 26 (residual norm
-  4.37E-15) and at n = 14 (4.15E-15), so the `@test_nowarn` of the file fails; at 6e-15 or
-  8e-15 they give none and the order stays 2.0. Raising the two `integrate_options` to
-  `f_abstol = 8e-15`, as for HPI in K44, is the candidate fix.
+  `f_abstol`, whose floor is 8 eps ≈ 1.78E-15. At `f_abstol = 4e-15`, under GeometricSolvers
+  0.1.6, the harmonic oscillator of `test/verification/variational_convergence_tests.jl` gives
+  `STALLED` steps, the first ones at n = 26 (residual norm 4.37E-15) for the midpoint and at
+  n = 14 (4.15E-15) for the trapezoidal method; at 6e-15 or 8e-15 it gives none and the order
+  stays 2.0. The test passes `f_abstol = 8e-15`. A `default_options(::PMVIMethod, …)` with a
+  larger `f_abstol`, as for HPI in K44, is the candidate fix.
 - kind: defect
 - found: 2026-12-10
+
+### K49 · DEL's default `f_abstol` sits below its residual floor at small time steps
+
+- location: `src/integrators/vi/deleqs.jl:52`
+- evidence: the `solversize` of `DiscreteEulerLagrange` is the dimension of the problem, so on
+  the harmonic oscillator its default `f_abstol` is the floor 8 eps ≈ 1.78E-15 of
+  GeometricIntegratorsBase's sized default. Under GeometricSolvers 0.1.6 the residual floor of a
+  DEL step grows like 1/Δt on the oscillator of
+  `test/verification/variational_convergence_tests.jl`: 2.5E-16 at Δt = 1/10 and 4.4E-15 at
+  1/160. At the default, Δt = 1/80 gives 15 `STALLED` steps for the midpoint and 12 for the
+  trapezoidal discrete Lagrangian, and 1/160 gives 94 and 102; at `f_abstol = 8e-15` it gives
+  none and the order stays 2.0 (aarch64, Julia 1.13). The test passes `f_abstol = 8e-15`. A
+  `default_options(::DiscreteEulerLagrange, …)` with an `f_abstol` proportional to eps/Δt, as
+  for HPI in K44, is the candidate fix.
+- kind: defect
+- found: 2026-12-11; DEL's step moves to GeometricSolvers in part P2b-2 of the
+  GeometricIntegratorsBase 0.8 port
+
+### K50 · A projection with a Gauss parent allocates on every step
+
+- location: `src/integrators/rk/abstract.jl` `nstages(method::RungeKuttaMethod)`
+- evidence: `nstages` of a named method builds its tableau, and
+  `src/integrators/rk/methods.jl` `function GeometricBase.tableau(method::Gauss` builds a new
+  `TableauGauss` on every call: `@allocated nstages(Gauss(1))` is 24848 bytes. The `CacheType`
+  of each projection and its `split_nlsolution` call `solversize(parent(method(int)),
+  problem(int))`, which calls `nstages` for an implicit Runge–Kutta parent, and
+  GeometricIntegratorsBase (`c7ea6c6`, `src/cache.jl:49`) evaluates `CacheType` on every cache
+  lookup. One step of `HarmonicOscillator.daeproblem()` of GeometricProblems, measured with
+  `@allocated` on `integrate_step!` after a warm-up (Julia 1.13.5, `--check-bounds=auto`),
+  allocates 372720 bytes with `PostProjection(Gauss(1))`, whose parent step alone allocates
+  0 bytes, and 1018768 bytes with `MidpointProjection(Gauss(1))` and with
+  `SymmetricProjection(Gauss(1))`; it allocates 0 bytes with `PostProjection(RK4())`,
+  `MidpointProjection(RK4(); R∞ = 1)` and `SymmetricProjection(RK4(); R∞ = 1)`. Before part
+  P2b-2 of the GeometricIntegratorsBase 0.8 port, `GeometricIntegrator(daeproblem(),
+  PostProjection(Gauss(1)))` throws a `MethodError` at the construction of the
+  `ProjectionIntegrator`, so that tree gives no figure to compare. A `solversize` that does not
+  build the tableau is the candidate fix.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K51 · A composition of DIRK sub-steps throws a `MethodError`
+
+- location: `src/integrators/rk/integrators_dirk.jl` `cache(int).x[i][k] = 0`
+- evidence: `integrate(HarmonicOscillator.sodeproblem(), Composition((Crouzeix(),
+  Crouzeix()), Strang()))` of GeometricProblems throws "MethodError: no method matching
+  setindex!(::Float64, ::Int64, ::Int64)" in DIRK's `initial_guess!`, called from the step of
+  `src/integrators/splitting/composition_integrator.jl` on a sub-step problem. The same call
+  throws the same error on the tree before part P2b-2 of the GeometricIntegratorsBase 0.8
+  port.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K52 · `MidpointProjection` and `SymmetricProjection` of a DIRK method throw a `MethodError`
+
+- location: `src/projections/midpoint_projection.jl`
+  `components!(x̄, soltemp, params, subint(int))`, and the same line of
+  `src/projections/symmetric_projection.jl`
+- evidence: the residual of either projection calls `components!` of its parent without a
+  stage index, and DIRK's `components!` takes one. So
+  `integrate(HarmonicOscillator.daeproblem(), MidpointProjection(Crouzeix()))` of
+  GeometricProblems throws "MethodError: no method matching components!(::SubArray{Float64, …},
+  …)" from the residual, and `SymmetricProjection(Crouzeix())` throws the same. Before part
+  P2b-2 of the GeometricIntegratorsBase 0.8 port both fail earlier, at the construction of the
+  `ProjectionIntegrator`, so the comparison with that tree is blocked.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K53 · A composition of Gauss sub-steps on a `Float32` SODE throws a `MethodError`
+
+- location: `src/integrators/rk/integrators_irk.jl`
+  `solutionstep!(soltmp, history, problem(int), iguess(int))`
+- evidence: with `sode = HarmonicOscillator.sodeproblem(Float32.(HarmonicOscillator.x₀);
+  timespan = Float32.(HarmonicOscillator.DEFAULT_TIMESPAN), timestep =
+  Float32(HarmonicOscillator.DEFAULT_TIMESTEP), parameters = map(Float32,
+  HarmonicOscillator.default_parameters()))` of GeometricProblems,
+  `integrate(sode, Composition((Gauss(1), Gauss(1)), Strang()))` throws "MethodError: no method
+  matching extrapolate!(::Float32, ::StateVariableWithError{Float32, …}, …)" in IRK's
+  `initial_guess!`, called from the step of the composition. The same call throws the same
+  error on the tree before part P2b-2 of the GeometricIntegratorsBase 0.8 port.
+- kind: defect
+- found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K54 · The default solver of the projections has no line search, and the midpoint projection of Lobatto IIIC(2) with `R∞ = -1` diverges under it
+
+- location: `src/projections/midpoint_projection.jl`
+  `default_solver(::ProjectedMethod{<:MidpointProjection})`; the standard and the symmetric
+  projection have the same default
+- evidence: the default is GeometricSolvers' `Newton()`, whose globalization is `Static()`.
+  On `HarmonicOscillator.daeproblem()` of GeometricProblems,
+  `integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1))` ends `Unstable` at
+  the first step, with no step written; the CI run 48958907555 (Julia 1) warns "GeometricSolvers
+  returned NONFINITE after 10 iterations, with residual norm 3.2450651275164784e252". With
+  `solver = GeometricSolvers.Newton(; globalization = GeometricSolvers.Backtracking())` the run
+  ends `Success` at the relative error 0.0576 against the exact solution (GeometricSolvers
+  0.1.7, Julia 1.13.5, aarch64). `test/projections/projections_tests.jl` passes that solver and
+  asserts the return code. A default with a line search for the projections is the candidate
+  fix.
+- kind: defect
+- found: PR #312, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
