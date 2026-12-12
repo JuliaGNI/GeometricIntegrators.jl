@@ -62,9 +62,10 @@ remain a gap.
   non-finite reference energy included, now fails the step with the status `NONFINITE`, so that
   the run ends with `retcode` `Unstable`; it is no fall-back. `PGLRK` refuses a `λmax` whose
   double is not finite in its element type, such as `Inf` or `floatmax()`, with an
-  `AssertionError`, as it refuses a `λmax` that is not positive. The status of a step sums the iterations and residual evaluations of every stage
-  solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`, and the final one at the
-  accepted `λ`, so `stats` counts them all; its code is that of the final solve, unless an
+  `AssertionError`, as it refuses a `λmax` that is not positive in that type, such as `1e-50`
+  for `Float32`. The status of a step sums the iterations and residual evaluations of every
+  stage solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`, and the final one at
+  the accepted `λ`, so `stats` counts them all; its code is that of the final solve, unless an
   earlier solve ended with `NONFINITE` or `SINGULAR`.
 * **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
   concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
