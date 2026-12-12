@@ -10,15 +10,15 @@ requirejs.config({
     'highlight-julia-repl': 'https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/julia-repl.min',
   },
   shim: {
-  "highlight-julia": {
-    "deps": [
-      "highlight"
-    ]
-  },
   "headroom-jquery": {
     "deps": [
       "jquery",
       "headroom"
+    ]
+  },
+  "highlight-julia": {
+    "deps": [
+      "highlight"
     ]
   },
   "highlight-julia-repl": {
@@ -26,11 +26,14 @@ requirejs.config({
       "highlight"
     ]
   }
-}
-});
+}});
 ////////////////////////////////////////////////////////////////////////////////
 require([], function() {
 window.MathJax = {
+  "options": {
+    "ignoreHtmlClass": "tex2jax_ignore",
+    "processHtmlClass": "tex2jax_process"
+  },
   "tex": {
     "inlineMath": [
       [
@@ -43,39 +46,34 @@ window.MathJax = {
       ]
     ],
     "macros": {
-      "mf": [
-        "\\mathcal{#1}",
+      "abs": [
+        "\\left \\vert #1 \\right \\vert",
         1
       ],
-      "identity": "\\mathbb{I}",
-      "id": "\\mathop{id}",
-      "spn": "\\mathop{span}",
       "bigtimes": "\\mathop{\\vcenter{\\huge\\times}}",
       "cb": [
         "\\mathsf{T}_{#1}^{*} #2",
         2,
         ""
       ],
+      "ext": "\\mathsf{d}",
+      "id": "\\mathop{id}",
+      "identity": "\\mathbb{I}",
+      "mf": [
+        "\\mathcal{#1}",
+        1
+      ],
+      "rank": "\\mathop{rank}",
+      "spn": "\\mathop{span}",
       "tb": [
         "\\mathsf{T}_{#1} #2",
         2,
         ""
-      ],
-      "rank": "\\mathop{rank}",
-      "ext": "\\mathsf{d}",
-      "abs": [
-        "\\left \\vert #1 \\right \\vert",
-        1
       ]
     },
     "tags": "ams"
-  },
-  "options": {
-    "processHtmlClass": "tex2jax_process",
-    "ignoreHtmlClass": "tex2jax_ignore"
   }
-}
-;
+};
 
 (function () {
     var script = document.createElement('script');
