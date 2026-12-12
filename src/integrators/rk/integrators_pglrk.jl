@@ -57,8 +57,9 @@ the status code `NONFINITE`, which ends the run.
 
 The status of a step merges the status of every stage solve of the step: the solve at
 ``\lambda = 0``, the solve at each trial ``\lambda`` of `ITP`, and the final solve at the
-accepted ``\lambda``. Its iterations and function calls are their sums; its code is that
-of the final solve, unless an earlier solve ended with `NONFINITE` or `SINGULAR`.
+accepted ``\lambda``. Its iterations, function calls, Jacobian–vector products and step-rule
+failures are their sums; its code is that of the final solve, unless an earlier solve ended
+with `NONFINITE` or `SINGULAR`.
 
 ### Reference
 
@@ -354,20 +355,22 @@ function energy_residual!(λ, (sol, params, int, statuses))
     return cache(int).h₀ - cache(int).h
 end
 
-# `status` with the code `code`, and the counts of the iterations and the function calls of
-# `counts`.
+# `status` with the code `code`, and the four counts of `counts`: the iterations, the
+# function calls, the step-rule failures and the Jacobian–vector products. `counts` is a
+# merged status, whose counts `merge_status` sums and saturates.
 function with_code_and_counts(code, counts::GeometricSolvers.SolverStatus{R},
         status::GeometricSolvers.SolverStatus{R}) where {R}
     GeometricSolvers.SolverStatus{R}(
         code, counts.f_calls, counts.iterations, status.fnorm, status.stepnorm,
-        status.step_failures, status.promoted, status.stationary, status.jvp_calls,
+        counts.step_failures, status.promoted, status.stationary, counts.jvp_calls,
         status.rank, status.nullnorm, status.gradratio, status.rate, status.contracted,
         status.reused)
 end
 
 # The status of a PGLRK step from the merged status `probes` of the stage solves before the
-# final one and the status `final` of the final stage solve: the counts of both, and the code
-# and the other fields of `final`, unless `probes` ends the step (`NONFINITE` or `SINGULAR`), in
+# final one and the status `final` of the final stage solve: the counts of both (iterations,
+# function calls, step-rule failures and Jacobian–vector products), and the code and the
+# other fields of `final`, unless `probes` ends the step (`NONFINITE` or `SINGULAR`), in
 # which case it is `merge_status(probes, final)`, which keeps the code of `probes`.
 function pglrk_step_status(probes::GeometricSolvers.SolverStatus{R},
         final::GeometricSolvers.SolverStatus{R}) where {R}

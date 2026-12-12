@@ -145,25 +145,33 @@ end
 # The step's status merges the probes and the final solve: the counts are summed, and the code
 # is the final solve's unless the folded probes end the step (NONFINITE or SINGULAR).
 @testset "$(rpad("PGLRK: the code of the step's status",80))" begin
-    function st(code, it)
+    # `sf` step-rule failures and `jv` Jacobian–vector products, distinct in the probes
+    # and the final solve, so that a count taken from one of them alone differs from the sum
+    function st(code, it, sf, jv)
         GS.SolverStatus{Float64}(
-            code, Int16(it + 1), Int32(it), 0.0, Float64(it), Int32(0),
-            false, false, Int16(0), Int32(-1), NaN, NaN, NaN, false, false)
+            code, Int16(it + 1), Int32(it), 0.0, Float64(it), Int32(sf),
+            false, false, Int16(jv), Int32(-1), NaN, NaN, NaN, false, false)
     end
 
-    s = pglrk_step_status(st(GS.MAXITERS, 3), st(GS.SUCCESS, 1))
+    s = pglrk_step_status(st(GS.MAXITERS, 3, 2, 7), st(GS.SUCCESS, 1, 1, 3))
     @test s.code == GS.SUCCESS
     @test s.iterations == 4
     @test s.f_calls == 6
+    @test s.step_failures == 3
+    @test s.jvp_calls == 10
     @test s.stepnorm == 1
 
-    s = pglrk_step_status(st(GS.SINGULAR, 1), st(GS.SUCCESS, 1))
+    s = pglrk_step_status(st(GS.SINGULAR, 1, 1, 5), st(GS.SUCCESS, 1, 4, 2))
     @test s.code == GS.SINGULAR
     @test s.iterations == 2
+    @test s.step_failures == 5
+    @test s.jvp_calls == 7
 
-    s = pglrk_step_status(st(GS.SUCCESS, 2), st(GS.MAXITERS, 5))
+    s = pglrk_step_status(st(GS.SUCCESS, 2, 3, 4), st(GS.MAXITERS, 5, 2, 6))
     @test s.code == GS.MAXITERS
     @test s.iterations == 7
+    @test s.step_failures == 5
+    @test s.jvp_calls == 10
     @test s.stepnorm == 5
 end
 
