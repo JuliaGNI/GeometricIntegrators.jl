@@ -2,7 +2,7 @@ using GeometricIntegrators
 using GeometricIntegrators.Integrators: MethodList, method_list
 using Test
 
-# `MethodList` builds the documentation tables in `docs/src/methods.jmd` by calling
+# `MethodList` builds the tables of the Methods page in `docs/make.jl` by calling
 # `order(m)`, `isexplicit(m)`, `issymmetric(m)`, `issymplectic(m)` and the eleven
 # `is*method(m)` predicates on every registered method *type*. Registering a new
 # method without the corresponding trait overloads therefore breaks the docs build
@@ -22,7 +22,7 @@ using Test
     # the `refs = true` variant is the one the docs use; it must not throw
     @test length(MethodList(refs = true)) == length(method_list)
 
-    # markdown rendering (used by docs/src/methods.jmd)
+    # markdown rendering (used by docs/make.jl)
     @test occursin("|", sprint(show, MethodList(markdown = true)))
     @test occursin("|", sprint(show, MIME"text/markdown"(), ml))
     @test length(sprint(show, ml)) > 0

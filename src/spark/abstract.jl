@@ -11,7 +11,7 @@ const AbstractSPARKProblem{DT <: Number, TT <: Real} = Union{HDAEProblem{DT, TT}
     PDAEProblem{DT, TT}}
 
 GeometricIntegratorsBase.default_iguess(::AbstractSPARKMethod) = HermiteExtrapolation()
-GeometricIntegratorsBase.default_solver(::AbstractSPARKMethod) = Newton()
+GeometricIntegratorsBase.default_solver(::AbstractSPARKMethod) = GeometricSolvers.Newton()
 # No `default_options` override: SPARK uses the GeometricIntegratorsBase default
 # `f_abstol = max(8, solversize(method, problem)) * eps(datatype(problem))`, which on the
 # 2-dof test problems ranges over solversize 8 … 48, i.e. 1.8e-15 … 1.1e-14. That clears

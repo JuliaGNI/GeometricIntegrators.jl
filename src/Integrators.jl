@@ -13,7 +13,6 @@ using OffsetArrays
 using QuadratureRules
 using RungeKutta.Tableaus
 using RungeKutta.PartitionedTableaus
-using SimpleSolvers
 using StaticArrays
 
 using ..Discontinuities
@@ -37,8 +36,8 @@ import GeometricIntegratorsBase: ODEIntegratorCache, IODEIntegratorCache,
 
 import GeometricIntegratorsBase: Cache, CacheType, GeometricIntegrator, NoProjection,
                                  ProjectionMethod
-import GeometricIntegratorsBase: cache, hasnullvector, iguess, internal, nlsolution,
-                                 nullvector, projection, solver, solverstate
+import GeometricIntegratorsBase: cache, hasnullvector, iguess, internal, method, nlsolution,
+                                 nullvector, projection, solver, solve_step!
 import GeometricIntegratorsBase: components!, initial_guess!, integrate_step!,
                                  residual!
 import GeometricIntegratorsBase: default_options, initmethod, initsolver,
@@ -50,8 +49,11 @@ import GeometricIntegratorsBase: isodemethod, ispodemethod, ishodemethod, isiode
                                  islodemethod, issodemethod
 import GeometricIntegratorsBase: isdaemethod, ispdaemethod, ishdaemethod, isidaemethod,
                                  isldaemethod
-import GeometricIntegratorsBase: default_solver, default_linesearch, default_iguess,
+import GeometricIntegratorsBase: default_solver, default_iguess,
                                  solversize
+
+import ForwardDiff
+import GeometricSolvers
 
 import RungeKutta
 import RungeKutta: eachstage, nstages
@@ -60,13 +62,6 @@ import RungeKutta: AbstractTableau, Tableau, PartitionedTableau, SymplecticTable
 import RungeKutta.Tableaus: lobatto_nullvector
 
 import GeometricEquations: problem
-
-import SimpleSolvers: SolverMethod
-import SimpleSolvers: initialize!, method
-# `status` is deliberately not exported by SimpleSolvers — it is a generic name a package doing
-# `using SimpleSolvers` may want for itself — so it is named explicitly here. PGLRK needs it to
-# read the outcome of the stage solve for the λ it accepted, off the persistent solver state.
-import SimpleSolvers: status
 
 # compat workaround
 # Base.ndims(prob::EquationProblem) = length(vec(prob.ics.q))
@@ -138,6 +133,7 @@ include("integrators/rk/tableaus.jl")
 include("integrators/rk/integrators_erk.jl")
 include("integrators/rk/integrators_irk.jl")
 include("integrators/rk/integrators_irk_implicit.jl")
+include("integrators/merge_status.jl")
 include("integrators/rk/integrators_dirk.jl")
 # include("integrators/rk/integrators_midpoint_implicit.jl")
 # include("integrators/rk/integrators_srk_implicit.jl")
@@ -212,8 +208,6 @@ include("projections/symmetric_projection.jl")
 
 include("projections/methods.jl")
 include("integrators/vi/vprk_projected.jl")
-
-include("integrators/solver_defaults.jl")
 
 include("integrators/method_list.jl")
 

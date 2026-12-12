@@ -11,8 +11,8 @@ using Test
 # The bytes a step of a projected integration allocates in its own code: the initial guess, the
 # projection's nonlinear solve and the update, without what `integrate!` adds around them. The
 # figure is the difference between runs of 100 and of 10 steps, so the allocations of the first
-# call drop out. On this problem a solver state built in every step costs 672 bytes per step, and
-# a tableau built in every residual costs megabytes.
+# call drop out. On this problem a tableau built in every residual costs hundreds of kilobytes to
+# megabytes per step.
 function steps!(solstep, int, t, Δt, n)
     for _ in 1:n
         t += Δt
@@ -47,7 +47,8 @@ end
         @test parent(integrator_method(int)) isa VPRK
         result = bytes_per_step(method)
         @test result.moved
-        # 16 bytes per step is the quantum of the figure on Windows, far below a solver state
+        # 16 bytes per step is the quantum of the figure on Windows, far below a tableau built in
+        # every residual
         @test result.bytes < 16
     end
 end

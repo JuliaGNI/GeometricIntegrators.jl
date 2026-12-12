@@ -45,7 +45,7 @@ issymplectic(::Union{CGVIMethod, Type{<:CGVIMethod}}) = true
 
 isiodemethod(::Union{CGVIMethod, Type{<:CGVIMethod}}) = true
 
-default_solver(::CGVIMethod) = Newton()
+default_solver(::CGVIMethod) = GeometricSolvers.Newton()
 default_iguess(::CGVIMethod) = HermiteExtrapolation()
 
 basis(method::CGVIMethod) = method.basis
@@ -263,11 +263,11 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:CGVIMethod, <:AbstractProblemIODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # compute final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

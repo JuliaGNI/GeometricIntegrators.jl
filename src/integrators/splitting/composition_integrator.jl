@@ -83,6 +83,18 @@ function GeometricIntegrator(problem::SODEProblem, comp::Composition; kwargs...)
     CompositionIntegrator(problem, splitting(comp), methods(comp, _neqs(problem)); kwargs...)
 end
 
+# The run of a composition integrator over the steps `n₁:n₂` into `sol`, as
+# GeometricIntegratorsBase builds it for a `GeometricIntegrator`; `integrate(problem, method)` is
+# `solve!(init(…))`.
+function GeometricIntegratorsBase.init(sol::GeometricSolution, int::CompositionIntegrator,
+        n₁::Int = 1, n₂::Int = ntime(sol); kwargs...)
+    GeometricIntegratorsBase.IntegratorRun(sol, int, n₁, n₂; kwargs...)
+end
+
+function GeometricIntegratorsBase.init(int::CompositionIntegrator; kwargs...)
+    GeometricIntegratorsBase.init(GeometricIntegratorsBase.Solution(problem(int)), int; kwargs...)
+end
+
 cache(int::CompositionIntegrator) = NoCache{datatype(problem(int))}()
 problem(int::CompositionIntegrator) = int.problem
 subints(int::CompositionIntegrator) = int.subints
@@ -94,20 +106,21 @@ timestep(int::CompositionIntegrator) = timestep(problem(int))
 
 initial_guess!(sol, history, params, ::CompositionIntegrator) = nothing
 
-function initialize!(cint::CompositionIntegrator)
-    for int in subints(cint)
-        initialize!(int)
-    end
-end
-
 function integrate_step!(sol, history, params,
         int::CompositionIntegrator{<:AbstractSplittingMethod, <:SODEProblem})
-    # compute composition steps
+    # compute composition steps; a sub-step without a solver gives no status, and a sub-step
+    # status `NONFINITE` or `SINGULAR` ends the step before the next sub-step
+    status = nothing
     for subint in subints(int)
         # compute initial guess for subint
         initial_guess!(sol, history, params, subint)
 
         # integrate one timestep with subint
-        integrate_step!(sol, history, params, subint)
+        result = integrate_step!(sol, history, params, subint)
+        substatus = result isa GeometricSolvers.SolverStatus ? result : nothing
+        status = merge_status(status, substatus)
+        GeometricIntegratorsBase.isfatal(substatus) && return status
     end
+
+    return status
 end

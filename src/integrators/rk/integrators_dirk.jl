@@ -10,7 +10,7 @@ q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} .
 """
 abstract type DIRKMethod <: IRKMethod end
 
-default_solver(::DIRKMethod) = Newton()
+default_solver(::DIRKMethod) = GeometricSolvers.Newton()
 default_iguess(::DIRKMethod) = HermiteExtrapolation()
 
 function solversize(::DIRKMethod, problem::AbstractProblemODE)
@@ -44,24 +44,13 @@ function Base.show(io::IO, int::GeometricIntegrator{<:DIRK})
     # print(io, reference(int.params.tab))
 end
 
-struct SingleStageSolvers{ST} <: AbstractSolver
-    solvers::ST
-    SingleStageSolvers(solvers...) = new{typeof(solvers)}(solvers)
-end
-
-Base.getindex(s::SingleStageSolvers, args...) = getindex(s.solvers, args...)
-
-function initsolver(solvermethod::Newton, method::DIRK, caches::CacheDict; kwargs...)
-    # `default_linesearch(method)` returns a `Backtracking{Float64}` whatever the working type,
-    # which the `Linesearch` constructor then has to `change_precision`. Passing `eltype(x)`
-    # picks the typed method instead. Its bound is `T<:Real`, so a `ForwardDiff.Dual` working
-    # type — a caller differentiating through an integration — still reaches it.
-    SingleStageSolvers([let x = cache(caches).x[i]
-                            NewtonSolver(zero(x), residual!, zero(x);
-                                linesearch = default_linesearch(eltype(x), method),
-                                linear_solver_defaults(solvermethod)..., kwargs...)
-                        end
-                        for i in eachstage(method)]...)
+# One solver solves every stage, with the stage index as the last parameter of the step,
+# `(sol, params, withoutsolver(int), i)`. The prototype holds the index of the first stage.
+function GeometricIntegratorsBase.step_parameters(
+        solvermethod::GeometricSolvers.NonlinearMethod, view::GeometricIntegrator{<:DIRK})
+    p = invoke(GeometricIntegratorsBase.step_parameters,
+        Tuple{GeometricSolvers.NonlinearMethod, GeometricIntegrator}, solvermethod, view)
+    return (p..., first(eachstage(method(view))))
 end
 
 """
@@ -99,6 +88,8 @@ end
     ST, nstages(tableau(method))}
 
 nlsolution(cache::DIRKCache, i) = cache.x[i]
+# the iterate on which the solver is built; every stage has its length and its type
+nlsolution(cache::DIRKCache) = nlsolution(cache, 1)
 
 function internal_variables(method::DIRKMethod, problem::AbstractProblemODE{
         DT, TT}) where {DT, TT}
@@ -166,13 +157,18 @@ function residual!(b::AbstractVector{ST}, int::GeometricIntegrator{<:DIRK}, i) w
     # get cache for internal stages
     local C = cache(int, ST)
 
+    # The earlier stages are solved: their vector fields are constants of this stage, held in
+    # the cache of the problem's data type. Where `ST` is the dual number type of a Jacobian,
+    # the cache of `ST` holds the vector fields of an earlier stage's solve with their partials.
+    local V = cache(int).V
+
     # compute b = - (Y-AV)
     for k in eachindex(C.Y[i])
         y1 = tableau(int).a[i, i] * C.V[i][k]
         y2 = tableau(int).â[i, i] * C.V[i][k]
         for j in 1:(i - 1)
-            y1 += tableau(int).a[i, j] * C.V[j][k]
-            y2 += tableau(int).â[i, j] * C.V[j][k]
+            y1 += tableau(int).a[i, j] * V[j][k]
+            y2 += tableau(int).â[i, j] * V[j][k]
         end
         b[k] = C.Y[i][k] - timestep(int) * (y1 + y2)
     end
@@ -196,15 +192,15 @@ function integrate_step!(sol, history, params, int::GeometricIntegrator{
     # copy previous solution from solstep to cache
     reset!(cache(int), sol...)
 
-    # consecutively solve for all stages
+    # consecutively solve for all stages; a stage that returns `NONFINITE` or `SINGULAR` ends the
+    # step, and the step returns the status of the stages solved
+    view = GeometricIntegratorsBase.withoutsolver(int)
+    status = nothing
     for i in eachstage(int)
-        # Call the nonlinear solver for this stage and act on the outcome it reports. The
-        # per-stage solvers of `SingleStageSolvers` have no persistent state of their own —
-        # `SolverState` gives the wrapper a `NullSolverState` — so this is the state-building
-        # form of `solve_with_status!`.
-        solverstatus = solve_with_status!(nlsolution(cache(int), i), solver(int)[i], (
-            sol, params, int, i))
-        check_solver_status(solverstatus, int)
+        stagestatus = last(GeometricSolvers.solve!(
+            solver(int), nlsolution(cache(int), i), (sol, params, view, i)))
+        status = merge_status(status, stagestatus)
+        GeometricIntegratorsBase.isfatal(stagestatus) && return status
 
         # compute vector field at internal stages
         components!(nlsolution(cache(int), i), sol, params, int, i)
@@ -212,4 +208,6 @@ function integrate_step!(sol, history, params, int::GeometricIntegrator{
 
     # compute final update
     update!(sol.q, cache(int).V, tableau(int), timestep(int))
+
+    return status
 end

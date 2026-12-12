@@ -177,14 +177,14 @@ end
 
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:VPRK, <:AbstractProblemIODE})
-    # call nonlinear solver and act on the outcome it reports
-    solverstatus = solve_with_status!(nlsolution(int), solver(int), solverstate(int), (
-        sol, params, int))
-    check_solver_status(solverstatus, int)
+    # call nonlinear solver
+    status = solve_step!(int, sol, params)
 
     # check_jacobian(solver(int))
     # print_jacobian(solver(int))
 
     # compute final update
     update!(sol, params, nlsolution(int), int)
+
+    return status
 end

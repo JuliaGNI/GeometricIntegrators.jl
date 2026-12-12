@@ -18,8 +18,8 @@ V_{n,i} &= v (t_{n,i}, Q_{n,i}) , &
 q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} ,
 \end{aligned}
 ```
-are solved for each trial ``\lambda``, and ``\lambda`` is then determined by a
-bisection on the scalar energy-conservation condition
+are solved for each trial ``\lambda``, and ``\lambda`` is then determined as the root of
+the scalar energy-conservation condition
 ```math
 H (q_{n+1} (\lambda)) = H (q_{0}) .
 ```
@@ -47,15 +47,19 @@ previous step, so the absolute energy error stays bounded instead of performing 
 walk.
 
 Note that ``\lambda`` is sought in the bracket ``[-\lambda_{\max}, +\lambda_{\max}]``
-with ``\lambda_{\max} = 2 \cdot 10^{-s}`` by default. If the energy residual does not
-change sign across that bracket there is no root, and the method falls back to
-``\lambda = 0``, i.e. to the plain Gauss method, rather than applying a large
-perturbation; the number of steps on which that happens is counted in the cache's
-`nfallback`.
+with ``\lambda_{\max} = 2 \cdot 10^{-s}`` by default, by GeometricSolvers' bracketing
+root finder `ITP`. A root that `ITP` returns is accepted, also at ``\pm \lambda_{\max}``.
+If the energy residual does not change sign across the bracket there is no root, and the
+method falls back to ``\lambda = 0``, i.e. to the plain Gauss method, rather than applying
+a large perturbation; the number of steps on which that happens is counted in the cache's
+`nfallback`. A residual that is `NaN` or `Inf` at a trial ``\lambda`` fails the step with
+the status code `NONFINITE`, which ends the run.
 
-!!! note
-    The scalar ``\lambda`` solve uses `SimpleSolvers.bisection`, which SimpleSolvers does
-    not export, so a compat bump there may break this method.
+The status of a step merges the status of every stage solve of the step: the solve at
+``\lambda = 0``, the solve at each trial ``\lambda`` of `ITP`, and the final solve at the
+accepted ``\lambda``. Its iterations, function calls, Jacobian–vector products and step-rule
+failures are their sums; its code is that of the final solve, unless an earlier solve ended
+with `NONFINITE` or `SINGULAR`.
 
 ### Reference
 
@@ -72,7 +76,8 @@ PGLRK(coefficients::CoefficientsPGLRK; λmax = 2 / 10^s)
 PGLRK(s::Int, T = Float64; λmax = 2 / 10^s)
 ```
 The method integrates problems whose time type is the element type `T` of its coefficients;
-another time type is an `ArgumentError`.
+another time type is an `ArgumentError`. A `λmax` that is not positive in `T`, or whose double is
+not finite in `T`, is an `AssertionError`.
 """
 struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     coefficients::CT
@@ -81,7 +86,9 @@ struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     # `T(10)^s` rather than `10^s`: the latter overflows `Int64` for s ≥ 19
     function PGLRK(coefficients::CoefficientsPGLRK{T};
             λmax = T(2) / T(10)^RungeKutta.nstages(coefficients)) where {T}
-        @assert λmax > 0 "λmax must be positive"
+        @assert T(λmax) > 0 "λmax must be positive"
+        # the bracket [-λmax, +λmax] of the root find must have a finite width
+        @assert isfinite(2 * T(λmax)) "2λmax must be finite"
         new{typeof(coefficients), T}(coefficients, λmax)
     end
 end
@@ -118,7 +125,7 @@ issymmetric(::Union{PGLRK, Type{<:PGLRK}}) = true
 issymplectic(::Union{PGLRK, Type{<:PGLRK}}) = missing
 isenergypreserving(::Union{PGLRK, Type{<:PGLRK}}) = true
 
-default_solver(::PGLRK) = Newton()
+default_solver(::PGLRK) = GeometricSolvers.Newton()
 default_iguess(::PGLRK) = HermiteExtrapolation()
 
 function solversize(method::PGLRK, problem::AbstractProblemODE)
@@ -261,7 +268,7 @@ function initial_guess!(sol, history, params, int::GeometricIntegrator{<:PGLRK})
     end
 
     # remember it: every trial λ must start the stage solve from the same point, or
-    # `energy_residual!` becomes path-dependent and the bisection wanders
+    # `energy_residual!` becomes path-dependent and the root find wanders
     copyto!(cache(int).x₀, x)
 end
 
@@ -332,67 +339,114 @@ Solve the stage equations for a trial `λ` and return the energy residual
 
 The stage solve is restarted from the λ-independent initial guess `x₀` on every call.
 Warm-starting from the previous trial `λ` instead makes the returned residual depend
-on the sequence of trials rather than on `λ` alone, which breaks the bisection: the
-bracket then collapses to a denormal instead of converging on the root.
+on the sequence of trials rather than on `λ` alone, so that the root find no longer
+solves one scalar equation.
 
-The status of the stage solve is deliberately *not* passed to `check_solver_status` here.
-This is a bisection probe, not a time step: it is called once per trial `λ`, including at
-the endpoints `±λmax`, where a solve that struggles is expected rather than exceptional,
-and a caller who has overridden `check_solver_status` to reject a non-converged step would
-be rejecting a probe. `solve_λ!` checks the accepted `λ` once instead, reading it off the
-persistent solver state that the last call to this function left behind.
+`statuses` holds the merged status of the stage solves so far, `nothing` before the first;
+each call merges the status of its stage solve into it, so that `solve_λ!` reads the
+status of every stage solve that `ITP` causes.
 """
-function energy_residual!(λ, (sol, params, int))
+function energy_residual!(λ, (sol, params, int, statuses))
     update_tableau!(int, λ)
     copyto!(nlsolution(int), cache(int).x₀)
-    solve_with_status!(nlsolution(int), solver(int), solverstate(int), (sol, params, int))
+    statuses[] = merge_status(statuses[], solve_step!(int, sol, params))
     components!(nlsolution(int), sol, params, int)
     cache(int).h = invariants(problem(int)).h(sol.t, cache(int).q, params)
     return cache(int).h₀ - cache(int).h
 end
 
-"""
-Determine the projection parameter `λ` by bisection on the energy residual.
+# `status` with the code `code`, and the four counts of `counts`: the iterations, the
+# function calls, the step-rule failures and the Jacobian–vector products. `counts` is a
+# merged status, whose counts `merge_status` sums and saturates.
+function with_code_and_counts(code, counts::GeometricSolvers.SolverStatus{R},
+        status::GeometricSolvers.SolverStatus{R}) where {R}
+    GeometricSolvers.SolverStatus{R}(
+        code, counts.f_calls, counts.iterations, status.fnorm, status.stepnorm,
+        counts.step_failures, status.promoted, status.stationary, counts.jvp_calls,
+        status.rank, status.nullnorm, status.gradratio, status.rate, status.contracted,
+        status.reused)
+end
 
-Falls back to `λ = 0` (the plain Gauss method) when the residual already vanishes, or
-when it does not change sign across the bracket — in the latter case
-`SimpleSolvers.bisection` returns an endpoint, i.e. the largest admissible perturbation
-rather than a root. Such steps are counted in `cache(int).nfallback`.
+# The status of a PGLRK step from the merged status `probes` of the stage solves before the
+# final one and the status `final` of the final stage solve: the counts of both (iterations,
+# function calls, step-rule failures and Jacobian–vector products), and the code and the
+# other fields of `final`, unless `probes` ends the step (`NONFINITE` or `SINGULAR`), in
+# which case it is `merge_status(probes, final)`, which keeps the code of `probes`.
+function pglrk_step_status(probes::GeometricSolvers.SolverStatus{R},
+        final::GeometricSolvers.SolverStatus{R}) where {R}
+    merged = merge_status(probes, final)
+    GeometricIntegratorsBase.isfatal(probes) && return merged
+    return with_code_and_counts(final.code, merged, final)
+end
+
+# The options of `ITP` in `solve_λ!`: `ftol` is the only bound of its residual test
+# (`f_reltol = 0`), and its width tolerance is `8eps(DT)` relative to `λmax`.
+function pglrk_itp_options(ftol::DT) where {DT}
+    GeometricSolvers.Options(DT; f_abstol = ftol, f_reltol = zero(DT),
+        x_abstol = zero(DT), x_reltol = 8eps(DT))
+end
+
+"""
+Determine the projection parameter `λ` as the root of the energy residual, solve the stage
+equations at the accepted `λ`, and return the status of the step.
+
+Returns at once with the status of the stage solve at `λ = 0` when the residual there is
+within tolerance, and with that status and the code `NONFINITE` when the residual there is
+`NaN` or `Inf`, as from a non-finite reference energy `h₀`. Otherwise GeometricSolvers'
+`ITP` seeks the root in `[-λmax, +λmax]`:
+on `SUCCESS` its root is accepted, also at `±λmax`; on `NONFINITE`, a residual that is `NaN`
+or `Inf` at a trial `λ`, the step fails at once with the merged status of its stage solves
+and the code `NONFINITE`; on every other code, among them `NOBRACKET` where the residual does
+not change sign across the bracket, the step falls back to `λ = 0` (the plain Gauss method)
+and is counted in `cache(int).nfallback`. The stage equations are then solved at the
+accepted `λ` once more. The status of the step has the summed counts of the earlier solves
+and this one, and the code of this one unless an earlier solve ended with `NONFINITE` or
+`SINGULAR`. The status of `ITP` itself is not returned, so the residual norm of every
+returned status, also of one with the code `NONFINITE`, is that of a stage solve, not that of
+the energy residual.
 """
 function solve_λ!(sol, params, int::GeometricIntegrator{<:PGLRK, <:AbstractProblemODE}, DT)
     local C = cache(int)
     local λmax = DT(method(int).λmax)
     local ftol = max(abs(C.h₀), one(DT)) * 8eps(DT)
-    local args = (sol, params, int)
+    local probes = Ref{Union{Nothing, GeometricSolvers.SolverStatus{DT}}}(nothing)
+    local args = (sol, params, int, probes)
 
-    # the unperturbed method may already conserve the energy to tolerance — in which case this
-    # first probe *is* the solve the step keeps, so its outcome is checked here as the accepted
-    # one is below, and not left to the return path that never runs
-    if abs(energy_residual!(zero(DT), args)) ≤ ftol
-        check_solver_status(status(solver(int), solverstate(int)), int)
-        return zero(DT)
+    # a residual that is NaN or Inf at λ = 0, from a non-finite `h₀` or `h`, fails the step as
+    # one inside the bracket does; `h₀` is then finite below, and so is `ftol`
+    local r₀ = energy_residual!(zero(DT), args)
+    if !isfinite(r₀)
+        local solves = probes[]::GeometricSolvers.SolverStatus{DT}
+        return with_code_and_counts(GeometricSolvers.NONFINITE, solves, solves)
     end
 
-    # Do *not* pre-probe ±λmax here: every probe is a full nonlinear stage solve, and
-    # `bisection` evaluates both endpoints itself. When the bracket shows no sign change
-    # it returns the endpoint with the smaller |f|, which is the largest admissible
-    # perturbation rather than a root — detected and rejected below.
-    λ = SimpleSolvers.bisection(energy_residual!, -λmax, +λmax, args,
-        Options(DT; f_abstol = ftol, x_suctol = 8eps(DT), verbosity = 0))
+    # the unperturbed method may already conserve the energy to tolerance — in which case this
+    # first probe *is* the solve the step keeps
+    if abs(r₀) ≤ ftol
+        return probes[]::GeometricSolvers.SolverStatus{DT}
+    end
 
-    if abs(λ) ≥ λmax
+    # ITP evaluates both ends itself and returns NOBRACKET where they have one sign
+    local options = pglrk_itp_options(ftol)
+    λ, interval = GeometricSolvers.solve(
+        GeometricSolvers.IntervalNonlinearProblem(energy_residual!),
+        (-λmax, +λmax), GeometricSolvers.ITP(), args; options = options)
+
+    if interval.code == GeometricSolvers.NONFINITE
+        local solves = probes[]::GeometricSolvers.SolverStatus{DT}
+        return with_code_and_counts(GeometricSolvers.NONFINITE, solves, solves)
+    elseif interval.code != GeometricSolvers.SUCCESS
         @debug "PGLRK: no energy-conserving λ in [±$(λmax)]; falling back to plain Gauss."
         C.nfallback += 1
         λ = zero(DT)
     end
 
-    # leave the cache consistent with the accepted λ, and act on the outcome of *that* solve —
-    # the one whose result the step actually keeps. `status` reads the persistent solver state
-    # the call above just wrote, so this costs nothing and cannot describe a different solve.
-    energy_residual!(λ, args)
-    check_solver_status(status(solver(int), solverstate(int)), int)
+    # leave the cache consistent with the accepted λ, and keep the status of that solve
+    local final = Ref{Union{Nothing, GeometricSolvers.SolverStatus{DT}}}(nothing)
+    energy_residual!(λ, (sol, params, int, final))
 
-    return λ
+    return pglrk_step_status(probes[]::GeometricSolvers.SolverStatus{DT},
+        final[]::GeometricSolvers.SolverStatus{DT})
 end
 
 function update!(sol, params, int::GeometricIntegrator{<:PGLRK}, DT)
@@ -416,8 +470,10 @@ function integrate_step!(sol, history, params, int::GeometricIntegrator{
 
     # determine λ from the energy-conservation condition; this performs the stage
     # solves and leaves the cache consistent with the accepted λ
-    solve_λ!(sol, params, int, DT)
+    status = solve_λ!(sol, params, int, DT)
 
     # compute the final update
     update!(sol, params, int, DT)
+
+    return status
 end
