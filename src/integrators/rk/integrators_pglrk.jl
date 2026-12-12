@@ -75,7 +75,8 @@ PGLRK(coefficients::CoefficientsPGLRK; λmax = 2 / 10^s)
 PGLRK(s::Int, T = Float64; λmax = 2 / 10^s)
 ```
 The method integrates problems whose time type is the element type `T` of its coefficients;
-another time type is an `ArgumentError`.
+another time type is an `ArgumentError`. A `λmax` that is not positive, or whose double is not
+finite in `T`, is an `AssertionError`.
 """
 struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     coefficients::CT
@@ -85,6 +86,8 @@ struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     function PGLRK(coefficients::CoefficientsPGLRK{T};
             λmax = T(2) / T(10)^RungeKutta.nstages(coefficients)) where {T}
         @assert λmax > 0 "λmax must be positive"
+        # the bracket [-λmax, +λmax] of the root find must have a finite width
+        @assert isfinite(2 * T(λmax)) "2λmax must be finite"
         new{typeof(coefficients), T}(coefficients, λmax)
     end
 end
@@ -373,12 +376,21 @@ function pglrk_step_status(probes::GeometricSolvers.SolverStatus{R},
     return with_code_and_counts(final.code, merged, final)
 end
 
+# The options of `ITP` in `solve_λ!`: `ftol` is the only bound of its residual test
+# (`f_reltol = 0`), and its width tolerance is `8eps(DT)` relative to `λmax`.
+function pglrk_itp_options(ftol::DT) where {DT}
+    GeometricSolvers.Options(DT; f_abstol = ftol, f_reltol = zero(DT),
+        x_abstol = zero(DT), x_reltol = 8eps(DT))
+end
+
 """
 Determine the projection parameter `λ` as the root of the energy residual, solve the stage
 equations at the accepted `λ`, and return the status of the step.
 
 Returns at once with the status of the stage solve at `λ = 0` when the residual there is
-within tolerance. Otherwise GeometricSolvers' `ITP` seeks the root in `[-λmax, +λmax]`:
+within tolerance, and with that status and the code `NONFINITE` when the residual there is
+`NaN` or `Inf`, as from a non-finite reference energy `h₀`. Otherwise GeometricSolvers'
+`ITP` seeks the root in `[-λmax, +λmax]`:
 on `SUCCESS` its root is accepted, also at `±λmax`; on `NONFINITE`, a residual that is `NaN`
 or `Inf` at a trial `λ`, the step fails at once with the merged status of its stage solves
 and the code `NONFINITE`; on every other code, among them `NOBRACKET` where the residual does
@@ -386,7 +398,9 @@ not change sign across the bracket, the step falls back to `λ = 0` (the plain G
 and is counted in `cache(int).nfallback`. The stage equations are then solved at the
 accepted `λ` once more. The status of the step has the summed counts of the earlier solves
 and this one, and the code of this one unless an earlier solve ended with `NONFINITE` or
-`SINGULAR`. The status of `ITP` itself is not returned.
+`SINGULAR`. The status of `ITP` itself is not returned, so the residual norm of every
+returned status, also of one with the code `NONFINITE`, is that of a stage solve, not that of
+the energy residual.
 """
 function solve_λ!(sol, params, int::GeometricIntegrator{<:PGLRK, <:AbstractProblemODE}, DT)
     local C = cache(int)
@@ -395,16 +409,22 @@ function solve_λ!(sol, params, int::GeometricIntegrator{<:PGLRK, <:AbstractProb
     local probes = Ref{Union{Nothing, GeometricSolvers.SolverStatus{DT}}}(nothing)
     local args = (sol, params, int, probes)
 
+    # a residual that is NaN or Inf at λ = 0, from a non-finite `h₀` or `h`, fails the step as
+    # one inside the bracket does; `h₀` is then finite below, and so is `ftol`
+    local r₀ = energy_residual!(zero(DT), args)
+    if !isfinite(r₀)
+        local solves = probes[]::GeometricSolvers.SolverStatus{DT}
+        return with_code_and_counts(GeometricSolvers.NONFINITE, solves, solves)
+    end
+
     # the unperturbed method may already conserve the energy to tolerance — in which case this
     # first probe *is* the solve the step keeps
-    if abs(energy_residual!(zero(DT), args)) ≤ ftol
+    if abs(r₀) ≤ ftol
         return probes[]::GeometricSolvers.SolverStatus{DT}
     end
 
-    # ITP evaluates both ends itself and returns NOBRACKET where they have one sign;
-    # `f_reltol = 0` makes `ftol` the only bound of its residual test
-    local options = GeometricSolvers.Options(DT; f_abstol = ftol, f_reltol = zero(DT),
-        x_abstol = zero(DT), x_reltol = 8eps(DT))
+    # ITP evaluates both ends itself and returns NOBRACKET where they have one sign
+    local options = pglrk_itp_options(ftol)
     λ, interval = GeometricSolvers.solve(
         GeometricSolvers.IntervalNonlinearProblem(energy_residual!),
         (-λmax, +λmax), GeometricSolvers.ITP(), args; options = options)
