@@ -54,11 +54,39 @@ remain a gap.
   GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
   hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (`linear_solver_defaults`
   and the test that walked its `initsolver` overrides are gone).
-* **Bounds:** GeometricSolvers 0.1.5 is a dependency, GeometricIntegratorsBase is
-  `"0.7.5, 0.8"` and resolves from its `main` through a `[sources]` entry until its 0.8
-  release, at the commit whose `default_options` sets `f_reltol = 0`, and the floor is Julia
-  1.13. `docs` is no longer a project of the workspace,
-  because Weave 0.10 of the documentation does not resolve together with GeometricSolvers.
+* **Breaking: PGLRK finds λ with GeometricSolvers' `ITP` in place of SimpleSolvers'
+  `bisection`, and its step returns the merged status of all its stage solves.** The root that
+  `ITP` returns in `[-λmax, +λmax]` is accepted, also at `±λmax`, which the bisection's test
+  `abs(λ) ≥ λmax` rejected. Where the energy residual does not change sign across the bracket,
+  `ITP` returns `NOBRACKET` and the step falls back to the plain Gauss step at `λ = 0`, counted
+  in `nfallback`, as before. A residual that is `NaN` or `Inf` at a trial `λ`, `λ = 0` and a
+  non-finite reference energy included, now fails the step with the status `NONFINITE`, so that
+  the run ends with `retcode` `Unstable`; it is no fall-back. `PGLRK` refuses with an
+  `AssertionError` a `λmax` whose double is not finite in its element type, such as `Inf` or
+  `floatmax()`, and a `λmax` that is not positive in that type, such as `1e-50` for `Float32`,
+  which it accepted before and rounded to zero; known issue K40 is closed. The status of a
+  step sums the iterations, residual evaluations, Jacobian–vector products and step-rule
+  failures of every stage solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`,
+  and the final one at the accepted `λ`, so `stats` counts them all; its code is that of the
+  final solve, unless an earlier solve ended with `NONFINITE` or `SINGULAR`.
+* **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
+  concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
+  of `q` whose type `CacheType` names. The ForwardDiff configuration, whose chunk size follows
+  from the dimension, is built once per step and is no field of the cache. Known issue K25 is
+  closed.
+* **`init` of GeometricIntegratorsBase 0.8 takes a projection and a composition.**
+  GeometricIntegratorsBase 0.8 runs `integrate` as `solve!(init(…))` and defines `init` for a
+  `GeometricIntegrator` only; this package adds the `init` methods for `ProjectionIntegrator`
+  and `CompositionIntegrator`, so that `integrate` runs both as before.
+* **Removed: the dependency on SimpleSolvers.** No file of the package or of its tests loads it.
+  Known issues K11 (the test suite's override of the `check_solver_status` hook, which
+  GeometricIntegratorsBase 0.8 does not have) and K43 (PGLRK fails on GeometricIntegratorsBase
+  0.8) are closed.
+* **Bounds:** GeometricSolvers 0.1.5 and ForwardDiff 1.4 are dependencies, and
+  GeometricIntegratorsBase is `"0.8"` and resolves through a `[sources]` entry from the commit
+  of its 0.8.0 release until that release is registered. The floor is Julia 1.13. The
+  documentation no longer uses Weave: `docs/make.jl` writes the Methods page itself, and `docs`
+  is a project of the workspace again.
 * **Breaking for a minor release: a method that holds a tableau keeps the element type of that
   tableau, and `integrate` throws an `ArgumentError` when the problem has another time type**
   (#297). A named method (`Gauss(2)`, `RK4()`, `VPRKGauss(2)`, `VPRKLobattoIIIAIIIĀ(3)`,

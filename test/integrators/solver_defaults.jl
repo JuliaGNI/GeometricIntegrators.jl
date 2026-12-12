@@ -9,11 +9,12 @@ import GeometricIntegratorsBase: solver
 import GeometricProblems.HarmonicOscillator
 import GeometricProblems.LotkaVolterra2d
 import GeometricSolvers
-import SimpleSolvers
-import SimpleSolvers: LU as SimpleSolversLU
 
 const GI = GeometricIntegrators
 const GS = GeometricSolvers
+
+# a solver of no package that an integrator takes
+struct ForeignSolver end
 
 ode = HarmonicOscillator.odeproblem()
 pode = HarmonicOscillator.podeproblem()
@@ -74,7 +75,7 @@ end
     for (key, value, replacement) in (
         (:verbosity, 0, "it has no counterpart in GeometricSolvers"),
         (:warn_iterations, 0, "it has no counterpart in GeometricSolvers"),
-        (:linear_solver_method, SimpleSolversLU(),
+        (:linear_solver_method, :lu,
         "use solver = Newton(; linsolve = LUFactorization())"))
         for (prob, method) in ((ode, Gauss(2)), (hdae, TableauHSPARKLobattoIIIAB(2)))
             err = try
@@ -91,7 +92,7 @@ end
     end
 
     err = try
-        GeometricIntegrator(ode, Gauss(2); solver = SimpleSolvers.Newton())
+        GeometricIntegrator(ode, Gauss(2); solver = ForeignSolver())
         nothing
     catch e
         e

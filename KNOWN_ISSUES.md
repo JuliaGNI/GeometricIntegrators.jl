@@ -178,26 +178,13 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: upstream
 - found: 2026-08-16; while measuring the stage Jacobians of K6
 
-### K11 · The PGLRK status-hook override in the test suite is session-global
-
-- location: `test/verification/pglrk_convergence_tests.jl`
-- evidence: `test/verification/pglrk_convergence_tests.jl` adds a counting method to
-  `GeometricIntegratorsBase.check_solver_status` for `GeometricIntegrator{<:PGLRK}`. A method is
-  global to the session and `runtests.jl` drives its files with `@safetestset` — a fresh module in
-  the same process — so it also counts every PGLRK integration in `methods_tests.jl`,
-  `test_show.jl` and `spark_tableaus_tests.jl`, which run after it. It is harmless: it returns its
-  argument unchanged and nothing there reads the counter. It is recorded because a second counting
-  override, for another method or another hook, would silently collide with this one, and because
-  there is no way to scope a method to a file.
-- kind: defect
-- found: 2026-08-16
-
 ### K12 · Known-broken cases remain
 
 - location: —
-- evidence: The suite contains 14 `@test_broken` statements, concentrated in SPARK: 6 in
-  `test/spark/spark_integrators_tests.jl` and 2 in `test/verification/spark_convergence_tests.jl`,
-  with 2 VPRK projection, 1 DGVI, 1 variational, 1 RK and 1 PGLRK/VPRKpTableau making up the rest
+- evidence: The suite contains 26 `@test_broken` statements: 13 in
+  `test/projections/projections_vprk_tests.jl`, 6 in `test/spark/spark_integrators_tests.jl` and
+  2 in `test/verification/spark_convergence_tests.jl`, with 2 PGLRK/VPRKpTableau, 1 DGVI,
+  1 variational and 1 RK making up the rest
   (`git grep -c -E '^[[:space:]]*@test_broken' -- test`). A run reports a different number of broken assertions,
   because several statements sit inside loops and others are not reached.
 
@@ -353,18 +340,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-11-04
 
-### K25 · `FLRKCache.jac` is typed `Any`
-
-- location: `src/integrators/rk/integrators_flrk.jl:172`
-- evidence: `jac::Any` holds the ForwardDiff Jacobian of `v̄`, whose type depends on the problem's
-  closure. The comment above the field says that a type parameter would make `CacheType` return an
-  abstract type. A census of the struct fields of the package (every field concrete up to type
-  variables) reports `GeometricIntegrators.Integrators.FLRKCache.jac::Any`. The FLRK cache needs
-  the same modernisation as the other caches, so that the Jacobian type is known where the cache is
-  built.
-- kind: defect
-- found: 2026-11-09
-
 ### K26 · `MethodList.header` and `MethodList.data` are typed `Any`
 
 - location: `src/integrators/method_list.jl:265`
@@ -496,15 +471,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: #297
 
-### K40 · `PGLRK` checks `λmax > 0` before it converts `λmax` to the element type of its coefficients
-
-- location: `src/integrators/rk/integrators_pglrk.jl:84`
-- evidence: `PGLRK(3, Float32; λmax = 1e-300).λmax` is `0.0f0`. The assertion `λmax > 0`
-  reads the `Float64` keyword, and the field `λmax::T` then rounds it to zero in `Float32`, so
-  the bracket of the λ search collapses to a point.
-- kind: defect
-- found: #297
-
 ### K41 · The stage system of `VPRKpTableau` is ill-conditioned by construction, and in `Float32` it returns wrong results for s ≥ 5
 
 - location: `src/integrators/vi/vprk_ptableau.jl:241`
@@ -538,20 +504,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: missing test
 - found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
   the testset names these three arguments
-
-### K43 · PGLRK fails on GeometricIntegratorsBase 0.8
-
-- location: `src/integrators/rk/integrators_pglrk.jl:348`
-- evidence: its stage solve still calls `solve_with_status!` with `solverstate(int)`, which
-  GeometricIntegratorsBase 0.8 does not define, and its root finder is SimpleSolvers'
-  `bisection`. So `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
-  ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and the
-  testset "Projected Gauss-Legendre Runge-Kutta integrators" of
-  `test/integrators/rk_integrators_tests.jl` errors. PGLRK's step moves with its root finder in
-  the next part of the port; its tests fail until then.
-- kind: defect
-- found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
-  leaves to later parts
 
 ### K44 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
 
@@ -738,3 +690,100 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   fix.
 - kind: defect
 - found: PR #312, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K55 · Whether the Newton solves of `VPRKpTableau` converge on x86_64 changes by runner
+
+- location: `test/verification/pglrk_convergence_tests.jl` `x86 = Sys.ARCH === :x86_64`;
+  `test/projections/projections_vprk_tests.jl` `Every assertion below on a run of`
+- evidence: in CI runs 48921687015 and 48930337318 of part P2b-3 of the
+  GeometricIntegratorsBase 0.8 port (ubuntu-latest, x86_64), the jobs on Julia 1.13.5
+  ("Julia 1" and "Julia min") fail the order assertion in the testset "VPRKpTableau on a
+  degenerate Lagrangian", with "Evaluated: NaN > 7.603550170138057" and
+  "Evaluated: NaN > 10.227962257324622" for s = 4 and 5, after "GeometricSolvers returned
+  NONFINITE" warnings. The jobs on Julia 1.14.0-beta2 ("Julia pre") and 1.15.0-DEV
+  ("Julia nightly") fail the s = 6 Dirac bound of the testset "VPRK integrators with
+  projection on Runge-Kutta tableau" with "Evaluated: 7.362999099314038e-12 < 8.0e-15",
+  after `MAXITERS` warnings, and pass the s = 4 and 5 order assertions. These are the only
+  failures of the four test jobs of run 48930337318. Both files pass on aarch64 with
+  Julia 1.13.5 and the same pins (GeometricIntegratorsBase `7e9fe42`, GeometricSolvers
+  0.1.7). The CI run of the part's base, 48894405092, reached neither file: its jobs
+  "Julia 1" and "Julia pre" stop at the PGLRK convergence file with "UndefVarError:
+  `check_solver_status` not defined". Part P2b-3 changes no source of `VPRKpTableau`, but it
+  moves the GeometricIntegratorsBase pin from `c7ea6c6` to `7e9fe42` and drops SimpleSolvers,
+  and no x86_64 run of an earlier part reached these files. So whether the dependence on the
+  runner comes from this part or from an earlier one is not known. The likely cause is the
+  conditioning of the stage system (K41, issue #299), under which the rounding of the
+  platform decides the outcome of a run; no x86_64 run here confirms it.
+
+  In CI run 48938708676 of the same part, two x86_64 jobs on the same Julia 1.13.5
+  disagree. "Julia 1" errors with an Unexpected Pass of the s = 4 and 5 order assertions,
+  then marked `broken`. "Julia min" keeps them broken and fails the s = 6 Dirac bound with
+  "Evaluated: 7.362999099314038e-12 < 8.0e-15". So the outcome on x86_64 changes from
+  runner to runner, not with the Julia version.
+
+  | assertion | x86_64, Julia 1.13 | x86_64, Julia ≥ 1.14 | aarch64, Julia 1.13 |
+  |:--|:--|:--|:--|
+  | order, s = 4 and 5 | fails or passes | passes | passes |
+  | Dirac bound, s = 6 | fails in "Julia min" | fails | passes |
+
+  The advisory nightly job of run 48938708676 (Julia 1.15.0-DEV.1264, `continue-on-error`)
+  also fails two s = 3 assertions of the testset "VPRK integrators in single precision":
+  `sol32.retcode == ReturnCode.Success` evaluates `Unstable`, and `dirac < 8nt * eps(T)`
+  evaluates `Inf32 < 9.536743f-6`. In CI run 48956165299 of the same part, both gating
+  x86_64 jobs on Julia 1.13.5, "Julia 1" and "Julia min", fail the same two assertions in
+  the same way, after a `NONFINITE` step, with 146 passed, 2 failed and 17 broken in
+  `test/projections/projections_vprk_tests.jl`; on aarch64 both pass. So any assertion on
+  a run of `VPRKpTableau` can change its outcome on x86_64, in `Float64` and in `Float32`.
+
+  By the user's decision, every assertion on a run of `VPRKpTableau` in these two files that
+  depends on its Newton solve converging, or failing, is skipped on x86_64: the order, the
+  return code, the error against the reference, the difference of `Float32` to `Float64`
+  and the Dirac constraint, at every s, in `Float64` and in `Float32`. Each cites issue
+  #299, K47 and K55. An assertion that is a plain test on aarch64 takes `skip = x86`; one
+  that is `@test_broken` on aarch64 takes `@test_skip` on x86_64 and stays `@test_broken`
+  on aarch64, because a `@test_broken` that passes on a runner errors as an Unexpected
+  Pass. The checks of the element types, of the `Float32` run moving from its initial
+  value, of the stage-count bound, of the tableau's type rule and of the return code of
+  `VPRK(Gauss(3))` run on both. On aarch64 the counts do not change: 20 passed and 2 broken
+  in the convergence file, 149 passed and 16 broken in the projection file. The skipped
+  assertions, from
+  `grep -no '@test[^#]*[^ #]' <file> | grep 'x86\|test_skip'` in `test/`:
+
+  ```
+  verification/pglrk_convergence_tests.jl
+  172:@test_skip rp.order > rv.order + 1
+  177:@test rp.order > rv.order + 1 skip = x86
+  197:@test_skip clean_order()
+  projections/projections_vprk_tests.jl
+  205:@test sol.retcode == ReturnCode.Success skip = x86
+  206:@test relative_maximum_error(sol.q, ref.q) < 1E-15 skip = x86
+  209:@test sol.retcode == ReturnCode.Success skip = x86
+  210:@test relative_maximum_error(sol.q, ref.q) < 8E-16 skip = x86
+  214:@test_skip sol.retcode == ReturnCode.Success
+  215:@test_skip relative_maximum_error(sol.q, ref.q) < 8E-16
+  230:@test_skip sol.retcode == ReturnCode.Success
+  231:@test_skip dirac < 8E-15
+  238:@test_skip sol.retcode == ReturnCode.Success
+  242:@test dirac < 8E-15 skip = x86
+  244:@test sol.retcode == ReturnCode.Success skip = x86
+  245:@test dirac < 8E-15 skip = x86
+  253:@test_skip s3.retcode == ReturnCode.Success
+  259:@test e3 > ev3 skip = x86
+  372:@test sol.retcode == ReturnCode.Success skip = x86
+  374:@test_skip sol.retcode == ReturnCode.Success
+  379:@test sol32.retcode == ReturnCode.Success skip = x86
+  381:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  385:@test dirac < 8nt * eps(T) skip = x86
+  388:@test_skip sol32.retcode == ReturnCode.Success
+  389:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  390:@test_skip dirac < 8nt * eps(T)
+  397:@test sol32.retcode == ReturnCode.Unstable skip = x86
+  399:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  400:@test_skip dirac < 8nt * eps(T)
+  ```
+
+  With `Sys.ARCH === :x86_64` replaced by `true`, the convergence file gives 18 passed and 4
+  skipped, the projection file 133 passed and 32 skipped, and neither a broken result.
+- kind: defect
+- found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
+  conditioning as K41 and K47

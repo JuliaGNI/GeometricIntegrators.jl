@@ -83,6 +83,18 @@ function GeometricIntegrator(problem::SODEProblem, comp::Composition; kwargs...)
     CompositionIntegrator(problem, splitting(comp), methods(comp, _neqs(problem)); kwargs...)
 end
 
+# The run of a composition integrator over the steps `n₁:n₂` into `sol`, as
+# GeometricIntegratorsBase builds it for a `GeometricIntegrator`; `integrate(problem, method)` is
+# `solve!(init(…))`.
+function GeometricIntegratorsBase.init(sol::GeometricSolution, int::CompositionIntegrator,
+        n₁::Int = 1, n₂::Int = ntime(sol); kwargs...)
+    GeometricIntegratorsBase.IntegratorRun(sol, int, n₁, n₂; kwargs...)
+end
+
+function GeometricIntegratorsBase.init(int::CompositionIntegrator; kwargs...)
+    GeometricIntegratorsBase.init(GeometricIntegratorsBase.Solution(problem(int)), int; kwargs...)
+end
+
 cache(int::CompositionIntegrator) = NoCache{datatype(problem(int))}()
 problem(int::CompositionIntegrator) = int.problem
 subints(int::CompositionIntegrator) = int.subints
@@ -93,12 +105,6 @@ Base.ndims(int::CompositionIntegrator) = length(vec(initial_conditions(problem(i
 timestep(int::CompositionIntegrator) = timestep(problem(int))
 
 initial_guess!(sol, history, params, ::CompositionIntegrator) = nothing
-
-function initialize!(cint::CompositionIntegrator)
-    for int in subints(cint)
-        initialize!(int)
-    end
-end
 
 function integrate_step!(sol, history, params,
         int::CompositionIntegrator{<:AbstractSplittingMethod, <:SODEProblem})
