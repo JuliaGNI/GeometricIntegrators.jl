@@ -700,48 +700,97 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: PR #312, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
 
-### K55 · `VPRKpTableau` fails two assertions on x86_64 CI runners that pass on aarch64
+### K55 · Whether the Newton solves of `VPRKpTableau` converge on x86_64 changes by runner
 
-- location: `test/verification/pglrk_convergence_tests.jl`
-  `@test rp.order > rv.order + 1 skip`; `test/projections/projections_vprk_tests.jl`
-  `@test dirac < 8E-15 skip`
-- evidence: in CI runs 48921687015 and 48930337318 of part P2b-3 of the GeometricIntegratorsBase
-  0.8 port (ubuntu-latest, x86_64), the jobs on Julia 1.13.5 ("Julia 1" and "Julia min") fail
-  the order assertion in the testset "VPRKpTableau on a degenerate Lagrangian", with
-  "Evaluated: NaN > 7.603550170138057" and "Evaluated: NaN > 10.227962257324622" for s = 4 and
-  5, after "GeometricSolvers returned NONFINITE" warnings. The jobs on Julia 1.14.0-beta2
-  ("Julia pre") and 1.15.0-DEV ("Julia nightly") fail the s = 6 Dirac bound of the testset
-  "VPRK integrators with projection on Runge-Kutta tableau" with
-  "Evaluated: 7.362999099314038e-12 < 8.0e-15", after `MAXITERS` warnings, and pass the s = 4
-  and 5 order assertions. These are the only failures of the four test jobs of run
-  48930337318. Both files pass on aarch64 with Julia 1.13.5 and the same pins
-  (GeometricIntegratorsBase `7e9fe42`, GeometricSolvers 0.1.7). The CI run of the part's base,
-  48894405092, reached neither file: its jobs "Julia 1" and "Julia pre" stop at the PGLRK
-  convergence file with "UndefVarError: `check_solver_status` not defined". Part P2b-3 changes
-  neither `VPRKpTableau` nor the computations of these testsets. The likely cause is the
-  conditioning of the stage system (K41, issue #299), under which the rounding of the platform
-  decides the outcome of a run; no x86_64 run here confirms it.
+- location: `test/verification/pglrk_convergence_tests.jl` `x86 = Sys.ARCH === :x86_64`;
+  `test/projections/projections_vprk_tests.jl` `Every assertion below on a run of`
+- evidence: in CI runs 48921687015 and 48930337318 of part P2b-3 of the
+  GeometricIntegratorsBase 0.8 port (ubuntu-latest, x86_64), the jobs on Julia 1.13.5
+  ("Julia 1" and "Julia min") fail the order assertion in the testset "VPRKpTableau on a
+  degenerate Lagrangian", with "Evaluated: NaN > 7.603550170138057" and
+  "Evaluated: NaN > 10.227962257324622" for s = 4 and 5, after "GeometricSolvers returned
+  NONFINITE" warnings. The jobs on Julia 1.14.0-beta2 ("Julia pre") and 1.15.0-DEV
+  ("Julia nightly") fail the s = 6 Dirac bound of the testset "VPRK integrators with
+  projection on Runge-Kutta tableau" with "Evaluated: 7.362999099314038e-12 < 8.0e-15",
+  after `MAXITERS` warnings, and pass the s = 4 and 5 order assertions. These are the only
+  failures of the four test jobs of run 48930337318. Both files pass on aarch64 with
+  Julia 1.13.5 and the same pins (GeometricIntegratorsBase `7e9fe42`, GeometricSolvers
+  0.1.7). The CI run of the part's base, 48894405092, reached neither file: its jobs
+  "Julia 1" and "Julia pre" stop at the PGLRK convergence file with "UndefVarError:
+  `check_solver_status` not defined". Part P2b-3 changes neither `VPRKpTableau` nor the
+  computations of these testsets. The likely cause is the conditioning of the stage system
+  (K41, issue #299), under which the rounding of the platform decides the outcome of a run;
+  no x86_64 run here confirms it.
 
-  In CI run 48938708676 of the same part, two x86_64 jobs on the same Julia 1.13.5 disagree.
-  "Julia 1" errors with an Unexpected Pass of the s = 4 and 5 order assertions, then marked
-  `broken`. "Julia min" keeps them broken and fails the s = 6 Dirac bound with
-  "Evaluated: 7.362999099314038e-12 < 8.0e-15". So the outcome on x86_64 changes from runner
-  to runner, not with the Julia version.
-
-  On x86_64 the s = 4 and 5 order assertions and the s = 6 Dirac bound are skipped
-  (`skip = Sys.ARCH === :x86_64`), each citing issue #299, K47 and K55. On aarch64 they run
-  as ordinary tests.
+  In CI run 48938708676 of the same part, two x86_64 jobs on the same Julia 1.13.5
+  disagree. "Julia 1" errors with an Unexpected Pass of the s = 4 and 5 order assertions,
+  then marked `broken`. "Julia min" keeps them broken and fails the s = 6 Dirac bound with
+  "Evaluated: 7.362999099314038e-12 < 8.0e-15". So the outcome on x86_64 changes from
+  runner to runner, not with the Julia version.
 
   | assertion | x86_64, Julia 1.13 | x86_64, Julia ≥ 1.14 | aarch64, Julia 1.13 |
   |:--|:--|:--|:--|
-  | order, s = 4 and 5 | fails or passes; skipped | passes; skipped | passes |
-  | Dirac bound, s = 6 | fails in "Julia min"; skipped | fails; skipped | passes |
+  | order, s = 4 and 5 | fails or passes | passes | passes |
+  | Dirac bound, s = 6 | fails in "Julia min" | fails | passes |
 
   The advisory nightly job of run 48938708676 (Julia 1.15.0-DEV.1264, `continue-on-error`)
   also fails two s = 3 assertions of the testset "VPRK integrators in single precision":
   `sol32.retcode == ReturnCode.Success` evaluates `Unstable`, and `dirac < 8nt * eps(T)`
-  evaluates `Inf32 < 9.536743f-6`. These assertions carry no mark, because the job does not
-  gate the run.
+  evaluates `Inf32 < 9.536743f-6`. In CI run 48956165299 of the same part, both gating
+  x86_64 jobs on Julia 1.13.5, "Julia 1" and "Julia min", fail the same two assertions in
+  the same way, after a `NONFINITE` step, with 146 passed, 2 failed and 17 broken in
+  `test/projections/projections_vprk_tests.jl`; on aarch64 both pass. So any assertion on
+  a run of `VPRKpTableau` can change its outcome on x86_64, in `Float64` and in `Float32`.
+
+  By the user's decision, every assertion on a run of `VPRKpTableau` in these two files that
+  depends on its Newton solve converging, or failing, is skipped on x86_64: the order, the
+  return code, the error against the reference, the difference of `Float32` to `Float64`
+  and the Dirac constraint, at every s, in `Float64` and in `Float32`. Each cites issue
+  #299, K47 and K55. An assertion that is a plain test on aarch64 takes `skip = x86`; one
+  that is `@test_broken` on aarch64 takes `@test_skip` on x86_64 and stays `@test_broken`
+  on aarch64, because a `@test_broken` that passes on a runner errors as an Unexpected
+  Pass. The checks of the element types, of the `Float32` run moving from its initial
+  value, of the stage-count bound, of the tableau's type rule and of the return code of
+  `VPRK(Gauss(3))` run on both. On aarch64 the counts do not change: 20 passed and 2 broken
+  in the convergence file, 149 passed and 16 broken in the projection file. The skipped
+  assertions, from
+  `grep -no '@test[^#]*[^ #]' <file> | grep 'x86\|test_skip'` in `test/`:
+
+  ```
+  verification/pglrk_convergence_tests.jl
+  172:@test_skip rp.order > rv.order + 1
+  177:@test rp.order > rv.order + 1 skip = x86
+  197:@test_skip clean_order()
+  projections/projections_vprk_tests.jl
+  205:@test sol.retcode == ReturnCode.Success skip = x86
+  206:@test relative_maximum_error(sol.q, ref.q) < 1E-15 skip = x86
+  209:@test sol.retcode == ReturnCode.Success skip = x86
+  210:@test relative_maximum_error(sol.q, ref.q) < 8E-16 skip = x86
+  214:@test_skip sol.retcode == ReturnCode.Success
+  215:@test_skip relative_maximum_error(sol.q, ref.q) < 8E-16
+  230:@test_skip sol.retcode == ReturnCode.Success
+  231:@test_skip dirac < 8E-15
+  238:@test_skip sol.retcode == ReturnCode.Success
+  242:@test dirac < 8E-15 skip = x86
+  244:@test sol.retcode == ReturnCode.Success skip = x86
+  245:@test dirac < 8E-15 skip = x86
+  253:@test_skip s3.retcode == ReturnCode.Success
+  259:@test e3 > ev3 skip = x86
+  372:@test sol.retcode == ReturnCode.Success skip = x86
+  374:@test_skip sol.retcode == ReturnCode.Success
+  379:@test sol32.retcode == ReturnCode.Success skip = x86
+  381:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  385:@test dirac < 8nt * eps(T) skip = x86
+  388:@test_skip sol32.retcode == ReturnCode.Success
+  389:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  390:@test_skip dirac < 8nt * eps(T)
+  397:@test sol32.retcode == ReturnCode.Unstable skip = x86
+  399:@test_skip difference(sol32, sol) < 8nt * eps(T)
+  400:@test_skip dirac < 8nt * eps(T)
+  ```
+
+  With `Sys.ARCH === :x86_64` replaced by `true`, the convergence file gives 18 passed and 4
+  skipped, the projection file 133 passed and 32 skipped, and neither a broken result.
 - kind: defect
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47

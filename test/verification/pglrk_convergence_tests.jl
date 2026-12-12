@@ -157,6 +157,10 @@ end
         # documented order reduction to ≈ s on a degenerate Lagrangian (3.6 / 4.1 / 5.8 for
         # s = 3 / 4 / 5), whereas VPRKpTableau reaches 5.3 / 9.5 / 9.8. The projection
         # roughly doubles the achieved order.
+        #
+        # Every assertion here depends on the Newton solve of `VPRKpTableau` converging, whose
+        # outcome on x86_64 changes from runner to runner, so each is skipped there (K55).
+        x86 = Sys.ARCH === :x86_64
         st = T ./ (2 .* 2 .^ (0:3))
         for s in 3:5
             rp = estimate_convergence_order(
@@ -164,9 +168,12 @@ end
             rv = estimate_convergence_order(
                 lbuild, VPRK(Gauss(s)), st; reference = ref, errormetric = emq)
             if s == 3
-                @test_broken rp.order > rv.order + 1  # issue #299, K47
+                if x86
+                    @test_skip rp.order > rv.order + 1  # issue #299, K47, K55
+                else
+                    @test_broken rp.order > rv.order + 1  # issue #299, K47
+                end
             else
-                x86 = Sys.ARCH === :x86_64
                 @test rp.order > rv.order + 1 skip = x86  # issue #299, K47, K55
             end
         end
@@ -178,7 +185,7 @@ end
         # 1E-16, extra Newton iterations) does not change the floor, so it is a property of
         # the method and not of the solve. `VPRKpTableau` has no published order theorem —
         # see its docstring — so this is recorded rather than asserted.
-        @test_broken all(  # issue #251
+        clean_order() = all(
             isapprox(
                 estimate_convergence_order(lbuild, VPRKpTableau(s), T ./ (4 .* 2 .^ (0:4));
                     reference = ref, errormetric = emq).order,
@@ -186,6 +193,11 @@ end
                 atol = 0.35)
         for s in 4:5
         )
+        if x86
+            @test_skip clean_order()  # issue #251, #299, K47, K55
+        else
+            @test_broken clean_order()  # issue #251
+        end
     end
 
     @testset "harmonic oscillator (linear reference)" begin
