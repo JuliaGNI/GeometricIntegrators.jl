@@ -21,7 +21,9 @@ remain a gap.
   singular, for example for a constant `J` with an eigenvalue `-1/(h μ)` for an eigenvalue `μ`
   of `a`, `lu!` threw a `SingularException` out of `integrate`. The step now returns the status
   of a failed position solve before the adjoint solve, and returns the code `SINGULAR` for a
-  singular adjoint matrix, so the run ends with `InternalLinearSolveFailed` and a warning.
+  singular adjoint matrix, so the run ends with `InternalLinearSolveFailed` and a warning. Under
+  `MidpointProjection` and `SymmetricProjection`, whose update of the FLRK step has no status to
+  return, a singular adjoint matrix still throws a `SingularException` out of `integrate`.
 
 
 ## [0.21.0] — 2026-12-12

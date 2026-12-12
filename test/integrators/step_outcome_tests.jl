@@ -176,6 +176,11 @@ end
     @test startswith(first(msgs),
         "Nonlinear solver failed at timestep n=1: GeometricSolvers returned SINGULAR")
 
+    # a projection updates its FLRK parent with no status to return, so the singular matrix throws
+    for P in (MidpointProjection, SymmetricProjection)
+        @test_throws r"^SingularException: " integrate(linear(-16.0), P(FLRK(Gauss(1))))
+    end
+
     sol, msgs, _ = warnings(() -> integrate(linear(-15.0), FLRK(Gauss(1))))
     @test sol.retcode === ReturnCode.Success
     @test isempty(msgs)

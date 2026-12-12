@@ -810,8 +810,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   computes the position stages only, and `update!` advances `p` with `cache(int, ST).Ṗ`, which
   only `adjoint_components!` writes. So the residual reads the `Ṗ` of the last update in the
   `Float64` cache, and zeros in the cache of ForwardDiff's dual numbers, whose `Ṗ` nothing
-  writes. Read from the code; no run measures the effect on `p`, and no test covers FLRK as
-  the parent of a projection. `integrate(LotkaVolterra2d.lodeproblem(; timestep = 0.1,
-  timespan = (0.0, 1.0)), SymmetricProjection(FLRK(Gauss(2))))` runs to `Success`.
+  writes. Read from the code; no run measures the effect on `p`, and no test checks it: the
+  converging runs of `test/integrators/step_outcome_tests.jl` check that both projections of
+  `FLRK(Gauss(2))` end with `Success` and move `q`.
+  `integrate(LotkaVolterra2d.lodeproblem(; timestep = 0.1, timespan = (0.0, 1.0)),
+  SymmetricProjection(FLRK(Gauss(2))))` runs to `Success`.
 - kind: defect
 - found: 2026-12-12, in the verification of the FLRK step fix for a failed solve
