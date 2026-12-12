@@ -178,26 +178,13 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: upstream
 - found: 2026-08-16; while measuring the stage Jacobians of K6
 
-### K11 · The PGLRK status-hook override in the test suite is session-global
-
-- location: `test/verification/pglrk_convergence_tests.jl`
-- evidence: `test/verification/pglrk_convergence_tests.jl` adds a counting method to
-  `GeometricIntegratorsBase.check_solver_status` for `GeometricIntegrator{<:PGLRK}`. A method is
-  global to the session and `runtests.jl` drives its files with `@safetestset` — a fresh module in
-  the same process — so it also counts every PGLRK integration in `methods_tests.jl`,
-  `test_show.jl` and `spark_tableaus_tests.jl`, which run after it. It is harmless: it returns its
-  argument unchanged and nothing there reads the counter. It is recorded because a second counting
-  override, for another method or another hook, would silently collide with this one, and because
-  there is no way to scope a method to a file.
-- kind: defect
-- found: 2026-08-16
-
 ### K12 · Known-broken cases remain
 
 - location: —
-- evidence: The suite contains 14 `@test_broken` statements, concentrated in SPARK: 6 in
-  `test/spark/spark_integrators_tests.jl` and 2 in `test/verification/spark_convergence_tests.jl`,
-  with 2 VPRK projection, 1 DGVI, 1 variational, 1 RK and 1 PGLRK/VPRKpTableau making up the rest
+- evidence: The suite contains 26 `@test_broken` statements: 13 in
+  `test/projections/projections_vprk_tests.jl`, 6 in `test/spark/spark_integrators_tests.jl` and
+  2 in `test/verification/spark_convergence_tests.jl`, with 2 PGLRK/VPRKpTableau, 1 DGVI,
+  1 variational and 1 RK making up the rest
   (`git grep -c -E '^[[:space:]]*@test_broken' -- test`). A run reports a different number of broken assertions,
   because several statements sit inside loops and others are not reached.
 
@@ -353,18 +340,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-11-04
 
-### K25 · `FLRKCache.jac` is typed `Any`
-
-- location: `src/integrators/rk/integrators_flrk.jl:172`
-- evidence: `jac::Any` holds the ForwardDiff Jacobian of `v̄`, whose type depends on the problem's
-  closure. The comment above the field says that a type parameter would make `CacheType` return an
-  abstract type. A census of the struct fields of the package (every field concrete up to type
-  variables) reports `GeometricIntegrators.Integrators.FLRKCache.jac::Any`. The FLRK cache needs
-  the same modernisation as the other caches, so that the Jacobian type is known where the cache is
-  built.
-- kind: defect
-- found: 2026-11-09
-
 ### K26 · `MethodList.header` and `MethodList.data` are typed `Any`
 
 - location: `src/integrators/method_list.jl:265`
@@ -498,7 +473,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K40 · `PGLRK` checks `λmax > 0` before it converts `λmax` to the element type of its coefficients
 
-- location: `src/integrators/rk/integrators_pglrk.jl:84`
+- location: `src/integrators/rk/integrators_pglrk.jl` `@assert λmax > 0`
 - evidence: `PGLRK(3, Float32; λmax = 1e-300).λmax` is `0.0f0`. The assertion `λmax > 0`
   reads the `Float64` keyword, and the field `λmax::T` then rounds it to zero in `Float32`, so
   the bracket of the λ search collapses to a point.
@@ -538,20 +513,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: missing test
 - found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
   the testset names these three arguments
-
-### K43 · PGLRK fails on GeometricIntegratorsBase 0.8
-
-- location: `src/integrators/rk/integrators_pglrk.jl:348`
-- evidence: its stage solve still calls `solve_with_status!` with `solverstate(int)`, which
-  GeometricIntegratorsBase 0.8 does not define, and its root finder is SimpleSolvers'
-  `bisection`. So `integrate(HarmonicOscillator.odeproblem(), PGLRK(3))` throws
-  ``UndefVarError: `solverstate` not defined in `GeometricIntegrators.Integrators` ``, and the
-  testset "Projected Gauss-Legendre Runge-Kutta integrators" of
-  `test/integrators/rk_integrators_tests.jl` errors. PGLRK's step moves with its root finder in
-  the next part of the port; its tests fail until then.
-- kind: defect
-- found: 2026-12-08; the step sites that part P2b-1 of the GeometricIntegratorsBase 0.8 port
-  leaves to later parts
 
 ### K44 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
 
@@ -720,3 +681,17 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   error on the tree before part P2b-2 of the GeometricIntegratorsBase 0.8 port.
 - kind: defect
 - found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
+
+### K54 · `initialize!` of `CompositionIntegrator` and `ProjectionIntegrator` is called by nothing
+
+- location: `src/integrators/splitting/composition_integrator.jl`
+  `function initialize!(cint::CompositionIntegrator)`
+- evidence: the two methods, and `initialize!(int::ProjectionIntegrator)` in
+  `src/projections/projection.jl`, are the only methods of `initialize!` in the package, a
+  function of its own since SimpleSolvers is no dependency; outside them no file of `src/` or
+  `test/` calls it (`grep -rn 'initialize!' src test` lists only these definitions and
+  comments). Each calls `initialize!` on its sub-integrators, which for a `GeometricIntegrator`
+  has no method, so a call raises a `MethodError`.
+- kind: dead code
+- found: 2026-12-12, in part P2b-3 of the GeometricIntegratorsBase 0.8 port, which removes
+  `import SimpleSolvers: initialize!`
