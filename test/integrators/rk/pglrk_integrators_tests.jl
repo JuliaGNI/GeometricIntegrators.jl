@@ -196,6 +196,9 @@ Base.setindex!(r::StatusTypes, s, n::Int) = (r.types[n] = typeof(s); s)
     # s = 3, so that the assertion s ≥ 3 of `CoefficientsPGLRK` does not fire first
     @test_throws "λmax must be positive" PGLRK(3; λmax = 0.0)
     @test_throws AssertionError PGLRK(3; λmax = 0.0)
+    # λmax is positive in the element type of the coefficients: 1e-50 rounds to 0 in Float32
+    @test_throws "λmax must be positive" PGLRK(3, Float32; λmax = 1e-50)
+    @test PGLRK(3, Float32; λmax = 1e-30).λmax === 1.0f-30
     # the bracket [-λmax, +λmax] needs a finite width in the element type of the coefficients
     for (T, λmax) in ((Float64, Inf), (Float64, floatmax()), (Float32, floatmax(Float32)),
         (Float32, 1e300))

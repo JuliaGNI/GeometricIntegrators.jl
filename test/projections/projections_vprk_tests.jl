@@ -211,6 +211,7 @@ end
 
     # The defining property: the Dirac constraint ϑ(qₙ) − pₙ = 0 must hold at every
     # step. Measured 4.4E-16 for s = 4, 5 and 6; `Inf` for s = 3, whose run ends `Unstable`.
+    # On x86_64 with Julia 1.14 and later, s = 6 gives 7.4E-12 (K55).
     for s in 3:6
         sol = integrate(iode, VPRKpTableau(s))
         dirac = maximum(maximum(abs, sol.p[i] .- LotkaVolterra2d.ϑ(sol.t[i], sol.q[i]))
@@ -220,7 +221,7 @@ end
             @test_broken dirac < 8E-15  # issue #299, K47
         elseif s == 6
             @test_broken sol.retcode == ReturnCode.Success  # issue #299, K47
-            @test dirac < 8E-15
+            @test dirac < 8E-15 broken = (Sys.ARCH === :x86_64 && VERSION ≥ v"1.14-")  # issue #299, K47, K55
         else
             @test sol.retcode == ReturnCode.Success
             @test dirac < 8E-15
