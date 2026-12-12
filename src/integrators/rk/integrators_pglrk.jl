@@ -449,9 +449,6 @@ function integrate_step!(sol, history, params, int::GeometricIntegrator{
     # solves and leaves the cache consistent with the accepted λ
     status = solve_λ!(sol, params, int, DT)
 
-    # a step that ends the run is not copied, so it needs no update
-    GeometricIntegratorsBase.isfatal(status) && return status
-
     # compute the final update
     update!(sol, params, int, DT)
 
