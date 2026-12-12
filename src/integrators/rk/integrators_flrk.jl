@@ -440,6 +440,14 @@ function update!(sol, params, int::GeometricIntegrator{<:FLRK}, ::Type{DT}) wher
     update!(sol.p, cache(int, DT).Ṗ, tableau(int), timestep(int))
 end
 
+# The update after a converged stage solve, as a projection calls it on its parent integrator: it
+# has no status to return, so a singular matrix of the adjoint solve throws.
+function update!(sol, params, x::AbstractVector{DT}, int::GeometricIntegrator{<:FLRK}) where {DT}
+    components!(x, sol, params, int)
+    adjoint_components!(sol, params, int, DT) || throw(LinearAlgebra.SingularException(0))
+    update!(sol, params, int, DT)
+end
+
 function integrate_step!(sol, history, params, int::GeometricIntegrator{
         <:FLRK, <:AbstractProblemIODE})
     # solve the position stages; a `NONFINITE` or `SINGULAR` solve ends the step, as its stages
