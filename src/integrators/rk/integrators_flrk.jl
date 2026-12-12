@@ -210,7 +210,8 @@ nlsolution(cache::FLRKCache) = cache.x
 # so that `CacheType` names its type from the problem alone. The cache holds no ForwardDiff
 # configuration: its `Dual` buffers would put a `ForwardDiff.Dual` into the type of the
 # parameters of the stage solve, which hold the integrator and so its caches, and
-# GeometricSolvers refuses such parameters.
+# GeometricSolvers refuses such parameters. `adjoint_components!` builds the configuration once
+# per step with `flrk_jacobian_config`.
 mutable struct FLRKVelocity{VT, TT, ST, PT}
     v̄::VT
     t::TT
@@ -223,6 +224,14 @@ end
 function FLRKVelocity{ST}(problem::AbstractProblemIODE, D) where {ST}
     FLRKVelocity(initialguess(problem).v, zero(timestep(problem)), zeros(ST, D),
         parameters(problem))
+end
+
+# The ForwardDiff configuration for the Jacobian of `C.v̄q` in `q`, shared by the stages of a step.
+# The chunk size comes from the type parameter `D`, so that the type of the configuration is
+# inferred from the type of the cache.
+function flrk_jacobian_config(C::FLRKCache{ST, D}) where {ST, D}
+    ForwardDiff.JacobianConfig(C.v̄q, C.ṽ, C.q̃,
+        ForwardDiff.Chunk{ForwardDiff.pickchunksize(D)}())
 end
 
 function Cache{ST}(problem::AbstractProblemIODE, method::FLRK; kwargs...) where {ST}
@@ -346,6 +355,7 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
     local D = length(C.q̃)
     local S = nstages(int)
     local h = timestep(int)
+    local cfg = flrk_jacobian_config(C)
 
     # compute Θ = ϑ(Q,V), F = ∂L/∂q = f(Q,V) and J = ∂v̄/∂q (Q)
     for i in eachstage(int)
@@ -355,7 +365,7 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
         C.v̄q.t = tᵢ
         copyto!(C.v̄q.p, sol.p)
         C.v̄q.params = params
-        ForwardDiff.jacobian!(C.J[i], C.v̄q, C.ṽ, C.Q[i])
+        ForwardDiff.jacobian!(C.J[i], C.v̄q, C.ṽ, C.Q[i], cfg)
     end
 
     # G = Jᵀ Θ

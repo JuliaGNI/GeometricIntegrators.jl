@@ -6,7 +6,7 @@ using LinearAlgebra: Diagonal
 using RungeKutta.Tableaus
 using Test
 
-using GeometricIntegrators.Integrators: tableau
+using GeometricIntegrators.Integrators: tableau, flrk_jacobian_config
 
 ode = odeproblem()
 pode = podeproblem()
@@ -163,6 +163,8 @@ const FLRK_K = [2.0 0.5; 0.5 3.0]
 
     @test typeof(c) === CT
     @test all(isconcretetype, fieldtypes(CT))
+    # the configuration that `adjoint_components!` builds once per step has an inferred type
+    @test isconcretetype(typeof(@inferred flrk_jacobian_config(c)))
 
     sol = GeometricSolution(flrk_lode)
     integrate!(sol, int)

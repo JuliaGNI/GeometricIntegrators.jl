@@ -66,7 +66,9 @@ remain a gap.
   earlier solve ended with `NONFINITE` or `SINGULAR`.
 * **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
   concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
-  of `q` whose type `CacheType` names. Known issue K25 is closed.
+  of `q` whose type `CacheType` names. The ForwardDiff configuration, whose chunk size follows
+  from the dimension, is built once per step and is no field of the cache. Known issue K25 is
+  closed.
 * **`init` of GeometricIntegratorsBase 0.8 takes a projection and a composition.**
   GeometricIntegratorsBase 0.8 runs `integrate` as `solve!(init(…))` and defines `init` for a
   `GeometricIntegrator` only; this package adds the `init` methods for `ProjectionIntegrator`
