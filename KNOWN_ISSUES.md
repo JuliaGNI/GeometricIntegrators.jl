@@ -695,3 +695,26 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: dead code
 - found: 2026-12-12, in part P2b-3 of the GeometricIntegratorsBase 0.8 port, which removes
   `import SimpleSolvers: initialize!`
+
+### K55 · `VPRKpTableau` fails two assertions on x86_64 CI runners that pass on aarch64
+
+- location: `test/verification/pglrk_convergence_tests.jl` `@test rp.order > rv.order + 1`
+- evidence: in CI run 48921687015 of part P2b-3 of the GeometricIntegratorsBase 0.8 port
+  (ubuntu-latest, x86_64), the jobs on Julia 1.13.5 ("Julia 1" and "Julia min") fail the
+  assertion above in the testset "VPRKpTableau on a degenerate Lagrangian", with
+  "Evaluated: NaN > 7.603550170138057" and "Evaluated: NaN > 10.227962257324622" for s = 4 and
+  5, after "GeometricSolvers returned NONFINITE" warnings. The jobs on Julia 1.14.0-beta2
+  ("Julia pre") and 1.15.0-DEV ("Julia nightly") fail the s = 6 Dirac bound of the testset
+  "VPRK integrators with projection on Runge-Kutta tableau",
+  `test/projections/projections_vprk_tests.jl` `elseif s == 6`, with
+  "Evaluated: 7.362999099314038e-12 < 8.0e-15", after `MAXITERS` warnings. Both files pass on
+  aarch64 with Julia 1.13.5 and the same pins (GeometricIntegratorsBase `7e9fe42`,
+  GeometricSolvers 0.1.7). The CI run of the part's base, 48894405092, reached neither file:
+  its jobs "Julia 1" and "Julia pre" stop at the PGLRK convergence file with
+  "UndefVarError: `check_solver_status` not defined". Part P2b-3 changes neither
+  `VPRKpTableau` nor these testsets. The likely cause is the conditioning of the stage system
+  (K41, issue #299), under which the rounding of the platform decides the outcome of a run; no
+  x86_64 run here confirms it.
+- kind: defect
+- found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
+  conditioning as K41 and K47

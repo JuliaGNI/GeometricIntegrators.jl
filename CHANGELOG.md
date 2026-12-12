@@ -58,9 +58,11 @@ remain a gap.
   `ITP` returns in `[-λmax, +λmax]` is accepted, also at `±λmax`, which the bisection's test
   `abs(λ) ≥ λmax` rejected. Where the energy residual does not change sign across the bracket,
   `ITP` returns `NOBRACKET` and the step falls back to the plain Gauss step at `λ = 0`, counted
-  in `nfallback`, as before. A residual that is `NaN` or `Inf` at a trial `λ` now fails the step
-  with the status `NONFINITE`, so that the run ends with `retcode` `Unstable`; it is no
-  fall-back. The status of a step sums the iterations and residual evaluations of every stage
+  in `nfallback`, as before. A residual that is `NaN` or `Inf` at a trial `λ`, `λ = 0` and a
+  non-finite reference energy included, now fails the step with the status `NONFINITE`, so that
+  the run ends with `retcode` `Unstable`; it is no fall-back. `PGLRK` refuses a `λmax` whose
+  double is not finite in its element type, such as `Inf` or `floatmax()`, with an
+  `AssertionError`, as it refuses a `λmax` that is not positive. The status of a step sums the iterations and residual evaluations of every stage
   solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`, and the final one at the
   accepted `λ`, so `stats` counts them all; its code is that of the final solve, unless an
   earlier solve ended with `NONFINITE` or `SINGULAR`.
