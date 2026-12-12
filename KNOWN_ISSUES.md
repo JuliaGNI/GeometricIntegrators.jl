@@ -699,8 +699,8 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 ### K55 · `VPRKpTableau` fails two assertions on x86_64 CI runners that pass on aarch64
 
 - location: `test/verification/pglrk_convergence_tests.jl`
-  `@test rp.order > rv.order + 1 broken`; `test/projections/projections_vprk_tests.jl`
-  `@test dirac < 8E-15 broken`
+  `@test rp.order > rv.order + 1 skip`; `test/projections/projections_vprk_tests.jl`
+  `@test dirac < 8E-15 skip`
 - evidence: in CI runs 48921687015 and 48930337318 of part P2b-3 of the GeometricIntegratorsBase
   0.8 port (ubuntu-latest, x86_64), the jobs on Julia 1.13.5 ("Julia 1" and "Julia min") fail
   the order assertion in the testset "VPRKpTableau on a degenerate Lagrangian", with
@@ -718,19 +718,26 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   conditioning of the stage system (K41, issue #299), under which the rounding of the platform
   decides the outcome of a run; no x86_64 run here confirms it.
 
-  The assertions carry conditional marks, each citing issue #299, K47 and K55: the s = 4 and 5
-  order assertions are `broken` on x86_64 with Julia before 1.14, and the s = 6 Dirac bound is
-  `broken` on x86_64 with Julia 1.14 and later. On every other configuration the assertions
-  run as before.
+  In CI run 48938708676 of the same part, two x86_64 jobs on the same Julia 1.13.5 disagree.
+  "Julia 1" errors with an Unexpected Pass of the s = 4 and 5 order assertions, then marked
+  `broken`. "Julia min" keeps them broken and fails the s = 6 Dirac bound with
+  "Evaluated: 7.362999099314038e-12 < 8.0e-15". So the outcome on x86_64 changes from runner
+  to runner, not with the Julia version.
+
+  On x86_64 the s = 4 and 5 order assertions and the s = 6 Dirac bound are skipped
+  (`skip = Sys.ARCH === :x86_64`), each citing issue #299, K47 and K55. On aarch64 they run
+  as ordinary tests.
 
   | assertion | x86_64, Julia 1.13 | x86_64, Julia ≥ 1.14 | aarch64, Julia 1.13 |
   |:--|:--|:--|:--|
-  | order, s = 4 and 5 | fails; marked broken | passes | passes |
-  | Dirac bound, s = 6 | not yet measured | fails; marked broken | passes |
+  | order, s = 4 and 5 | fails or passes; skipped | passes; skipped | passes |
+  | Dirac bound, s = 6 | fails in "Julia min"; skipped | fails; skipped | passes |
 
-  No run on x86_64 with Julia 1.13 has reached `projections_vprk_tests.jl`, because the core
-  group fails first. If such a run fails the s = 6 Dirac bound, its condition widens to
-  `Sys.ARCH === :x86_64`.
+  The advisory nightly job of run 48938708676 (Julia 1.15.0-DEV.1264, `continue-on-error`)
+  also fails two s = 3 assertions of the testset "VPRK integrators in single precision":
+  `sol32.retcode == ReturnCode.Success` evaluates `Unstable`, and `dirac < 8nt * eps(T)`
+  evaluates `Inf32 < 9.536743f-6`. These assertions carry no mark, because the job does not
+  gate the run.
 - kind: defect
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47

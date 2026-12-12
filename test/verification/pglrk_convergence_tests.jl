@@ -166,8 +166,8 @@ end
             if s == 3
                 @test_broken rp.order > rv.order + 1  # issue #299, K47
             else
-                x86_before_114 = Sys.ARCH === :x86_64 && VERSION < v"1.14-"
-                @test rp.order > rv.order + 1 broken = x86_before_114  # issue #299, K47, K55
+                x86 = Sys.ARCH === :x86_64
+                @test rp.order > rv.order + 1 skip = x86  # issue #299, K47, K55
             end
         end
 
