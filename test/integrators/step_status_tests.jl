@@ -18,9 +18,10 @@ const HO = HarmonicOscillator
 # A status of the code `code` with `iterations` iterations, in `R`; the other fields are set so
 # that the kept status of a merge shows in its `stepnorm`.
 function status(code, iterations, ::Type{R} = Float64; f_calls = 1, fnorm = 0,
-        stepnorm = iterations) where {R}
+        stepnorm = iterations, step_failures = 0, jvp_calls = 0) where {R}
     GS.SolverStatus{R}(code, Int16(f_calls), Int32(iterations), R(fnorm), R(stepnorm),
-        Int32(0), false, false, Int16(0), Int32(-1), R(NaN), R(NaN), R(NaN), false, false)
+        Int32(step_failures), false, false, Int16(jvp_calls), Int32(-1), R(NaN), R(NaN),
+        R(NaN), false, false)
 end
 
 fold(statuses...) = foldl(merge_status, statuses; init = nothing)
@@ -66,6 +67,19 @@ quiet(f) = with_logger(f, NullLogger())
             status(GS.SUCCESS, 1, R; f_calls = 4))
         @test s.f_calls === Int16(7)
         @test s.iterations isa Int32
+
+        # the Jacobian–vector products and the step-rule failures of both solves count, also
+        # where the kept status is that of the first, failed solve
+        s = merge_status(status(GS.MAXITERS, 1, R; jvp_calls = 5, step_failures = 2),
+            status(GS.SUCCESS, 1, R; jvp_calls = 6, step_failures = 3))
+        @test s.code == GS.MAXITERS
+        @test s.jvp_calls === Int16(11) && s.step_failures === Int32(5)
+        s = merge_status(status(GS.SUCCESS, 1, R; jvp_calls = typemax(Int16)),
+            status(GS.SUCCESS, 1, R; jvp_calls = 1))
+        @test s.jvp_calls === typemax(Int16)
+        s = merge_status(status(GS.SUCCESS, 1, R; step_failures = typemax(Int32)),
+            status(GS.SUCCESS, 1, R; step_failures = 1))
+        @test s.step_failures === typemax(Int32)
 
         @test isnan(merge_status(status(GS.SUCCESS, 1, R; fnorm = 1.0),
             status(GS.SUCCESS, 1, R; fnorm = NaN)).fnorm)
