@@ -11,13 +11,13 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
-## [Unreleased]
+## [0.21.0] — 2026-12-12
 
-### Changes
+### Breaking Changes
 
 * **Breaking: the implicit Runge-Kutta, partitioned Runge-Kutta, FLRK, VPRK, VPRKpTableau,
   position-momentum, Galerkin, degenerate variational, Hamilton-Pontryagin and SPARK methods
-  solve with GeometricSolvers through GeometricIntegratorsBase main.** Their step calls
+  solve with GeometricSolvers through GeometricIntegratorsBase 0.8.** Their step calls
   `solve_step!(int, sol, params)` and returns its `GeometricSolvers.SolverStatus`, and the
   loop of GeometricIntegratorsBase writes `retcode`, warns at a failed step and ends the run
   at a `SINGULAR` or `NONFINITE` step; the step no longer warns itself. Under an LU
@@ -50,10 +50,6 @@ remain a gap.
 * **Removed: the linear solver default of SimpleSolvers.** `linear_solver_defaults`, which
   gave `Newton` and `DogLeg` SimpleSolvers' `LU()`, and the two `initsolver` overrides that
   applied it go; GeometricSolvers' `Newton()` defaults to `LUFactorization()`.
-* **Known issues closed by the move:** K1 (the status of a step is now acted on by the loop of
-  GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no `check_solver_status`
-  hook), K18 (no `LU()` default of SimpleSolvers remains) and K19 (`linear_solver_defaults`
-  and the test that walked its `initsolver` overrides are gone).
 * **Breaking: PGLRK finds λ with GeometricSolvers' `ITP` in place of SimpleSolvers'
   `bisection`, and its step returns the merged status of all its stage solves.** The root that
   `ITP` returns in `[-λmax, +λmax]` is accepted, also at `±λmax`, which the bisection's test
@@ -69,15 +65,6 @@ remain a gap.
   failures of every stage solve of the step, the one at `λ = 0`, one per trial `λ` of `ITP`,
   and the final one at the accepted `λ`, so `stats` counts them all; its code is that of the
   final solve, unless an earlier solve ended with `NONFINITE` or `SINGULAR`.
-* **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
-  concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
-  of `q` whose type `CacheType` names. The ForwardDiff configuration, whose chunk size follows
-  from the dimension, is built once per step and is no field of the cache. Known issue K25 is
-  closed.
-* **`init` of GeometricIntegratorsBase 0.8 takes a projection and a composition.**
-  GeometricIntegratorsBase 0.8 runs `integrate` as `solve!(init(…))` and defines `init` for a
-  `GeometricIntegrator` only; this package adds the `init` methods for `ProjectionIntegrator`
-  and `CompositionIntegrator`, so that `integrate` runs both as before.
 * **Removed: the dependency on SimpleSolvers.** No file of the package or of its tests loads it.
   Known issues K11 (the test suite's override of the `check_solver_status` hook, which
   GeometricIntegratorsBase 0.8 does not have) and K43 (PGLRK fails on GeometricIntegratorsBase
@@ -160,15 +147,6 @@ remain a gap.
   coefficients, as in `VPRKpTableau(s)`. `Float64` coefficients on a `Float32` problem are an
   `ArgumentError` too, which is a fix and is listed under Fixes.
 
-* **Four groups of source files that no `include` reached are removed:** the legacy module
-  `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
-  `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
-  `ParallelSimulation` in `src/simulations/` (2 files). None of them was loaded, so no name of the
-  package and no result changes. The VPRK integrators of the package are those of
-  `src/integrators/vi/`, which stay. The commented-out includes of the module `Simulations` and
-  its commented-out exports of `SerialSimulation`, `ParallelSimulation` and `run!` go. The removal
-  of `src/spark/integrators_spark_parameters.jl` closes known issue K16.
-
 * **Breaking for a minor release: `VariationalProjection` is a function, no longer a type, and
   `VariationalProjection()` is a `MethodError`** (#303). On 0.20.0, `VariationalProjection` was the
   struct `VariationalProjection <: ProjectionMethod` without fields: `VariationalProjection()` built
@@ -198,6 +176,30 @@ remain a gap.
   `test/integrators/ensemble_integrators_tests.jl` tests the ensemble path. The docs page of the
   module, which no page list included, goes with it.
 
+### Changes
+
+* **Known issues closed by the move to GeometricSolvers:** K1 (the status of a step is now
+  acted on by the loop of GeometricIntegratorsBase), K9 (GeometricIntegratorsBase 0.8 has no
+  `check_solver_status` hook), K18 (no `LU()` default of SimpleSolvers remains) and K19
+  (`linear_solver_defaults` and the test that walked its `initsolver` overrides are gone).
+* **FLRK takes the Jacobian of `v̄` with ForwardDiff, and every field of its cache is
+  concrete.** The type-erased SimpleSolvers `Jacobian` goes; the cache holds `v̄` as a function
+  of `q` whose type `CacheType` names. The ForwardDiff configuration, whose chunk size follows
+  from the dimension, is built once per step and is no field of the cache. Known issue K25 is
+  closed.
+* **`init` of GeometricIntegratorsBase 0.8 takes a projection and a composition.**
+  GeometricIntegratorsBase 0.8 runs `integrate` as `solve!(init(…))` and defines `init` for a
+  `GeometricIntegrator` only; this package adds the `init` methods for `ProjectionIntegrator`
+  and `CompositionIntegrator`, so that `integrate` runs both as before.
+* **Four groups of source files that no `include` reached are removed:** the legacy module
+  `src/integrators/VPRK.jl`, the older VPRK implementation in `src/integrators/vprk/` (8 files),
+  `src/spark/integrators_spark_parameters.jl`, and the simulation types `Simulation` and
+  `ParallelSimulation` in `src/simulations/` (2 files). None of them was loaded, so no name of the
+  package and no result changes. The VPRK integrators of the package are those of
+  `src/integrators/vi/`, which stay. The commented-out includes of the module `Simulations` and
+  its commented-out exports of `SerialSimulation`, `ParallelSimulation` and `run!` go. The removal
+  of `src/spark/integrators_spark_parameters.jl` closes known issue K16.
+
 ### Fixes
 
 * **`integrate` of a `Float32` IODE or LODE returns a `Float32` solution with the `VPRK`
@@ -210,7 +212,7 @@ remain a gap.
   the `VPRK` method at construction, so it builds it in the time type of the problem. Results for
   `Float64` problems are unchanged. New single-precision testsets cover the Runge-Kutta family,
   `FLRK`, `PGLRK`, `VPRK`, the projected `VPRK` methods and `DVRK`, including the
-  `ArgumentError` cases of the entry under Changes.
+  `ArgumentError` cases of the #297 entry under Breaking Changes.
 
   Not fixed, recorded in `KNOWN_ISSUES.md`: K37 (the symmetric, midpoint and symplectic
   projections of a named method keep `Float64` weights in a `Float32` run). K38 records that
@@ -221,11 +223,11 @@ remain a gap.
 * **`VPRKpTableau` follows the type rule of `PGLRK`: `Float64` coefficients on a `Float32`
   problem are an `ArgumentError`** (closes K36). `integrate(iode32, VPRKpTableau(4))`, with
   `Float64` coefficients on a `Float32` problem, threw a `MethodError` from `extrapolate!`; it
-  throws the `ArgumentError` of the first entry under Changes, "the tableau of VPRKpTableau has
-  the element type Float64 and the problem has the time type Float32; ...". `VPRKpTableau(s,
-  Float32)` on a `Float32` problem keeps running as before: the method has always passed its
-  coefficients through unchanged. The other direction, `Float32` coefficients on a `Float64`
-  problem, is a break and is listed under Changes.
+  throws the `ArgumentError` of the #297 entry under Breaking Changes, "the tableau of
+  VPRKpTableau has the element type Float64 and the problem has the time type Float32; ...".
+  `VPRKpTableau(s, Float32)` on a `Float32` problem keeps running as before: the method has
+  always passed its coefficients through unchanged. The other direction, `Float32` coefficients
+  on a `Float64` problem, is a break and is listed under Breaking Changes.
 
   The accessor `tableau(method)` returns the coefficients; the former `tableau(method, args...;
   kwargs...)`, which ignored its arguments, is gone. Results of a `VPRKpTableau` with `Float64`
@@ -245,7 +247,7 @@ remain a gap.
   `VariationalProjection`, for which no `initial_guess!` method exists. Release v0.11.4 tested
   `VPRKpVariational` against `VPRKpVariationalP` with an error of zero, so both names now map
   to `VariationalProjectionOnP`. The removal of the struct `VariationalProjection` and of its
-  zero-argument constructor is a break and is listed under Changes.
+  zero-argument constructor is a break and is listed under Breaking Changes.
   The variational testset of `test/projections/projections_vprk_tests.jl` runs
   `VPRKpVariational` again, with the bounds of `VPRKpVariationalP`, and compares the two step
   by step. Known issue K5 now lists `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary`.
@@ -286,9 +288,10 @@ remain a gap.
   first step) with `MidpointProjection(Gauss(1))` and `SymmetricProjection(Gauss(1))` before the
   fix, and 0 bytes after it (GeometricSolvers 0.1.8, Julia 1.13.5); known issue K50 is
   closed. The projections build no solver state in a step either: their GeometricSolvers
-  solver holds its workspace (see Changes). No call changes. The new `test/projections/allocation_tests.jl` asserts, for all
-  five projections over `VPRKGauss(2)`, that a step allocates under 16 bytes (the difference of
-  a 100-step and a 10-step run) and that the parent method is a `VPRK`.
+  solver holds its workspace (see Breaking Changes). No call changes. The new
+  `test/projections/allocation_tests.jl` asserts, for all five projections over
+  `VPRKGauss(2)`, that a step allocates under 16 bytes (the difference of a 100-step and a
+  10-step run) and that the parent method is a `VPRK`.
 
 ### Compatibility
 
