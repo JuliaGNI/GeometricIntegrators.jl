@@ -33,7 +33,8 @@ import GeometricIntegratorsBase: SolutionStep
 import GeometricIntegratorsBase: cache, iguess, method, solve_step!
 import GeometricIntegratorsBase: initial_guess!, initmethod, integrate_step!, residual!,
                                  solutionstep!
-import GeometricIntegratorsBase: update!, internal, nlsolution, internal_variables
+import GeometricIntegratorsBase: update!, internal, nlsolution, internal_variables,
+                                 copy_internal_variables!
 import GeometricIntegratorsBase: solversize
 
 export CoefficientsARK, CoefficientsPRK, CoefficientsMRK, CoefficientsIRK,
