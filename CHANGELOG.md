@@ -11,7 +11,7 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
-## [Unreleased] — targeting 0.21.1
+## [0.21.1] — 2026-12-13
 
 ### Changes
 
