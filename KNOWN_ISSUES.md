@@ -682,19 +682,23 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-11, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
 
-### K54 · `initialize!` of `CompositionIntegrator` and `ProjectionIntegrator` is called by nothing
+### K54 · The default solver of the projections has no line search, and the midpoint projection of Lobatto IIIC(2) with `R∞ = -1` diverges under it
 
-- location: `src/integrators/splitting/composition_integrator.jl`
-  `function initialize!(cint::CompositionIntegrator)`
-- evidence: the two methods, and `initialize!(int::ProjectionIntegrator)` in
-  `src/projections/projection.jl`, are the only methods of `initialize!` in the package, a
-  function of its own since SimpleSolvers is no dependency; outside them no file of `src/` or
-  `test/` calls it (`grep -rn 'initialize!' src test` lists only these definitions and
-  comments). Each calls `initialize!` on its sub-integrators, which for a `GeometricIntegrator`
-  has no method, so a call raises a `MethodError`.
-- kind: dead code
-- found: 2026-12-12, in part P2b-3 of the GeometricIntegratorsBase 0.8 port, which removes
-  `import SimpleSolvers: initialize!`
+- location: `src/projections/midpoint_projection.jl`
+  `default_solver(::ProjectedMethod{<:MidpointProjection})`; the standard and the symmetric
+  projection have the same default
+- evidence: the default is GeometricSolvers' `Newton()`, whose globalization is `Static()`.
+  On `HarmonicOscillator.daeproblem()` of GeometricProblems,
+  `integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1))` ends `Unstable` at
+  the first step, with no step written; the CI run 48958907555 (Julia 1) warns "GeometricSolvers
+  returned NONFINITE after 10 iterations, with residual norm 3.2450651275164784e252". With
+  `solver = GeometricSolvers.Newton(; globalization = GeometricSolvers.Backtracking())` the run
+  ends `Success` at the relative error 0.0576 against the exact solution (GeometricSolvers
+  0.1.7, Julia 1.13.5, aarch64). `test/projections/projections_tests.jl` passes that solver and
+  asserts the return code. A default with a line search for the projections is the candidate
+  fix.
+- kind: defect
+- found: PR #312, in review of part P2b-2 of the GeometricIntegratorsBase 0.8 port
 
 ### K55 · `VPRKpTableau` fails two assertions on x86_64 CI runners that pass on aarch64
 
@@ -741,3 +745,17 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47
+
+### K56 · `initialize!` of `CompositionIntegrator` and `ProjectionIntegrator` is called by nothing
+
+- location: `src/integrators/splitting/composition_integrator.jl`
+  `function initialize!(cint::CompositionIntegrator)`
+- evidence: the two methods, and `initialize!(int::ProjectionIntegrator)` in
+  `src/projections/projection.jl`, are the only methods of `initialize!` in the package, a
+  function of its own since SimpleSolvers is no dependency; outside them no file of `src/` or
+  `test/` calls it (`grep -rn 'initialize!' src test` lists only these definitions and
+  comments). Each calls `initialize!` on its sub-integrators, which for a `GeometricIntegrator`
+  has no method, so a call raises a `MethodError`.
+- kind: dead code
+- found: 2026-12-12, in part P2b-3 of the GeometricIntegratorsBase 0.8 port, which removes
+  `import SimpleSolvers: initialize!`
