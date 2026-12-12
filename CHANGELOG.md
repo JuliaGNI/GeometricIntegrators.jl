@@ -13,6 +13,13 @@ remain a gap.
 
 ## [Unreleased] — targeting 0.21.1
 
+### Changes
+
+* `ProjectionIntegrator` and `CompositionIntegrator` subtype GeometricIntegratorsBase's
+  `AbstractGeometricIntegrator`, and take `init(solution, integrator)` and `init(integrator)`
+  from there. This package no longer defines `init` methods of its own on these types. The
+  results of `integrate`, `init`, `step!` and `solve!` do not change.
+
 ### Fixes
 
 * **An FLRK step ends after a failed position solve, and reports a singular adjoint matrix.** A
@@ -31,6 +38,10 @@ remain a gap.
   `Φi`, `Qp`, `Pp`, `Λp` and `Φp` stayed zero. The copy of `Λp` also checked for the key `Vp`,
   which the internal variables of a SPARK method do not have, so `Λp` was not copied even when
   the method ran. The integrated solution does not change.
+
+### Compatibility
+
+* GeometricIntegratorsBase 0.8.1 or later, the first release with `AbstractGeometricIntegrator`.
 
 ### Tests
 
