@@ -11,6 +11,20 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased] — targeting 0.21.1
+
+### Changes
+
+* `ProjectionIntegrator` and `CompositionIntegrator` subtype GeometricIntegratorsBase's
+  `AbstractGeometricIntegrator`, and take `init(solution, integrator)` and `init(integrator)`
+  from there. This package no longer defines `init` methods of its own on these types. The
+  results of `integrate`, `init`, `step!` and `solve!` do not change.
+
+### Compatibility
+
+* GeometricIntegratorsBase 0.8.1 or later, the first release with `AbstractGeometricIntegrator`.
+
+
 ## [0.21.0] — 2026-12-12
 
 ### Breaking Changes
