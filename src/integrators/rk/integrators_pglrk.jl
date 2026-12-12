@@ -75,8 +75,8 @@ PGLRK(coefficients::CoefficientsPGLRK; λmax = 2 / 10^s)
 PGLRK(s::Int, T = Float64; λmax = 2 / 10^s)
 ```
 The method integrates problems whose time type is the element type `T` of its coefficients;
-another time type is an `ArgumentError`. A `λmax` that is not positive, or whose double is not
-finite in `T`, is an `AssertionError`.
+another time type is an `ArgumentError`. A `λmax` that is not positive in `T`, or whose double is
+not finite in `T`, is an `AssertionError`.
 """
 struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     coefficients::CT
@@ -85,7 +85,7 @@ struct PGLRK{CT <: CoefficientsPGLRK, T} <: ODEMethod
     # `T(10)^s` rather than `10^s`: the latter overflows `Int64` for s ≥ 19
     function PGLRK(coefficients::CoefficientsPGLRK{T};
             λmax = T(2) / T(10)^RungeKutta.nstages(coefficients)) where {T}
-        @assert λmax > 0 "λmax must be positive"
+        @assert T(λmax) > 0 "λmax must be positive"
         # the bracket [-λmax, +λmax] of the root find must have a finite width
         @assert isfinite(2 * T(λmax)) "2λmax must be finite"
         new{typeof(coefficients), T}(coefficients, λmax)
