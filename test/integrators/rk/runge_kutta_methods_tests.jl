@@ -2,11 +2,11 @@ using GeometricIntegrators
 using GeometricEquations
 using GeometricSolutions
 using GeometricProblems.HarmonicOscillator
-using LinearAlgebra: Diagonal
+using LinearAlgebra: Diagonal, mul!
 using RungeKutta.Tableaus
 using Test
 
-using GeometricIntegrators.Integrators: tableau, flrk_jacobian_config
+using GeometricIntegrators.Integrators: tableau, flrk_jacobian_config, update!
 
 ode = odeproblem()
 pode = podeproblem()
@@ -201,6 +201,27 @@ const FLRK_K = [2.0 0.5; 0.5 3.0]
         Jᵢ = -FLRK_K - 0.4 * tᵢ * Diagonal(sol.p[end - 1])
         @test c.J[i]≈Jᵢ atol=8eps(maximum(abs, Jᵢ))
     end
+
+    # The update of a step after its stage solve, called as `integrate_step!` calls it, allocates
+    # the step's one configuration and no more per stage: a stage that builds its own
+    # configuration adds about 290 bytes, and a cache whose type is not inferred adds kilobytes. The callbacks allocate nothing, and the
+    # bound of 64 bytes per stage leaves room for allocation figures quantised to 16 bytes.
+    ϑ_na(p, t, q, v, params) = (p .= v; nothing)
+    f_na(f, t, q, v, params) = (f .= .-q; nothing)
+    v̄_na(v, t, q, p, params) = (v .= p; mul!(v, FLRK_K, q, -1, 1); nothing)
+    function adjoint_allocations(s)
+        prob = LODEProblem(ϑ_na, f_na, g_tp, ω_tp, l_tp, (0.0, 1.0), 0.1, [1.0, 0.5],
+            [0.3, 0.2]; v̄ = v̄_na)
+        int = GeometricIntegrator(prob, FLRK(Gauss(s)))
+        solstep = GeometricIntegratorsBase.step_solution(prob)
+        sol = GeometricIntegratorsBase.current(solstep)
+        params = GeometricIntegratorsBase.parameters(solstep)
+        x = GeometricIntegratorsBase.nlsolution(int)
+        measure(sol, params, int) = @allocated update!(sol, params, x, int)
+        measure(sol, params, int)
+        return measure(sol, params, int)
+    end
+    @test adjoint_allocations(3) - adjoint_allocations(2) ≤ 64
 end
 
 @testset "$(rpad("Runge-Kutta methods in the time type of the problem",80))" begin

@@ -350,7 +350,8 @@ total adjoint force ``\dot{P} = F + J^{T} (\Theta - P)``.
 
 Runs on the `DT` cache only, after the position stages have converged.
 """
-function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
+function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK},
+        ::Type{DT}) where {DT}
     local C = cache(int, DT)
     local D = length(C.q̃)
     local S = nstages(int)
@@ -425,7 +426,7 @@ function adjoint_components!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
     end
 end
 
-function update!(sol, params, int::GeometricIntegrator{<:FLRK}, DT)
+function update!(sol, params, int::GeometricIntegrator{<:FLRK}, ::Type{DT}) where {DT}
     # advance the position with the Runge-Kutta method applied to q̇ = v̄(q)
     update!(sol.q, cache(int, DT).V, tableau(int), timestep(int))
 
