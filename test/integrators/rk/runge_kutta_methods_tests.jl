@@ -144,7 +144,7 @@ end
 end
 
 # The FLRK cache holds the Jacobian ∂v̄/∂q at the internal stages, from ForwardDiff with a config
-# built once with the cache. On the LODE with v̄ = p − K q, the Jacobian is −K exactly, and it is
+# built once per step. On the LODE with v̄ = p − K q, the Jacobian is −K exactly, and it is
 # taken in q, not in p (whose Jacobian is the identity).
 const FLRK_K = [2.0 0.5; 0.5 3.0]
 
