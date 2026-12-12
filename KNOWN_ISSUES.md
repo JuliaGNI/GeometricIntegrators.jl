@@ -698,8 +698,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 
 ### K55 · `VPRKpTableau` fails two assertions on x86_64 CI runners that pass on aarch64
 
-- location: `test/verification/pglrk_convergence_tests.jl` `@test rp.order > rv.order + 1 broken`;
-  `test/projections/projections_vprk_tests.jl` `@test dirac < 8E-15 broken`
+- location: `test/verification/pglrk_convergence_tests.jl`
+  `@test rp.order > rv.order + 1 broken`; `test/projections/projections_vprk_tests.jl`
+  `@test dirac < 8E-15 broken`
 - evidence: in CI runs 48921687015 and 48930337318 of part P2b-3 of the GeometricIntegratorsBase
   0.8 port (ubuntu-latest, x86_64), the jobs on Julia 1.13.5 ("Julia 1" and "Julia min") fail
   the order assertion in the testset "VPRKpTableau on a degenerate Lagrangian", with
