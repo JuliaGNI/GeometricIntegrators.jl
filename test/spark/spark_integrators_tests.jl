@@ -874,3 +874,42 @@ end
     @test_throws r"^ArgumentError: the null vector of SLRK has the element type Float64 and the problem has the time type Float32; build the method from a null vector of element type Float32, or from a factory and the type Float32$" integrate(
         problems32.ldae_slrk, slrk)
 end
+
+# The step loop of GeometricIntegratorsBase copies the internal stages of the cache into the
+# internal variables of the solution step, through `copy_internal_variables!`. Before the step
+# the internal variables are set to NaN, which equals no value, because some cache fields stay
+# zero on this problem (`Vi`, as `v` vanishes, and `Φi`, which HPARK and HSPARK do not write);
+# a copy is exact, so each internal variable then equals its cache field.
+function spark_step(prob, method)
+    int = GeometricIntegrator(prob, method)
+    ss = GeometricIntegratorsBase.solutionstep(int, GeometricIntegratorsBase.initialstate(prob))
+    GeometricIntegratorsBase.reset!(ss, Δt)
+    iv, c = GeometricIntegratorsBase.internal(ss), GeometricIntegratorsBase.cache(int)
+    foreach(stages -> foreach(x -> fill!(x, NaN), stages), iv)
+    status = GeometricIntegratorsBase.integrate!(ss, int)
+    return status, iv, c
+end
+
+const SPARK_STEP_METHODS = (TableauHPARKGLRK(2), HSPARK(SPARKGLRK(2)))
+
+@testset "$(rpad("Internal variables of a SPARK step",80))" begin
+    for method in SPARK_STEP_METHODS
+        status, iv, c = spark_step(pdae, method)
+        @test status.code == GeometricSolvers.SUCCESS
+        @test keys(iv) == (:Qi, :Pi, :Vi, :Φi, :Qp, :Pp, :Λp, :Φp)
+        for k in (:Qi, :Pi, :Vi, :Φi, :Qp, :Pp, :Φp)
+            @test iv[k] == getfield(c, k)
+        end
+        @test any(any(!iszero, Q) for Q in iv.Qi)
+        @test any(any(!iszero, P) for P in iv.Pp)
+    end
+end
+
+@testset "$(rpad("Multipliers of a SPARK step",80))" begin
+    for method in SPARK_STEP_METHODS
+        status, iv, c = spark_step(pdae, method)
+        @test status.code == GeometricSolvers.SUCCESS
+        @test iv.Λp == c.Λp
+        @test any(any(!iszero, Λ) for Λ in iv.Λp)
+    end
+end
