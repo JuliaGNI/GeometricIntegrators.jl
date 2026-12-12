@@ -25,6 +25,10 @@ statuses(sol) = Vector{GS.SolverStatus{Float64}}(undef, ntime(sol))
 
 # `ftol = 8eps·max(|h₀|, 1) ≈ 1.8e-15` is the residual that ITP accepts; the bound 1e-12 leaves
 # room for the tolerance of the stage solve at the accepted λ, and fails when `ftol` grows by 1e6.
+# The final solve at the accepted λ repeats the stage solve of that trial λ from the same start,
+# so the energy error of a step is the residual that ITP accepted: within `ftol` by its residual
+# test, or within the slope of the residual times the width `16eps·λmax` of its width stop, far
+# below `ftol`. The bound `2ftol` holds for both and fails for a looser tolerance of ITP.
 @testset "$(rpad("PGLRK: a root in the bracket at every step",80))" begin
     prob = pendulum()
     int = GeometricIntegrator(prob, PGLRK(3))
@@ -33,6 +37,8 @@ statuses(sol) = Vector{GS.SolverStatus{Float64}}(undef, ntime(sol))
     @test sol.retcode === GeometricSolutions.ReturnCode.Success
     @test nfallback(int) == 0
     @test energy_error(sol, pend_h) ≤ 1e-12
+    ftol = 8eps() * max(abs(pend_h(0, sol.q[0], nothing)), 1)
+    @test energy_error(sol, pend_h) ≤ 2ftol
 end
 
 # With λmax = 1e-14 the energy residual has one sign on the bracket, so ITP returns NOBRACKET: the
