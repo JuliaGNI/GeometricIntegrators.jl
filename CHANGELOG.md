@@ -282,11 +282,11 @@ remain a gap.
 
   The figures were measured with the SimpleSolvers solver of 0.20.0. On
   `HarmonicOscillator.daeproblem()` with the GeometricSolvers solver, a step with the initial
-  guess allocates 49696 bytes with `PostProjection(Gauss(1))` and 596352 bytes with
-  `MidpointProjection(Gauss(1))` and `SymmetricProjection(Gauss(1))` before the fix, and
-  0 bytes after it (Julia 1.13.5); known issue K50 is closed. The projections build no
-  solver state in a step either: their GeometricSolvers solver holds its workspace (see
-  Changes). No call changes. The new `test/projections/allocation_tests.jl` asserts, for all
+  guess allocates 49696 bytes with `PostProjection(Gauss(1))` and 422416 bytes (453376 in the
+  first step) with `MidpointProjection(Gauss(1))` and `SymmetricProjection(Gauss(1))` before the
+  fix, and 0 bytes after it (GeometricSolvers 0.1.8, Julia 1.13.5); known issue K50 is
+  closed. The projections build no solver state in a step either: their GeometricSolvers
+  solver holds its workspace (see Changes). No call changes. The new `test/projections/allocation_tests.jl` asserts, for all
   five projections over `VPRKGauss(2)`, that a step allocates under 16 bytes (the difference of
   a 100-step and a 10-step run) and that the parent method is a `VPRK`.
 
