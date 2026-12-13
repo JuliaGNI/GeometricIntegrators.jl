@@ -818,7 +818,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-12, in the verification of the FLRK step fix for a failed solve
 
-### K59 · On Julia nightly, `SymmetricProjection` and `MidpointProjection` allocate about 640 bytes per step, where the test allows 16
+### K59 · On Julia nightly, `SymmetricProjection` and `MidpointProjection` allocate about 640 bytes per step, where the test allows fewer than 16
 
 - location: `test/projections/allocation_tests.jl` `@test result.bytes < 16`
 - evidence: the job "Julia nightly - ubuntu-latest - default" (Julia 1.15-DEV) fails 2 of the
@@ -830,9 +830,9 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
    Evaluated: 634.6666666666666 < 16
   ```
   It fails the same way on `main`'s run of the 0.21.0 release commit (CI run 49007072866) and on
-  PR #316's head (CI run 49024534776). Julia 1, min and pre pass the same test on Ubuntu, macOS
-  and Windows. The test's own measurement, run on Julia 1.15.0-DEV.1264 (aarch64) for the five
-  methods of the test, in its order, gives the same figures:
+  PR #316's head (CI run 49024534776). Julia 1 on Ubuntu, macOS and Windows, and Julia min and
+  pre on Ubuntu, pass the same test. The test's own measurement, run on Julia 1.15.0-DEV.1264
+  (aarch64) for the five methods of the test, in its order, gives the same figures:
   ```
   SymmetricProjection(VPRKGauss(2))       642.1333333333333
   MidpointProjection(VPRKGauss(2))        634.6666666666666
