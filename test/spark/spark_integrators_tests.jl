@@ -913,3 +913,20 @@ end
         @test any(any(!iszero, Λ) for Λ in iv.Λp)
     end
 end
+
+# The copy holds for every problem type that a SPARK method accepts, not only `PDAEProblem`:
+# one method per family on an `IDAEProblem`, an `HDAEProblem` and an `LDAEProblem`.
+@testset "$(rpad("Internal variables of a SPARK step on IDAE, HDAE and LDAE",80))" begin
+    for (prob, method) in ((idae, SPARKGLRK(1)),
+        (idae, TableauVSPARKGLRKpSymmetric(1)),
+        (hdae, HSPARK(SPARKGLRK(1))),
+        (ldae, VSPARK(SPARKGLRKLobattoIIIAIIIB(1))))
+        status, iv, c = spark_step(prob, method)
+        @test status.code == GeometricSolvers.SUCCESS
+        @test keys(iv) == (:Qi, :Pi, :Vi, :Φi, :Qp, :Pp, :Λp, :Φp)
+        for k in keys(iv)
+            @test iv[k] == getfield(c, k)
+        end
+        @test any(any(!iszero, Q) for Q in iv.Qi)
+    end
+end

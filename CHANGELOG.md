@@ -11,6 +11,25 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased] — targeting 0.21.2
+
+### Fixes
+
+* **A step of a SPARK method on an `IDAEProblem`, an `HDAEProblem` or an `LDAEProblem` writes
+  its internal stages into the internal variables of the solution step** (relates to #319).
+  The `copy_internal_variables!` method of `SPARK` took only a solution step of a `PDAE`, so on
+  the other problem types the step loop of GeometricIntegratorsBase called its no-op, and `Qi`,
+  `Pi`, `Vi`, `Φi`, `Qp`, `Pp`, `Λp` and `Φp` stayed zero. The method takes the solution step
+  of every problem type that a SPARK method accepts. The integrated solution does not change.
+
+### Tests
+
+* `test/spark/spark_integrators_tests.jl` steps `SPARKGLRK(1)` and
+  `TableauVSPARKGLRKpSymmetric(1)` once on an `IDAEProblem`, `HSPARK(SPARKGLRK(1))` on an
+  `HDAEProblem` and `VSPARK(SPARKGLRKLobattoIIIAIIIB(1))` on an `LDAEProblem`, and compares each
+  internal variable with its cache field. The testset fails before the fix.
+
+
 ## [0.21.1] — 2026-12-13
 
 ### Changes
