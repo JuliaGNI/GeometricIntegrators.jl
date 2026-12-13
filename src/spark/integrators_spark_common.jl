@@ -20,7 +20,10 @@ function internal_variables(method::AbstractSPARKMethod, problem::AbstractSPARKP
     (Qi = Qi, Pi = Pi, Vi = Vi, Φi = Φi, Qp = Qp, Pp = Pp, Λp = Λp, Φp = Φp)#, solver=solver)
 end
 
-function copy_internal_variables!(solstep::SolutionStep{PDAE}, cache::IntegratorCacheSPARK)
+function copy_internal_variables!(
+        solstep::Union{SolutionStep{HDAE}, SolutionStep{IDAE}, SolutionStep{LDAE},
+            SolutionStep{PDAE}},
+        cache::IntegratorCacheSPARK)
     haskey(internal(solstep), :Qi) && copyto!(internal(solstep).Qi, cache.Qi)
     haskey(internal(solstep), :Pi) && copyto!(internal(solstep).Pi, cache.Pi)
     haskey(internal(solstep), :Vi) && copyto!(internal(solstep).Vi, cache.Vi)
