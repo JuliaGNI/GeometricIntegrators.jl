@@ -22,6 +22,13 @@ remain a gap.
   `Pi`, `Vi`, `Φi`, `Qp`, `Pp`, `Λp` and `Φp` stayed zero. The method takes the solution step
   of every problem type that a SPARK method accepts. The integrated solution does not change.
 
+### Tests
+
+* `test/spark/spark_integrators_tests.jl` steps `SPARKGLRK(1)` and
+  `TableauVSPARKGLRKpSymmetric(1)` once on an `IDAEProblem`, `HSPARK(SPARKGLRK(1))` on an
+  `HDAEProblem` and `VSPARK(SPARKGLRKLobattoIIIAIIIB(1))` on an `LDAEProblem`, and compares each
+  internal variable with its cache field. The testset fails before the fix.
+
 
 ## [0.21.1] — 2026-12-13
 
