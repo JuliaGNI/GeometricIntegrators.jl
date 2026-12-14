@@ -135,6 +135,16 @@ function GeometricIntegratorsBase.withoutsolver(int::ProjectionIntegrator)
         GeometricIntegratorsBase.withoutsolver(subint(int)))
 end
 
+# The integrator of the member `member` of an ensemble that `int` integrates: a
+# `ProjectionIntegrator` with the problem `member`, the method, the caches, the solver and the
+# initial guess of `int`, and the sub-integrator `memberintegrator(subint(int), member)`, so that
+# the problem of both levels is the member's.
+function GeometricIntegratorsBase.memberintegrator(int::ProjectionIntegrator,
+        member::AbstractProblem)
+    ProjectionIntegrator(member, method(int), caches(int), solver(int), iguess(int),
+        GeometricIntegratorsBase.memberintegrator(subint(int), member))
+end
+
 # Solve the nonlinear system of the projection of one step in `nlsolution(int)`, with
 # `solver(int)` and the parameters `(sol, params, withoutsolver(int))`, and return its
 # `GeometricSolvers.SolverStatus`.
