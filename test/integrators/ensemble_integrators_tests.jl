@@ -61,6 +61,11 @@ iode_ensemble = ensemble_of(HarmonicOscillator.iodeproblem(),
     @test GIB.caches(v) === GIB.caches(int)
     @test GIB.solver(v) === GIB.solver(int)
     @test GIB.iguess(v) === GIB.iguess(int)
+
+    # the projection's own initial guess, which differs from the sub-integrator's Hermite one
+    intₘ = GeometricIntegrator(GE.problem(ens, 1), m;
+        initialguess = GIB.MidpointExtrapolation())
+    @test GIB.iguess(GIB.memberintegrator(intₘ, p₂)) === GIB.iguess(intₘ)
 end
 
 @testset "$(rpad("Projection Ensembles in Float32",80))" begin
