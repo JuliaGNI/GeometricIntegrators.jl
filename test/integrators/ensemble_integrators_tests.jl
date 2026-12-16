@@ -43,7 +43,10 @@ iode_ensemble = ensemble_of(HarmonicOscillator.iodeproblem(),
 @testset "$(rpad("Projection Ensembles",80))" for (ens, m) in (
     (dae_ensemble, SymmetricProjection(Gauss(2))),
     (dae_ensemble, MidpointProjection(Gauss(2))),
-    (iode_ensemble, SymmetricProjection(VPRKGauss(2))))
+    (dae_ensemble, PostProjection(Gauss(2))),
+    (iode_ensemble, SymmetricProjection(VPRKGauss(2))),
+    (iode_ensemble, PostProjection(VPRKGauss(2))),
+    (iode_ensemble, SymplecticProjection(VPRKGauss(2))))
     sols = integrate(ens, m)
     for i in 1:2
         own = integrate(GE.problem(ens, i), m)

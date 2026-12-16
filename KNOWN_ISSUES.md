@@ -864,10 +864,10 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `retcode` `Success` (GeometricIntegratorsBase 0.8.2, Julia 1.13.5, aarch64).
   `VariationalProjectionOnP` is read from the code, not run.
   `test/integrators/ensemble_integrators_tests.jl` compares the ensemble members of
-  `SymmetricProjection` and `MidpointProjection` with their own runs, and runs no standard
-  projection on an ensemble. GeometricIntegratorsBase 0.8.2 has no hook at the start of a run
-  that a cache could use: its `reset!(::Cache, args...) = nothing` (`src/cache.jl:13`) is called
-  by no run loop.
+  `SymmetricProjection`, `MidpointProjection`, `PostProjection` and `SymplecticProjection` with
+  their own runs, and runs neither variational projection on an ensemble.
+  GeometricIntegratorsBase 0.8.2 has no hook at the start of a run that a cache could use: its
+  `reset!(::Cache, args...) = nothing` (`src/cache.jl:13`) is called by no run loop.
 - kind: defect
 - found: 2026-12-14, in the review of the method of `memberintegrator` for
   `ProjectionIntegrator`; the repeated `integrate` fails the same way before that method
