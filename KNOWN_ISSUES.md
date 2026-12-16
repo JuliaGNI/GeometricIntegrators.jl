@@ -844,7 +844,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-12, CI run 49007072866
 
-### K60 · The variational projections carry the last projection step of a run into the next run, so a second `integrate` on one integrator and every ensemble member after the first are wrong with `Success`
+### K60 · The variational projections carry the last projection step of a run into the next run, so a second `integrate` on one integrator is wrong with `Success`, and an ensemble through them is refused
 
 - location: `src/projections/standard_projection.jl`
   `function integrate_step!(sol, history, params, int::StandardProjectionIntegrator)`
@@ -854,18 +854,18 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `λ`) and `G[1]` to `RG[1]` times its `g`. `VariationalProjectionOnQ` has `RU[1] = 1` and
   `VariationalProjectionOnP` has `RG[1] = 1`; `PostProjection` and `SymplecticProjection` have
   `RU[1] = RG[1] = 0`. Nothing resets `U[1]` and `G[1]` at the start of a run, so the first step
-  of a second run applies the last step of the first. An ensemble shares the caches of one
-  integrator among its members, so member 2 starts with the last step of member 1. With
+  of a second run applies the last step of the first. With
   `iode = HarmonicOscillator.iodeproblem()` and `m = VariationalProjectionOnQ(VPRKGauss(2))`,
   `integrate(int)` twice on one `int = GeometricIntegrator(iode, m)` gives a second solution
   that differs from the first by 3.4e14 eps in relative `q`, about 7.6 %, with `retcode`
-  `Success`. An `EnsembleProblem` of two identical members, each `(q = [0.5], p = [0.0])`, gives
-  member 1 equal to its own run and member 2 off its own run by the same 3.4e14 eps, with
-  `retcode` `Success` (GeometricIntegratorsBase 0.8.2, Julia 1.13.5, aarch64).
-  `VariationalProjectionOnP` is read from the code, not run.
-  `test/integrators/ensemble_integrators_tests.jl` compares the ensemble members of
-  `SymmetricProjection`, `MidpointProjection`, `PostProjection` and `SymplecticProjection` with
-  their own runs, and runs neither variational projection on an ensemble.
+  `Success` (GeometricIntegratorsBase 0.8.2, Julia 1.13.5, aarch64).
+  `VariationalProjectionOnP` is read from the code, not run. An ensemble shares the caches of
+  one integrator among its members, so member 2 would start with the last step of member 1;
+  `_check_member_projection` in `src/projections/standard_projection.jl` therefore makes
+  `memberintegrator` throw an `ArgumentError` for a standard projection with a nonzero `RU[1]`
+  or `RG[1]`, and `test/integrators/ensemble_integrators_tests.jl` checks that both variational
+  projections refuse an ensemble. The refusal goes when the state is reset at the start of a
+  run.
   GeometricIntegratorsBase 0.8.2 has no hook at the start of a run that a cache could use: its
   `reset!(::Cache, args...) = nothing` (`src/cache.jl:13`) is called by no run loop.
 - kind: defect

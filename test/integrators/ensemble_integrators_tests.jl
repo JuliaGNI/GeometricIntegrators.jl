@@ -72,6 +72,16 @@ iode_ensemble = ensemble_of(HarmonicOscillator.iodeproblem(),
     @test GIB.iguess(GIB.memberintegrator(intₘ, p₂)) === GIB.iguess(intₘ)
 end
 
+# The variational projections carry the last projection step of one member into the next (K60),
+# so they refuse an ensemble, while each member's own run still integrates.
+@testset "$(rpad("Variational Projection Ensembles refused",80))" for m in (
+    VariationalProjectionOnP(VPRKGauss(2)), VariationalProjectionOnQ(VPRKGauss(2)))
+    @test_throws r"^ArgumentError: an EnsembleProblem cannot be integrated through a standard projection" integrate(
+        iode_ensemble, m)
+    @test ntime(integrate(GE.problem(iode_ensemble, 1), m)) ==
+          ntime(GE.problem(iode_ensemble, 1))
+end
+
 @testset "$(rpad("Projection Ensembles in Float32",80))" begin
     dae = HarmonicOscillator.daeproblem(Float32[0.5, 0.0], Float32[0];
         timespan = (0.0f0, 1.0f0), timestep = 0.1f0)

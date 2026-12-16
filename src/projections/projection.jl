@@ -12,6 +12,9 @@ struct ProjectedMethod{PT <: ProjectionMethod, MT <: GeometricMethod} <: Project
 end
 
 projection(proj::ProjectedMethod) = proj.projection
+
+# Every projection gives each ensemble member its own run, except where a method says otherwise.
+_check_member_projection(::ProjectionMethod) = nothing
 Base.parent(proj::ProjectedMethod) = proj.method
 
 initmethod(projection::ProjectedMethod) = projection
@@ -138,9 +141,11 @@ end
 # The integrator of the member `member` of an ensemble that `int` integrates: a
 # `ProjectionIntegrator` with the problem `member`, the method, the caches, the solver and the
 # initial guess of `int`, and the sub-integrator `memberintegrator(subint(int), member)`, so that
-# the problem of both levels is the member's.
+# the problem of both levels is the member's. A projection whose step reads state of the previous
+# step that no run resets refuses the ensemble (`_check_member_projection`).
 function GeometricIntegratorsBase.memberintegrator(int::ProjectionIntegrator,
         member::AbstractProblem)
+    _check_member_projection(projection(method(int)))
     ProjectionIntegrator(member, method(int), caches(int), solver(int), iguess(int),
         GeometricIntegratorsBase.memberintegrator(subint(int), member))
 end
