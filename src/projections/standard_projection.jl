@@ -25,6 +25,20 @@ function _check_symplectic_projection_parameter(R∞, ::PartitionedTableau{T}) w
         "got R∞ = $(R∞); pass a nonzero projection parameter as the keyword R∞"))
     return R∞
 end
+# Each step of a standard projection starts with the projection of the previous step, weighted by
+# `RU[1]` and `RG[1]`, and no run resets it, so with a nonzero weight the first member of an
+# ensemble would hand its last step to the second (K60). Such a projection refuses the ensemble.
+function _check_member_projection(proj::StandardProjection)
+    (iszero(proj.RU[1]) && iszero(proj.RG[1])) || throw(ArgumentError(
+        "an EnsembleProblem cannot be integrated through a standard projection with " *
+        "RU[1] = $(proj.RU[1]) and RG[1] = $(proj.RG[1]), such as VariationalProjectionOnP " *
+        "or VariationalProjectionOnQ: each member would start from the last projection step " *
+        "of the member before it; integrate the members one by one, each with its own " *
+        "integrator, or use SymmetricProjection, MidpointProjection, PostProjection or " *
+        "SymplecticProjection"))
+    return nothing
+end
+
 function VariationalProjectionOnP(method::GeometricMethod)
     ProjectedMethod(StandardProjection([0, 1], [1, 0]), method)
 end

@@ -36,8 +36,8 @@ import GeometricIntegratorsBase: ODEIntegratorCache, IODEIntegratorCache,
 
 import GeometricIntegratorsBase: Cache, CacheType, GeometricIntegrator, NoProjection,
                                  ProjectionMethod
-import GeometricIntegratorsBase: cache, hasnullvector, iguess, internal, method, nlsolution,
-                                 nullvector, projection, solver, solve_step!
+import GeometricIntegratorsBase: cache, caches, hasnullvector, iguess, internal, method,
+                                 nlsolution, nullvector, projection, solver, solve_step!
 import GeometricIntegratorsBase: components!, initial_guess!, integrate_step!,
                                  residual!
 import GeometricIntegratorsBase: default_options, initmethod, initsolver,

@@ -21,6 +21,23 @@ remain a gap.
   the other problem types the step loop of GeometricIntegratorsBase called its no-op, and `Qi`,
   `Pi`, `Vi`, `Φi`, `Qp`, `Pp`, `Λp` and `Φp` stayed zero. The method takes the solution step
   of every problem type that a SPARK method accepts. The integrated solution does not change.
+* **`integrate(ensemble, method)` runs an `EnsembleProblem` through `SymmetricProjection`,
+  `MidpointProjection`, `PostProjection` and `SymplecticProjection`**, such as
+  `SymmetricProjection(VPRKGauss(2))`, and gives each member the solution of its own run.
+  `VariationalProjectionOnP` and `VariationalProjectionOnQ` refuse an ensemble with an
+  `ArgumentError`: each step reads the projection of the previous step, which no run resets, so
+  each member after the first would start with the last projection step of the member before
+  it and end wrong with `Success` (K60). An ensemble through a `Composition` method still throws
+  a `MethodError` (K61). The ensemble of GeometricIntegratorsBase 0.8.0 and 0.8.1 built each
+  member's integrator with the five-argument `GeometricIntegrator` constructor, which drops the
+  sub-integrator of a `ProjectionIntegrator`, and called GeometricIntegratorsBase's `caches`, of
+  which `caches(::ProjectionIntegrator)` was no method; the ensemble of 0.8.2 calls the hook
+  `memberintegrator`, which had no method for `ProjectionIntegrator`. Either way the ensemble of
+  every projection method threw a `MethodError`. `ProjectionIntegrator` now has a method of the
+  hook `memberintegrator(int, member)`: each member's integrator carries the member's problem,
+  the projection's method, caches, solver and initial guess, and the member's view of the
+  sub-integrator. `caches` is imported from GeometricIntegratorsBase. The bound on
+  GeometricIntegratorsBase is `"0.8.2"`, the release that adds the hook.
 
 ### Tests
 
@@ -28,6 +45,17 @@ remain a gap.
   `TableauVSPARKGLRKpSymmetric(1)` once on an `IDAEProblem`, `HSPARK(SPARKGLRK(1))` on an
   `HDAEProblem` and `VSPARK(SPARKGLRKLobattoIIIAIIIB(1))` on an `LDAEProblem`, and compares each
   internal variable with its cache field. The testset fails before the fix.
+* `test/integrators/ensemble_integrators_tests.jl` integrates a two-member DAE ensemble of the
+  harmonic oscillator through `SymmetricProjection(Gauss(2))`, in `Float64` and in `Float32`,
+  and through `MidpointProjection(Gauss(2))` and `PostProjection(Gauss(2))`, in `Float64`, and a
+  two-member IODE ensemble through `SymmetricProjection(VPRKGauss(2))`,
+  `PostProjection(VPRKGauss(2))` and `SymplecticProjection(VPRKGauss(2))`, in `Float64`, and
+  compares each member with its own run. For each of these methods it checks that a member's
+  integrator carries the member's problem at both levels and shares the method, caches, solver
+  and initial guess of the ensemble's integrator, and it checks that this package's `caches` is
+  GeometricIntegratorsBase's. These testsets fail before the fix. It also checks that an IODE
+  ensemble through `VariationalProjectionOnP(VPRKGauss(2))` and
+  `VariationalProjectionOnQ(VPRKGauss(2))` throws the `ArgumentError`.
 
 
 ## [0.21.1] — 2026-12-13
