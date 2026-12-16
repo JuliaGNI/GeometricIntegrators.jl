@@ -843,3 +843,45 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   Which allocation Julia nightly adds in the two projections is not measured.
 - kind: defect
 - found: 2026-12-12, CI run 49007072866
+
+### K60 · The variational projections carry the last projection step of a run into the next run, so a second `integrate` on one integrator and every ensemble member after the first are wrong with `Success`
+
+- location: `src/projections/standard_projection.jl`
+  `function integrate_step!(sol, history, params, int::StandardProjectionIntegrator)`
+- evidence: each step of a `StandardProjection` starts with
+  `project!(sol, cache(int).U[1], cache(int).G[1], int)`, which applies the projection of the
+  previous step: `components!` sets `U[1]` to `RU[1]` times that step's `u` (on an IODE, its
+  `λ`) and `G[1]` to `RG[1]` times its `g`. `VariationalProjectionOnQ` has `RU[1] = 1` and
+  `VariationalProjectionOnP` has `RG[1] = 1`; `PostProjection` and `SymplecticProjection` have
+  `RU[1] = RG[1] = 0`. Nothing resets `U[1]` and `G[1]` at the start of a run, so the first step
+  of a second run applies the last step of the first. An ensemble shares the caches of one
+  integrator among its members, so member 2 starts with the last step of member 1. With
+  `iode = HarmonicOscillator.iodeproblem()` and `m = VariationalProjectionOnQ(VPRKGauss(2))`,
+  `integrate(int)` twice on one `int = GeometricIntegrator(iode, m)` gives a second solution
+  that differs from the first by 3.4e14 eps in relative `q`, about 7.6 %, with `retcode`
+  `Success`. An `EnsembleProblem` of two identical members, each `(q = [0.5], p = [0.0])`, gives
+  member 1 equal to its own run and member 2 off its own run by the same 3.4e14 eps, with
+  `retcode` `Success` (GeometricIntegratorsBase 0.8.2, Julia 1.13.5, aarch64).
+  `VariationalProjectionOnP` is read from the code, not run.
+  `test/integrators/ensemble_integrators_tests.jl` compares the ensemble members of
+  `SymmetricProjection` and `MidpointProjection` with their own runs, and runs no standard
+  projection on an ensemble. GeometricIntegratorsBase 0.8.2 has no hook at the start of a run
+  that a cache could use: its `reset!(::Cache, args...) = nothing` (`src/cache.jl:13`) is called
+  by no run loop.
+- kind: defect
+- found: 2026-12-14, in the review of the method of `memberintegrator` for
+  `ProjectionIntegrator`; the repeated `integrate` fails the same way before that method
+
+### K61 · An `EnsembleProblem` through a `Composition` method throws a `MethodError`
+
+- location: `src/integrators/splitting/composition_integrator.jl` `struct CompositionIntegrator{`
+- evidence: `CompositionIntegrator` has no method of GeometricIntegratorsBase's
+  `memberintegrator`, which the ensemble's `integrate` calls for each member. With
+  `sode = sodeproblem()` of `GeometricProblems.HarmonicOscillator`, an `EnsembleProblem` of its
+  equation with the members `(q = [0.5, 0.0],)` and `(q = [0.3, 0.1],)` and `ens` that ensemble,
+  `integrate(ens, Composition(Strang()))` throws a `MethodError` whose message begins
+  "no method matching memberintegrator(::GeometricIntegrators.Integrators.CompositionIntegrator"
+  (GeometricIntegratorsBase 0.8.2, Julia 1.13.5). A method needs a member view of each
+  sub-integrator.
+- kind: defect
+- found: 2026-12-14, beside the method of `memberintegrator` for `ProjectionIntegrator`
