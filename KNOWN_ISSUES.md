@@ -776,7 +776,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47
 
-### K57 · The variational projections fail at their first step where `∇ϑ` is singular, and no message names the cause
+### K57 · The variational projections fail at their first step, or end wrong with `Success`, where `∇ϑ` is singular, and no message names the cause
 
 - location: `src/projections/standard_projection.jl` `function VariationalProjectionOnP(`
 - evidence: the standard projection solves for `(q, λ)` with the residuals
@@ -794,8 +794,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   with `retcode` `InternalLinearSolveFailed`, and `VariationalProjectionOnQ` does the same
   (GeometricIntegratorsBase 0.8.0, GeometricSolvers 0.1.8, Julia 1.13.5, aarch64). On
   GeometricIntegrators 0.20.0 with SimpleSolvers, both threw "SingularException: matrix is
-  singular; factorization failed. Zero pivot found at index 8". The VPRK manual page states
-  the condition. A message that names it would need a rank test of `∇ϑ` in the step.
+  singular; factorization failed. Zero pivot found at index 8". On
+  `HarmonicOscillator.iodeproblem()`, whose `ϑ` does not depend on `q`, so that `∇ϑ` is zero,
+  `VariationalProjectionOnP(VPRKGauss(2))` ends with `retcode` `InternalLinearSolveFailed`,
+  and `VariationalProjectionOnQ(VPRKGauss(2))` ends with `Success` and a wrong solution: `q` at
+  `t = 1` is 0.7570, where `VPRKGauss(2)` gives 0.3801, and the largest relative difference to
+  `VPRKGauss(2)` in `q` over the run is 0.99 (a new integrator for each run;
+  GeometricIntegratorsBase 0.8.2, GeometricSolvers 0.1.9, GeometricProblems 0.10.4, Julia
+  1.13.5, aarch64). The VPRK manual page states the condition. A message that names it would
+  need a rank test of `∇ϑ` in the step.
 - kind: defect
 - found: 2026-12-11, as K43 on `main` (#310); renumbered at the merge of the
   GeometricIntegratorsBase 0.8 port, whose branch had used K43 to K56

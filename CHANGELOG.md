@@ -25,8 +25,10 @@ remain a gap.
   `VariationalProjectionOnQ` gives the solution of the first** (K60). Each step of these
   projections starts with the projection of the step before, which the cache of the projection
   holds, and nothing reset it, so a second run started with the last projection step of the
-  first and ended wrong with `Success`: up to 7 % off in `q` on
-  `HarmonicOscillator.iodeproblem()` through `VariationalProjectionOnQ(VPRKGauss(2))`.
+  first and ended wrong with `Success`. On the Lotka–Volterra 2d IODE of
+  `test/projections/projections_vprk_tests.jl`, the second run differed from the first by up to
+  0.12 relative in `q` through `VariationalProjectionOnQ(VPRKGauss(2))`, and by 7.6e-8 through
+  `VariationalProjectionOnP(VPRKGauss(2))`.
   `ProjectionCache` and `ProjectionIntegrator` have a method of `reset!` with one argument,
   which GeometricIntegratorsBase 0.8.3 calls once at the start of every run from the first step:
   it sets the projection that a step hands to the next to zero, and resets the caches of the
@@ -37,16 +39,18 @@ remain a gap.
   `VariationalProjectionOnP` and `VariationalProjectionOnQ`, such as
   `SymmetricProjection(VPRKGauss(2))`, and gives each member the solution of its own run: the
   run of each member resets the caches that the members share. An ensemble through a
-  `Composition` method still throws a `MethodError` (K61). The ensemble of GeometricIntegratorsBase 0.8.0 and 0.8.1 built each
-  member's integrator with the five-argument `GeometricIntegrator` constructor, which drops the
-  sub-integrator of a `ProjectionIntegrator`, and called GeometricIntegratorsBase's `caches`, of
+  `Composition` method still throws a `MethodError` (K61). The ensemble of
+  GeometricIntegratorsBase 0.8.0 and 0.8.1 built each member's integrator with the
+  five-argument `GeometricIntegrator` constructor, which drops the sub-integrator of a
+  `ProjectionIntegrator`, and called GeometricIntegratorsBase's `caches`, of
   which `caches(::ProjectionIntegrator)` was no method; the ensemble of 0.8.2 calls the hook
   `memberintegrator`, which had no method for `ProjectionIntegrator`. Either way the ensemble of
   every projection method threw a `MethodError`. `ProjectionIntegrator` now has a method of the
   hook `memberintegrator(int, member)`: each member's integrator carries the member's problem,
   the projection's method, caches, solver and initial guess, and the member's view of the
-  sub-integrator. `caches` is imported from GeometricIntegratorsBase. The bound on
-  GeometricIntegratorsBase is `"0.8.2"`, the release that adds the hook.
+  sub-integrator. `caches` is imported from GeometricIntegratorsBase. GeometricIntegratorsBase
+  0.8.2 adds the hook, and 0.8.3, the bound of the entry above, the reset at the start of a
+  run.
 
 ### Tests
 
@@ -62,14 +66,17 @@ remain a gap.
   compares each member with its own run. For each of these methods it checks that a member's
   integrator carries the member's problem at both levels and shares the method, caches, solver
   and initial guess of the ensemble's integrator, and it checks that this package's `caches` is
-  GeometricIntegratorsBase's. These testsets fail before the fix. It also integrates the IODE
-  ensemble through `VariationalProjectionOnQ(VPRKGauss(2))` and compares each member with its
-  own run in `q` and `p`; that testset fails before the reset of the projection.
-* `test/projections/projections_tests.jl` integrates `HarmonicOscillator.iodeproblem()` twice
-  on one integrator through `VariationalProjectionOnQ(VPRKGauss(2))`, in `Float64` and in
-  `Float32`, and compares the two solutions in `q` and `p`, and it compares a run over the steps
-  `1:5` and `6:ntime` with one run over all steps on the same integrator. The testset fails
-  before the reset of the projection.
+  GeometricIntegratorsBase's. These testsets fail before the fix. It also integrates a
+  two-member ensemble of the Lotka–Volterra 2d IODE, whose members differ in the initial
+  condition and in a parameter, through `VariationalProjectionOnP(VPRKGauss(2))` and
+  `VariationalProjectionOnQ(VPRKGauss(2))`, and compares each member with its own run in `q`
+  and `p`; that testset fails before the reset of the projection.
+* `test/projections/projections_tests.jl` integrates the Lotka–Volterra 2d IODE twice on one
+  integrator through `VariationalProjectionOnP(VPRKGauss(2))` and
+  `VariationalProjectionOnQ(VPRKGauss(2))` in `Float64`, and through
+  `VariationalProjectionOnQ(VPRKGauss(2))` in `Float32`, and compares the two solutions in `q`
+  and `p`, and it compares a run over the steps `1:5` and `6:ntime` with one run over all steps
+  on the same integrator. The testset fails before the reset of the projection.
 
 
 ## [0.21.1] — 2026-12-13
