@@ -305,3 +305,65 @@ end
         @test log2(e₁ / e₂)≈2 atol=0.1
     end
 end
+
+@testset "$(rpad("A second run of the variational projections on one integrator",80))" begin
+    # Each step of a variational projection starts with the projection of the step before, which
+    # the cache holds, so a run from the first step starts from the state of a new integrator,
+    # and a second run on one integrator gives the solution of the first. Each integrator is
+    # built here, so that its first run is the first on it. The largest relative difference of
+    # two solutions in `q` and `p` over all steps, in the norm of `isapprox`, so that a failed
+    # assertion prints one number.
+    function largest_difference(sol₁, sol₂)
+        maximum(0:ntime(sol₁)) do n
+            max(norm(sol₁.q[n] - sol₂.q[n]) / max(norm(sol₁.q[n]), norm(sol₂.q[n])),
+                norm(sol₁.p[n] - sol₂.p[n]) / max(norm(sol₁.p[n]), norm(sol₂.p[n])))
+        end
+    end
+
+    # The Lotka–Volterra 2d IODE of `projections_vprk_tests.jl`, on which both variational
+    # projections end with `Success`. On the harmonic oscillator, whose `∇ϑ` is singular, the
+    # projection on `p` fails, and the projection on `q` ends wrong with `Success` (K57).
+    Δt = 0.01
+    nt = 10
+    q₀ = [1.0, 1.0]
+    params = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0)
+    iode = LotkaVolterra2d.iodeproblem(q₀; timespan = (0.0, Δt * nt), timestep = Δt,
+        parameters = params)
+
+    for m in (VariationalProjectionOnP(VPRKGauss(2)), VariationalProjectionOnQ(VPRKGauss(2)))
+        int = GeometricIntegrator(iode, m)
+        sol₁ = integrate(int)
+        sol₂ = integrate(int)
+        @test sol₁.retcode === ReturnCode.Success
+        @test sol₂.retcode === ReturnCode.Success
+        @test sol₁.q[end] != sol₁.q[begin]
+        @test largest_difference(sol₁, sol₂) <= 8 * eps()
+    end
+
+    # in single precision
+    T = Float32
+    iode32 = LotkaVolterra2d.iodeproblem(T.(q₀); timespan = (T(0), T(Δt * nt)),
+        timestep = T(Δt), parameters = map(T, params))
+    int32 = GeometricIntegrator(iode32, VariationalProjectionOnQ(VPRKGauss(2)))
+    sol₁ = integrate(int32)
+    sol₂ = integrate(int32)
+    @test eltype(sol₁.q[end]) == T
+    @test eltype(sol₂.q[end]) == T
+    @test sol₁.retcode === ReturnCode.Success
+    @test sol₂.retcode === ReturnCode.Success
+    @test largest_difference(sol₁, sol₂) <= 8 * eps(T)
+
+    # A run that continues a solution from a step after the first keeps the projection state of
+    # the step before it, so two runs over the steps 1:5 and 6:ntime give one run over all steps.
+    # The restart at step 6 adds a few eps, and the variational projection doubles the round-off
+    # of each step, as the bound `8 * 2^nt * eps` of `projections_vprk_tests.jl` states, so the
+    # bound here is 8 * 2^(ntime - 5) * eps, 256 eps for 10 steps. A run that loses the
+    # projection state at the restart differs by about 1.5e-4.
+    int = GeometricIntegrator(iode, VariationalProjectionOnQ(VPRKGauss(2)))
+    sol = GeometricSolution(iode)
+    integrate!(sol, int, 1, 5)
+    integrate!(sol, int, 6, ntime(sol))
+    sol₂ = GeometricSolution(iode)
+    integrate!(sol₂, int, 1, ntime(sol₂))
+    @test largest_difference(sol, sol₂) <= 8 * 2^(ntime(sol) - 5) * eps()
+end

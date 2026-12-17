@@ -776,7 +776,7 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - found: 2026-12-12, CI of part P2b-3 of the GeometricIntegratorsBase 0.8 port; the same
   conditioning as K41 and K47
 
-### K57 · The variational projections fail at their first step where `∇ϑ` is singular, and no message names the cause
+### K57 · The variational projections fail at their first step, or end wrong with `Success`, where `∇ϑ` is singular, and no message names the cause
 
 - location: `src/projections/standard_projection.jl` `function VariationalProjectionOnP(`
 - evidence: the standard projection solves for `(q, λ)` with the residuals
@@ -794,8 +794,15 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   with `retcode` `InternalLinearSolveFailed`, and `VariationalProjectionOnQ` does the same
   (GeometricIntegratorsBase 0.8.0, GeometricSolvers 0.1.8, Julia 1.13.5, aarch64). On
   GeometricIntegrators 0.20.0 with SimpleSolvers, both threw "SingularException: matrix is
-  singular; factorization failed. Zero pivot found at index 8". The VPRK manual page states
-  the condition. A message that names it would need a rank test of `∇ϑ` in the step.
+  singular; factorization failed. Zero pivot found at index 8". On
+  `HarmonicOscillator.iodeproblem()`, whose `ϑ` does not depend on `q`, so that `∇ϑ` is zero,
+  `VariationalProjectionOnP(VPRKGauss(2))` ends with `retcode` `InternalLinearSolveFailed`,
+  and `VariationalProjectionOnQ(VPRKGauss(2))` ends with `Success` and a wrong solution: `q` at
+  `t = 1` is 0.7570, where `VPRKGauss(2)` gives 0.3801, and the largest relative difference to
+  `VPRKGauss(2)` in `q` over the run is 0.99 (a new integrator for each run;
+  GeometricIntegratorsBase 0.8.2, GeometricSolvers 0.1.9, GeometricProblems 0.10.4, Julia
+  1.13.5, aarch64). The VPRK manual page states the condition. A message that names it would
+  need a rank test of `∇ϑ` in the step.
 - kind: defect
 - found: 2026-12-11, as K43 on `main` (#310); renumbered at the merge of the
   GeometricIntegratorsBase 0.8 port, whose branch had used K43 to K56
@@ -844,34 +851,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-12, CI run 49007072866
 
-### K60 · The variational projections carry the last projection step of a run into the next run, so a second `integrate` on one integrator is wrong with `Success`, and an ensemble through them is refused
-
-- location: `src/projections/standard_projection.jl`
-  `function integrate_step!(sol, history, params, int::StandardProjectionIntegrator)`
-- evidence: each step of a `StandardProjection` starts with
-  `project!(sol, cache(int).U[1], cache(int).G[1], int)`, which applies the projection of the
-  previous step: `components!` sets `U[1]` to `RU[1]` times that step's `u` (on an IODE, its
-  `λ`) and `G[1]` to `RG[1]` times its `g`. `VariationalProjectionOnQ` has `RU[1] = 1` and
-  `VariationalProjectionOnP` has `RG[1] = 1`; `PostProjection` and `SymplecticProjection` have
-  `RU[1] = RG[1] = 0`. Nothing resets `U[1]` and `G[1]` at the start of a run, so the first step
-  of a second run applies the last step of the first. With
-  `iode = HarmonicOscillator.iodeproblem()` and `m = VariationalProjectionOnQ(VPRKGauss(2))`,
-  `integrate(int)` twice on one `int = GeometricIntegrator(iode, m)` gives a second solution
-  that differs from the first by 3.4e14 eps in relative `q`, about 7.6 %, with `retcode`
-  `Success` (GeometricIntegratorsBase 0.8.2, Julia 1.13.5, aarch64).
-  `VariationalProjectionOnP` is read from the code, not run. An ensemble shares the caches of
-  one integrator among its members, so member 2 would start with the last step of member 1;
-  `_check_member_projection` in `src/projections/standard_projection.jl` therefore makes
-  `memberintegrator` throw an `ArgumentError` for a standard projection with a nonzero `RU[1]`
-  or `RG[1]`, and `test/integrators/ensemble_integrators_tests.jl` checks that both variational
-  projections refuse an ensemble. The refusal goes when the state is reset at the start of a
-  run.
-  GeometricIntegratorsBase 0.8.2 has no hook at the start of a run that a cache could use: its
-  `reset!(::Cache, args...) = nothing` (`src/cache.jl:13`) is called by no run loop.
-- kind: defect
-- found: 2026-12-14, in the review of the method of `memberintegrator` for
-  `ProjectionIntegrator`; the repeated `integrate` fails the same way before that method
-
 ### K61 · An `EnsembleProblem` through a `Composition` method throws a `MethodError`
 
 - location: `src/integrators/splitting/composition_integrator.jl` `struct CompositionIntegrator{`
@@ -885,3 +864,16 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   sub-integrator.
 - kind: defect
 - found: 2026-12-14, beside the method of `memberintegrator` for `ProjectionIntegrator`
+
+### K62 · `Solution` is exported and not defined, so a use of it after `using GeometricIntegrators` throws an `UndefVarError`
+
+- location: `src/Integrators.jl` `export DataSeries, TimeSeries, Solution,`
+- evidence: `Integrators` exports `Solution` beside the names that it takes from
+  GeometricSolutions with `using GeometricSolutions`, but neither `Integrators` nor
+  GeometricSolutions 0.7.4 defines it. After `using GeometricIntegrators`,
+  `:Solution in names(GeometricIntegrators)` is `true`,
+  `isdefined(GeometricIntegrators, :Solution)` is `false`,
+  `:Solution in names(GeometricIntegrators.GeometricSolutions; all = true)` is `false`, and
+  `Solution` throws "UndefVarError: `Solution` not defined in `Main`" (Julia 1.13.5).
+- kind: defect
+- found: 2026-12-17, in the reset of the projection at the start of a run

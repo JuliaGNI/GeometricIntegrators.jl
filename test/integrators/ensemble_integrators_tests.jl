@@ -1,5 +1,6 @@
 using GeometricIntegrators
 using GeometricProblems.HarmonicOscillator
+using GeometricProblems: LotkaVolterra2d
 using Test
 
 import GeometricEquations
@@ -72,14 +73,31 @@ iode_ensemble = ensemble_of(HarmonicOscillator.iodeproblem(),
     @test GIB.iguess(GIB.memberintegrator(intₘ, p₂)) === GIB.iguess(intₘ)
 end
 
-# The variational projections carry the last projection step of one member into the next (K60),
-# so they refuse an ensemble, while each member's own run still integrates.
-@testset "$(rpad("Variational Projection Ensembles refused",80))" for m in (
+# The Lotka–Volterra 2d IODE of `test/projections/projections_vprk_tests.jl`, with two members
+# that differ in the initial condition and in `b₂`. On the harmonic oscillator, whose `∇ϑ` is
+# singular, the projection on `p` fails, and the projection on `q` ends wrong with `Success`
+# (K57).
+lv_iode = LotkaVolterra2d.iodeproblem([1.0, 1.0]; timespan = (0.0, 0.1), timestep = 0.01,
+    parameters = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0))
+lv_params = GE.parameters(lv_iode)
+lv_ensemble = GE.EnsembleProblem(GE.equation(lv_iode), GE.timespan(lv_iode),
+    GE.timestep(lv_iode),
+    [(q = q, p = LotkaVolterra2d.ϑ(0.0, q)) for q in ([1.0, 1.0], [1.2, 0.8])],
+    [lv_params, merge(lv_params, (b₂ = -1.0,))])
+
+# Each step of a variational projection reads the projection of the step before from the caches
+# that the members share, and each member's run starts from the state of a new integrator, so
+# each member equals its own run.
+@testset "$(rpad("Variational Projection Ensembles",80))" for m in (
     VariationalProjectionOnP(VPRKGauss(2)), VariationalProjectionOnQ(VPRKGauss(2)))
-    @test_throws r"^ArgumentError: an EnsembleProblem cannot be integrated through a standard projection" integrate(
-        iode_ensemble, m)
-    @test ntime(integrate(GE.problem(iode_ensemble, 1), m)) ==
-          ntime(GE.problem(iode_ensemble, 1))
+    sols = integrate(lv_ensemble, m)
+    for i in 1:2
+        own = integrate(GE.problem(lv_ensemble, i), m)
+        @test sols[i].retcode === GeometricSolutions.ReturnCode.Success
+        @test all(n -> isapprox(sols[i].q[n], own.q[n]; rtol = 8 * eps()), 0:ntime(own))
+        @test all(n -> isapprox(sols[i].p[n], own.p[n]; rtol = 8 * eps()), 0:ntime(own))
+    end
+    @test sols[1].q[end] != sols[2].q[end]
 end
 
 @testset "$(rpad("Projection Ensembles in Float32",80))" begin

@@ -13,8 +13,6 @@ end
 
 projection(proj::ProjectedMethod) = proj.projection
 
-# Every projection gives each ensemble member its own run, except where a method says otherwise.
-_check_member_projection(::ProjectionMethod) = nothing
 Base.parent(proj::ProjectedMethod) = proj.method
 
 initmethod(projection::ProjectedMethod) = projection
@@ -138,14 +136,22 @@ function GeometricIntegratorsBase.withoutsolver(int::ProjectionIntegrator)
         GeometricIntegratorsBase.withoutsolver(subint(int)))
 end
 
+# Resets the caches of the projection and the sub-integrator to the state of a new integrator.
+# GeometricIntegratorsBase calls it once at the start of a run from the first step, so that the
+# projection that a step of a standard projection carries into the next step starts at zero in
+# every such run, and in the run of each member of an ensemble, whose members share the caches.
+function reset!(int::ProjectionIntegrator)
+    reset!(caches(int))
+    reset!(subint(int))
+    return nothing
+end
+
 # The integrator of the member `member` of an ensemble that `int` integrates: a
 # `ProjectionIntegrator` with the problem `member`, the method, the caches, the solver and the
 # initial guess of `int`, and the sub-integrator `memberintegrator(subint(int), member)`, so that
-# the problem of both levels is the member's. A projection whose step reads state of the previous
-# step that no run resets refuses the ensemble (`_check_member_projection`).
+# the problem of both levels is the member's.
 function GeometricIntegratorsBase.memberintegrator(int::ProjectionIntegrator,
         member::AbstractProblem)
-    _check_member_projection(projection(method(int)))
     ProjectionIntegrator(member, method(int), caches(int), solver(int), iguess(int),
         GeometricIntegratorsBase.memberintegrator(subint(int), member))
 end
