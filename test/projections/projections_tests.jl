@@ -355,11 +355,15 @@ end
 
     # A run that continues a solution from a step after the first keeps the projection state of
     # the step before it, so two runs over the steps 1:5 and 6:ntime give one run over all steps.
+    # The restart at step 6 adds a few eps, and the variational projection doubles the round-off
+    # of each step, as the bound `8 * 2^nt * eps` of `projections_vprk_tests.jl` states, so the
+    # bound here is 8 * 2^(ntime - 5) * eps, 256 eps for 10 steps. A run that loses the
+    # projection state at the restart differs by about 1.5e-4.
     int = GeometricIntegrator(iode, VariationalProjectionOnQ(VPRKGauss(2)))
     sol = GeometricSolution(iode)
     integrate!(sol, int, 1, 5)
     integrate!(sol, int, 6, ntime(sol))
     sol₂ = GeometricSolution(iode)
     integrate!(sol₂, int, 1, ntime(sol₂))
-    @test largest_difference(sol, sol₂) <= 8 * eps()
+    @test largest_difference(sol, sol₂) <= 8 * 2^(ntime(sol) - 5) * eps()
 end

@@ -864,3 +864,16 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   sub-integrator.
 - kind: defect
 - found: 2026-12-14, beside the method of `memberintegrator` for `ProjectionIntegrator`
+
+### K62 · `Solution` is exported and not defined, so a use of it after `using GeometricIntegrators` throws an `UndefVarError`
+
+- location: `src/Integrators.jl` `export DataSeries, TimeSeries, Solution,`
+- evidence: `Integrators` exports `Solution` beside the names that it takes from
+  GeometricSolutions with `using GeometricSolutions`, but neither `Integrators` nor
+  GeometricSolutions 0.7.4 defines it. After `using GeometricIntegrators`,
+  `:Solution in names(GeometricIntegrators)` is `true`,
+  `isdefined(GeometricIntegrators, :Solution)` is `false`,
+  `:Solution in names(GeometricIntegrators.GeometricSolutions; all = true)` is `false`, and
+  `Solution` throws "UndefVarError: `Solution` not defined in `Main`" (Julia 1.13.5).
+- kind: defect
+- found: 2026-12-17, in the reset of the projection at the start of a run
