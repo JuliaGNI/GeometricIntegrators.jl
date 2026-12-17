@@ -96,6 +96,19 @@ function current(cache::ProjectionCache{
     (t = cache.t, q = cache.q, v = cache.v, p = cache.p)
 end
 
+# Sets the cache to the state of a new cache for the start of a run: every vector of `U` and `G`,
+# which carry the projection of one step into the next, is zero. The other fields are written in
+# a step before it reads them, or keep the zero of the constructor.
+function reset!(cache::ProjectionCache)
+    for u in cache.U
+        fill!(u, zero(eltype(u)))
+    end
+    for g in cache.G
+        fill!(g, zero(eltype(g)))
+    end
+    return cache
+end
+
 function reset!(cache::ProjectionCache{DT, TT, <:DAEProblem}, sol) where {DT, TT}
     cache.t = sol.t
     copyto!(cache.q, sol.q)

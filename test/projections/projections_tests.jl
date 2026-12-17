@@ -305,3 +305,49 @@ end
         @test log2(e₁ / e₂)≈2 atol=0.1
     end
 end
+
+@testset "$(rpad("A second run of the variational projections on one integrator",80))" begin
+    # Each step of a variational projection starts with the projection of the step before, which
+    # the cache holds, so a run from the first step starts from the state of a new integrator,
+    # and a second run on one integrator gives the solution of the first. Each integrator is
+    # built here, so that its first run is the first on it.
+    function equal_runs(sol₁, sol₂, rtol)
+        all(
+            n -> isapprox(sol₁.q[n], sol₂.q[n]; rtol) &&
+                 isapprox(sol₁.p[n], sol₂.p[n]; rtol),
+            0:ntime(sol₁))
+    end
+
+    iode = HarmonicOscillator.iodeproblem()
+    for m in (VariationalProjectionOnQ(VPRKGauss(2)),)
+        int = GeometricIntegrator(iode, m)
+        sol₁ = integrate(int)
+        sol₂ = integrate(int)
+        @test sol₁.retcode === ReturnCode.Success
+        @test sol₂.retcode === ReturnCode.Success
+        @test equal_runs(sol₁, sol₂, 8 * eps())
+    end
+
+    # in single precision
+    T = Float32
+    iode32 = HarmonicOscillator.iodeproblem(T[0.5], T[0.0]; timespan = (T(0), T(1)),
+        timestep = T(0.1), parameters = HarmonicOscillator.default_parameters(T))
+    int32 = GeometricIntegrator(iode32, VariationalProjectionOnQ(VPRKGauss(2)))
+    sol₁ = integrate(int32)
+    sol₂ = integrate(int32)
+    @test eltype(sol₁.q[end]) == T
+    @test eltype(sol₂.q[end]) == T
+    @test sol₁.retcode === ReturnCode.Success
+    @test sol₂.retcode === ReturnCode.Success
+    @test equal_runs(sol₁, sol₂, 8 * eps(T))
+
+    # A run that continues a solution from a step after the first keeps the projection state of
+    # the step before it, so two runs over the steps 1:5 and 6:ntime give one run over all steps.
+    int = GeometricIntegrator(iode, VariationalProjectionOnQ(VPRKGauss(2)))
+    sol = Solution(iode)
+    integrate!(sol, int, 1, 5)
+    integrate!(sol, int, 6, ntime(sol))
+    sol₂ = Solution(iode)
+    integrate!(sol₂, int, 1, ntime(sol₂))
+    @test equal_runs(sol, sol₂, 8 * eps())
+end
