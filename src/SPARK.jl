@@ -30,7 +30,8 @@ import GeometricIntegratorsBase: HermiteExtrapolation
 import GeometricIntegratorsBase: Cache, CacheType, IDAEIntegratorCache
 import GeometricIntegratorsBase: HDAEMethod, IDAEMethod, LDAEMethod, PDAEMethod
 import GeometricIntegratorsBase: SolutionStep
-import GeometricIntegratorsBase: cache, iguess, method, solve_step!
+import GeometricIntegratorsBase: cache, components!, hasnullvector, iguess, method,
+                                 solve_step!
 import GeometricIntegratorsBase: initial_guess!, initmethod, integrate_step!, residual!,
                                  solutionstep!
 import GeometricIntegratorsBase: update!, internal, nlsolution, internal_variables,
