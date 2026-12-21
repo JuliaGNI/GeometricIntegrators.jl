@@ -11,6 +11,17 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased]
+
+### Fixes
+
+* **The `hasnullvector` and `components!` methods of `SPARK` extend the generic functions of
+  GeometricIntegratorsBase.** `SPARK` did not import the two names, so its methods made two
+  functions of its own, and `GeometricIntegratorsBase.hasnullvector(int)` had no method for
+  the integrator of a SPARK method. `SPARK` imports both names, as `Integrators` does. The
+  integrated solution does not change.
+
+
 ## [0.21.2] — 2026-12-20
 
 ### Fixes

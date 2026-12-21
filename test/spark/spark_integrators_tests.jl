@@ -930,3 +930,18 @@ end
         @test any(any(!iszero, Q) for Q in iv.Qi)
     end
 end
+
+# The methods of `hasnullvector` and `components!` in `SPARK` extend the generic functions of
+# GeometricIntegratorsBase, so `GeometricIntegratorsBase.hasnullvector(int)` reaches the method
+# of a SPARK method. `SPARKGLRK` builds its tableau without a null vector, and the SLRK
+# Lobatto factories pass `lobatto_nullvector`.
+@testset "$(rpad("SPARK extends the generics of GeometricIntegratorsBase",80))" begin
+    @test GeometricIntegrators.SPARK.hasnullvector ===
+          GeometricIntegratorsBase.hasnullvector
+    @test GeometricIntegrators.SPARK.components! === GeometricIntegratorsBase.components!
+
+    @test GeometricIntegratorsBase.hasnullvector(GeometricIntegrator(pdae, SPARKGLRK(1))) ==
+          false
+    @test GeometricIntegratorsBase.hasnullvector(GeometricIntegrator(ldae_slrk,
+        SLRKLobattoIIIAB(2))) == true
+end
