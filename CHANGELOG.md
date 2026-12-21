@@ -11,6 +11,15 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased] — targeting 0.21.3
+
+### Tests
+
+* `test/quality/explicit_imports.jl` enables `all_explicit_imports_are_public` and
+  `all_qualified_accesses_are_public` in `test_explicit_imports(GeometricIntegrators; ...)` with
+  explicit `ignore` lists naming the owner of each non-public symbol.
+
+
 ## [0.21.2] — 2026-12-20
 
 ### Fixes
