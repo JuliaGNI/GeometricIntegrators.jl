@@ -940,8 +940,7 @@ end
           GeometricIntegratorsBase.hasnullvector
     @test GeometricIntegrators.SPARK.components! === GeometricIntegratorsBase.components!
 
-    @test GeometricIntegratorsBase.hasnullvector(GeometricIntegrator(pdae, SPARKGLRK(1))) ==
-          false
+    @test !GeometricIntegratorsBase.hasnullvector(GeometricIntegrator(idae, SPARKGLRK(1)))
     @test GeometricIntegratorsBase.hasnullvector(GeometricIntegrator(ldae_slrk,
-        SLRKLobattoIIIAB(2))) == true
+        SLRKLobattoIIIAB(2)))
 end
