@@ -11,6 +11,7 @@ meta_methods = (
     PGLRK,
     VPRK,
     VPRKpTableau,
+    VPRKpLegendre,
     DVRK,
     CGVI,
     CGVINodal,
@@ -217,7 +218,6 @@ export VariationalProjectionOnQ
 
 # projected VPRK methods
 export VPRKpInternal
-export VPRKpLegendre
 export VPRKpMidpoint
 export VPRKpSecondary
 export VPRKpStandard

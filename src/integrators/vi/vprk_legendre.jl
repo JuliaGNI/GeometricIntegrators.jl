@@ -38,8 +38,6 @@ meant for a ``\vartheta`` that does not depend on the velocity.
 
 A null vector of the tableau, such as that of [`VPRKLobattoIIIAIIIB`](@ref), is ignored.
 
-The method is that of release `v0.11.4` of GeometricIntegrators.
-
 ### Constructors
 
 ```
@@ -259,12 +257,13 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
     residual!(b, sol, params, int)
 end
 
-function update!(sol, params, int::GeometricIntegrator{<:VPRKpLegendre}, DT)
+function update!(sol, params, int::GeometricIntegrator{<:VPRKpLegendre}, ::Type{DT}) where {DT}
     update!(sol.q, cache(int, DT).V, tableau(int).q, timestep(int))
     update!(sol.p, cache(int, DT).F, tableau(int).p, timestep(int))
 end
 
-function update!(sol, params, x::AbstractVector{DT}, int::GeometricIntegrator{<:VPRKpLegendre}) where {DT}
+function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
+        int::GeometricIntegrator{<:VPRKpLegendre}) where {DT}
     components!(x, sol, params, int)
     update!(sol, params, int, DT)
 end

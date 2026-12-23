@@ -3,10 +3,11 @@ using GeometricProblems.LotkaVolterra2d
 using Test
 
 # `VPRKpLegendre(VPRKGauss(s))` has the order 2s of the Gauss tableau on a degenerate Lagrangian,
-# where the unprojected VPRK loses order. The final-value error at t = 1 is measured against
-# Gauss(8) at the same step. Release v0.11.4 has the observed orders 2.000 for s = 1 and 4.000 for
-# s = 2 at these steps; at Δt = 0.1 its solve leaves the domain of the logarithm of the
-# Hamiltonian. For s = 3 the error reaches round-off within these steps.
+# where the unprojected `VPRKGauss(2)` has the observed order 2 at these steps. The final-value
+# error at t = 1 is measured against Gauss(8) at the same step. Release v0.11.4 has the observed
+# orders 2.000 for s = 1 and 4.000 for s = 2 at these steps; at Δt = 0.1 its solve leaves the
+# domain of the logarithm of the Hamiltonian. For s = 3 the error reaches round-off within these
+# steps.
 const q₀ = [1.0, 1.0]
 const params = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0)
 
