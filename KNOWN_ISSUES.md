@@ -66,20 +66,19 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-08-15
 
-### K5 · `VPRKpInternal`, `VPRKpLegendre` and `VPRKpSecondary` do not run
+### K5 · `VPRKpInternal` and `VPRKpSecondary` do not run
 
 - location: `src/integrators/vi/vprk_projected.jl`
-- evidence: None of `InternalStageProjection`, `LegendreProjection` and `SecondaryProjection`
-  has an `initial_guess!` method for its state layout. `VPRKpInternal` and `VPRKpLegendre` are
+- evidence: Neither `InternalStageProjection` nor `SecondaryProjection`
+  has an `initial_guess!` method for its state layout. `VPRKpInternal` is
   exported, but every call throws an `ArgumentError` at construction that names this issue and
   release `v0.11.4`, before it reads its arguments. `VPRKpSecondary` is exported and builds a
   `ProjectedMethod` of `SecondaryProjection`, and `integrate` throws a `MethodError` of
   `initial_guess!`. `VPRKpSecondary` appears in `test/integrators/test_show.jl`, which never
-  solves. The tests of all three are commented out in
+  solves. The tests of both are commented out in
   `test/projections/projections_vprk_tests.jl`, in the testsets "VPRK integrators with internal
-  projection", "VPRK integrators with projection on secondary constraint" and "VPRK integrators
-  with Legendre projection". The reference implementation is that of release `v0.11.4`, in
-  `src/integrators/vprk/`.
+  projection" and "VPRK integrators with projection on secondary constraint". The reference
+  implementation is that of release `v0.11.4`, in `src/integrators/vprk/`.
 - kind: defect
 - found: 2026-08-15
 
@@ -502,17 +501,17 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-06
 
-### K42 · No test calls `VPRKpInternal` or `VPRKpLegendre` with an argument that `VPRK` rejects or with a keyword argument
+### K42 · No test calls `VPRKpInternal` with an argument that `VPRK` rejects or with a keyword argument
 
 - location: `test/projections/projections_vprk_tests.jl`
   `rpad("VPRK integrators that are not ported"`
-- evidence: the testset "VPRK integrators that are not ported" calls each wrapper with
+- evidence: the testset "VPRK integrators that are not ported" calls the wrapper with
   `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
-  No test calls a wrapper with the argument `1`, which `VPRK` has no method for, or with a
+  No test calls it with the argument `1`, which `VPRK` has no method for, or with a
   keyword argument, so the suite does not check that such a call throws the same
   `ArgumentError`.
 - kind: missing test
-- found: 2026-12-08, in review of the change that makes both wrappers throw; its clause on
+- found: 2026-12-08, in review of the change that makes the wrapper throw; its clause on
   the testset names these three arguments
 
 ### K44 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
