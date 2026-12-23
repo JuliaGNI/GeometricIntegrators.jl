@@ -123,6 +123,8 @@ end
     test_show(GeometricIntegrator(iode, LobattoIIIAIIIB(2)), "Explicit Partitioned Runge-Kutta Integrator")
     test_show(GeometricIntegrator(iode, VPRKpTableau(4)),
         "Variational Partitioned Runge-Kutta Integrator with Projection in the Tableau")
+    test_show(GeometricIntegrator(iode, VPRKpLegendre(Gauss(1))),
+        "Variational Partitioned Runge-Kutta Integrator with Legendre Projection")
 
     test_show(GeometricIntegrator(lode, FLRK(Gauss(1))), "Formal Lagrangian Runge-Kutta Integrator")
 

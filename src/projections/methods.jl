@@ -1,11 +1,9 @@
 struct InternalStageProjection <: ProjectionMethod end
-struct LegendreProjection <: ProjectionMethod end
 struct SecondaryProjection <: ProjectionMethod end
 
 function InternalStageProjection(method::GeometricMethod)
     ProjectedMethod(InternalStageProjection(), method)
 end
-LegendreProjection(method::GeometricMethod) = ProjectedMethod(LegendreProjection(), method)
 function SecondaryProjection(method::GeometricMethod)
     ProjectedMethod(SecondaryProjection(), method)
 end

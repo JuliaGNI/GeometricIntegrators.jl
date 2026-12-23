@@ -174,6 +174,7 @@ include("integrators/vi/vprk_methods.jl")
 include("integrators/vi/vprk_cache.jl")
 include("integrators/vi/vprk_integrator.jl")
 include("integrators/vi/vprk_ptableau.jl")
+include("integrators/vi/vprk_legendre.jl")
 
 include("integrators/cgvi/integrators_cgvi_common.jl")
 include("integrators/cgvi/integrators_cgvi.jl")

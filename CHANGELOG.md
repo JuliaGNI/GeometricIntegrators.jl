@@ -15,6 +15,19 @@ remain a gap.
 
 ### Fixes
 
+* **`VPRKpLegendre` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
+  an `ArgumentError` (known issue K5). It is a method of its own, not a projection of a `VPRK`
+  step: one nonlinear system per step holds the stages, the first s−1 moments of the constraint
+  p = ϑ(q) and the constraint at the end of the step. `VPRKpLegendre(method::VPRKMethod)` builds
+  it, and any other arguments go through `VPRK`; a call with no argument is a `MethodError`. On
+  the Lotka–Volterra 2d problem of `test/projections/projections_vprk_tests.jl`, it gives the
+  trajectories of release v0.11.4 to within 32 eps at every step, for Gauss tableaus with one to
+  three stages and for the two-stage Lobatto IIIA–IIIB, Lobatto IIIB–IIIA, Radau IIA and Radau IIB
+  tableaus, and `VPRKpLegendre(VPRKGauss(s))` has the order 2s, tested for s = 1 and 2. The method
+  is meant for a ϑ that does not depend on the velocity. The unexported struct
+  `LegendreProjection`, which had no implementation, is removed. K5 and K42 now name only the
+  wrappers that remain, `VPRKpInternal` and, in K5, `VPRKpSecondary`.
+
 * **The `hasnullvector` and `components!` methods of `SPARK` extend the generic functions of
   GeometricIntegratorsBase.** `SPARK` did not import the two names, so its methods made two
   functions of its own, and `GeometricIntegratorsBase.hasnullvector(int)` had no method for
