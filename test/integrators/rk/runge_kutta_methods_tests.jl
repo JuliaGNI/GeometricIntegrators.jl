@@ -8,6 +8,8 @@ using Test
 
 using GeometricIntegrators.Integrators: tableau, flrk_jacobian_config, update!
 
+include(joinpath(@__DIR__, "..", "..", "helpers", "allocations.jl"))
+
 ode = odeproblem()
 pode = podeproblem()
 hode = hodeproblem()
@@ -218,10 +220,9 @@ const FLRK_K = [2.0 0.5; 0.5 3.0]
         sol = GeometricIntegratorsBase.current(solstep)
         params = GeometricIntegratorsBase.parameters(solstep)
         x = GeometricIntegratorsBase.nlsolution(int)
-        measure(sol, params, int) = @allocated update!(sol, params, x, int)
-        measure(sol, params, int)
-        return measure(sol, params, int)
+        return min_allocated(update!, sol, params, x, int)
     end
+    @test min_allocated(collect, 1:4) > 0
     @test adjoint_allocations(3) - adjoint_allocations(2) ≤ 64
 end
 
