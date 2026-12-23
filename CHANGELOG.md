@@ -16,8 +16,8 @@ remain a gap.
 ### Fixes
 
 * **`VPRKpLegendre` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
-  an `ArgumentError` (known issue K5). It is a method of its own, no projection of a `VPRK` step:
-  one nonlinear system per step holds the stages, the first s−1 moments of the constraint
+  an `ArgumentError` (known issue K5). It is a method of its own, not a projection of a `VPRK`
+  step: one nonlinear system per step holds the stages, the first s−1 moments of the constraint
   p = ϑ(q) and the constraint at the end of the step. `VPRKpLegendre(method::VPRKMethod)` builds
   it, and any other arguments go through `VPRK`; a call with no argument is a `MethodError`. On
   the Lotka–Volterra 2d problem of `test/projections/projections_vprk_tests.jl`, it gives the

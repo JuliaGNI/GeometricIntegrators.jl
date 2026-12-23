@@ -434,11 +434,11 @@ test port. They are left disabled with explanatory comments:
   `test/integrators/vi/vprk_methods_tests.jl` stay disabled, with a comment that
   states this cause.
 * **Two VPRK projection wrappers are non-functional.** `VPRKpInternal` and
-  `VPRKpSecondary` are exported, but their projections have no
-  `initial_guess!` for their solution-step layout — the projection integrators are
-  not fully wired into the current architecture. `VPRKpInternal`
-  throws an `ArgumentError` at construction; with `VPRKpSecondary`, `integrate` throws
-  `MethodError: no method matching initial_guess!(…)`. The variational projections `VPRKpVariational`,
+  `VPRKpSecondary` are exported, but their projections have no `initial_guess!` for
+  their solution-step layout — the projection integrators are not fully wired into
+  the current architecture. `VPRKpInternal` throws an `ArgumentError` at
+  construction; with `VPRKpSecondary`, `integrate` throws `MethodError: no method
+  matching initial_guess!(…)`. The variational projections `VPRKpVariational`,
   `VPRKpVariationalQ` and `VPRKpVariationalP`, the
   standard/symplectic/midpoint/symmetric projections and `VPRKpLegendre`, a method
   of its own, work. The two are left disabled and flagged as known issue K5.
