@@ -17,12 +17,12 @@ VPRKpMidpoint(method::VPRKMethod; kwargs...) = MidpointProjection(method; kwargs
 implementation, so every call throws an `ArgumentError` before it reads its arguments. The
 replacement is
 [`GeometricIntegrators.SPARK.VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary),
-built by a tableau such as `TableauVSPARKLobattoIIIAB(2)`, with 2 the number of stages, and
-applied to an `LDAEProblem`. The replacement rejects an `LODEProblem`, and it expects the
-function `f` of the problem to be ``- \\nabla H``.
+built by a tableau such as `GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)`, with 2 the
+number of stages, and applied to an `LDAEProblem`. The replacement rejects an `LODEProblem`, and
+it expects the function `f` of the problem to be ``- \\nabla H``.
 """
 function VPRKpSecondary(args...; kwargs...)
-    throw(ArgumentError("VPRKpSecondary is deprecated and has no implementation; use GeometricIntegrators.SPARK.VSPARKsecondary instead, built by a tableau such as TableauVSPARKLobattoIIIAB(2), with 2 the number of stages, and applied to an LDAEProblem"))
+    throw(ArgumentError("VPRKpSecondary is deprecated and has no implementation; use GeometricIntegrators.SPARK.VSPARKsecondary instead, built by a tableau such as GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2), with 2 the number of stages, and applied to an LDAEProblem"))
 end
 
 "[`VPRK`](@ref) integrator with standard projection"

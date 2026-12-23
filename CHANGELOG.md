@@ -20,10 +20,10 @@ remain a gap.
   a `ProjectedMethod`, and `integrate` threw a `MethodError` of `initial_guess!` in the first step
   (known issue K5). Now every call throws before it reads its arguments, and the message names the
   replacement, `GeometricIntegrators.SPARK.VSPARKsecondary`: build it by a tableau such as
-  `TableauVSPARKLobattoIIIAB(2)`, with 2 the number of stages, and apply it to an `LDAEProblem`
-  whose `f` is −∇H. The replacement rejects an `LODEProblem`. The name `VPRKpSecondary` stays
-  exported and documented. The unexported struct `SecondaryProjection` and its constructor are
-  removed. K5 now names only `VPRKpInternal`.
+  `GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)`, with 2 the number of stages, and
+  apply it to an `LDAEProblem` whose `f` is −∇H. The replacement rejects an `LODEProblem`. The
+  name `VPRKpSecondary` stays exported and documented. The unexported struct `SecondaryProjection`
+  and its constructor are removed. K5 now names only `VPRKpInternal`.
 
 ### Fixes
 

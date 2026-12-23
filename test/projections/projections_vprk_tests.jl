@@ -276,7 +276,8 @@ end
 
 @testset "$(rpad("VPRKpSecondary is deprecated",80))" begin
     # The wrapper throws before it reads its arguments, so every call gives the same error,
-    # and its message names the wrapper and its replacement.
+    # and its message names the wrapper, and its replacement and a tableau of it with their
+    # module, because `using GeometricIntegrators` does not bring the names of SPARK into scope.
     for (args, kwargs) in (((VPRKGauss(1),), (;)), ((Gauss(1),), (;)), ((), (;)),
         ((1,), (;)), ((Gauss(1),), (; R∞ = 1)))
         e = try
@@ -289,6 +290,8 @@ end
         @test e isa ArgumentError && occursin("VPRKpSecondary", e.msg)
         @test e isa ArgumentError &&
               occursin("GeometricIntegrators.SPARK.VSPARKsecondary", e.msg)
+        @test e isa ArgumentError &&
+              occursin("GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)", e.msg)
     end
 end
 
