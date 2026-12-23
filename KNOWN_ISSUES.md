@@ -872,3 +872,46 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   `Solution` throws "UndefVarError: `Solution` not defined in `Main`" (Julia 1.13.5).
 - kind: defect
 - found: 2026-12-17, in the reset of the projection at the start of a run
+
+### K63 · `VSPARKsecondary` accepts an `IDAEProblem` and fails in the first step with a `FieldError`
+
+- location: `src/spark/integrators_vspark_secondary.jl`
+  `<:VSPARKsecondary, <:LDAEProblem{DT, TT}}`
+- evidence: The residual calls the function `ψ` of the problem, which an `IDAEProblem` does not
+  have, but `initial_guess!`, `components!` and `residual!` admit one, and nothing rejects it at
+  construction. With `idae = idaeproblem([1.0, 1.0])` of `GeometricProblems.LotkaVolterra2d`,
+  `GeometricIntegrator(idae, TableauVSPARKLobattoIIIAB(2))` returns an integrator, and `integrate`
+  of the two throws "FieldError: type NamedTuple has no field `ψ`, available fields: `ϑ`, `f`,
+  `u`, `g`, `ϕ`" (Julia 1.13.5). An `LODEProblem` is rejected with an `ArgumentError`.
+- kind: defect
+- found: 2026-12-23
+
+### K64 · The inner stages of `VSPARKsecondary` evaluate `f` with a velocity that is never computed
+
+- location: `src/spark/integrators_vspark_secondary.jl`
+  `equations(int).f(C.Fi[i], t, C.Qi[i], C.Vi[i], params)`
+- evidence: No line of the file writes `C.Vi`, so `f` gets the zeros of the cache's allocation.
+  After `integrate` of the `ldaeproblem` of `GeometricProblems.LotkaVolterra2d` with
+  `TableauVSPARKLobattoIIIAB(2)`, `Vi` holds zeros only, while `Vp`, the velocity of the
+  projective stages, does not (Julia 1.13.5). The documented convention is f = −∇H, which does
+  not read the velocity, so the result is right there. For an `f` that depends on the velocity,
+  the inner stages use `f` at zero velocity, and no message says so.
+- kind: defect
+- found: 2026-12-23
+
+### K65 · A comment in `tableaus_vspark_secondary.jl` tells history and names an integrator that does not exist
+
+- location: `src/spark/tableaus_vspark_secondary.jl` `a_p_1, a_p_2 and a_p_3 are free`
+- evidence: The comment reads "they are not used in VSPARKpSecondary integrators anymore". The
+  method is `VSPARKsecondary`, and a comment states the present.
+- kind: docs
+- found: 2026-12-23
+
+### K66 · The method table of the VPRK manual page has no row for `VPRKpLegendre`
+
+- location: `docs/src/integrators/vprk.md`
+  `GeometricIntegrators.jl provides the following VPRK methods:`
+- evidence: `grep -c VPRKpLegendre docs/src/integrators/vprk.md` prints 0. The method is exported,
+  it integrates, and the table of `docs/src/tutorial.md` lists it.
+- kind: docs
+- found: 2026-12-23
