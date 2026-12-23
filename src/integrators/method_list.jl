@@ -205,7 +205,6 @@ export ProjectionMethod
 export ProjectedMethod
 
 # export InternalStageProjection
-# export LegendreProjection
 export MidpointProjection
 export PostProjection
 # export SecondaryProjection

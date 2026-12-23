@@ -15,6 +15,7 @@ if "core" in GROUPS
     @safetestset "PGLRK integrators" include("integrators/rk/pglrk_integrators_tests.jl")
     @safetestset "Splitting methods" include("integrators/splitting/splitting_methods_tests.jl")
     @safetestset "VPRK methods" include("integrators/vi/vprk_methods_tests.jl")
+    @safetestset "VPRK integrators with Legendre projection" include("integrators/vi/vprk_legendre_tests.jl")
     @safetestset "Runge-Kutta integrators for implicit equations" include("integrators/rk_implicit_integrators_tests.jl")
     @safetestset "Splitting integrators" include("integrators/splitting_integrators_tests.jl")
     @safetestset "Degenerate variational integrators" include("integrators/dvi_integrators_tests.jl")
@@ -34,6 +35,7 @@ if "core" in GROUPS
     @safetestset "Convergence: Galerkin variational integrators" include("verification/galerkin_convergence_tests.jl")
     @safetestset "Convergence: Hamilton-Pontryagin integrators" include("verification/hpi_convergence_tests.jl")
     @safetestset "Legacy VPRK trajectories of v0.11.4" include("verification/legacy_vprk_reference_tests.jl")
+    @safetestset "Convergence: VPRK with Legendre projection" include("verification/vprk_legendre_convergence_tests.jl")
 end
 if "slow" in GROUPS
     @safetestset "Runge-Kutta integrators" include("integrators/rk_integrators_tests.jl")

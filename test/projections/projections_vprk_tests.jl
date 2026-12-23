@@ -260,24 +260,21 @@ end
     end
 end
 
-# disabled: VPRKpLegendre throws an ArgumentError (known issue K5); LegendreProjection has no initial_guess! method for its state layout (projection not adapted to current API)
-# @testset "$(rpad("VPRK integrators with Legendre projection",80))" begin
+@testset "$(rpad("VPRK integrators with Legendre projection",80))" begin
+    sol = integrate(iode, VPRKpLegendre(VPRKGauss(1)))
+    @test relative_maximum_error(sol.q, ref.q) < 1E-6
 
-#     sol = integrate(iode, VPRKpLegendre(VPRKGauss(1)))
-#     @test relative_maximum_error(sol.q, ref.q) < 1E-6
+    sol = integrate(iode, VPRKpLegendre(VPRKGauss(2)))
+    @test relative_maximum_error(sol.q, ref.q) < 1E-11
 
-#     sol = integrate(iode, VPRKpLegendre(VPRKGauss(2)))
-#     @test relative_maximum_error(sol.q, ref.q) < 1E-11
-
-#     sol = integrate(iode, VPRKpLegendre(VPRKGauss(3)))
-#     @test relative_maximum_error(sol.q, ref.q) < 4E-15
-
-# end
+    sol = integrate(iode, VPRKpLegendre(VPRKGauss(3)))
+    @test relative_maximum_error(sol.q, ref.q) < 4E-15
+end
 
 @testset "$(rpad("VPRK integrators that are not ported",80))" begin
     # Each wrapper throws before it reads its arguments, so every call gives the same error,
     # and its message names the wrapper, known issue K5 and the last release that runs it.
-    for wrapper in (VPRKpInternal, VPRKpLegendre)
+    for wrapper in (VPRKpInternal,)
         name = string(nameof(wrapper))
         for args in ((VPRKGauss(1),), (Gauss(1),), ())
             e = try
