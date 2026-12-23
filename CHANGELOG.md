@@ -26,6 +26,14 @@ remain a gap.
 * `test/quality/explicit_imports.jl` enables `all_explicit_imports_are_public` and
   `all_qualified_accesses_are_public` in `test_explicit_imports(GeometricIntegrators; ...)` with
   explicit `ignore` lists naming the owner of each non-public symbol.
+* Allocation checks in `test/integrators/rk/runge_kutta_methods_tests.jl` and
+  `test/projections/allocation_tests.jl` read through `min_allocated` in
+  `test/helpers/allocations.jl` (minimum of 5 warm readings after one warm-up call) with
+  positive controls so a stray runtime allocation in one reading does not fail the test. In
+  `test/projections/allocation_tests.jl`, `run_steps!` restores the solution step and resets
+  the projection caches before each reading so all readings integrate from the same initial
+  condition with zero reset allocations, and a unit testset covers `min_allocated`. No change
+  to `src/`.
 
 
 ## [0.21.2] — 2026-12-20
