@@ -13,6 +13,18 @@ remain a gap.
 
 ## [Unreleased]
 
+### Breaking Changes
+
+* **Breaking for a minor release: `VPRKpSecondary` is deprecated and throws an `ArgumentError` at
+  construction.** On 0.21.2, `VPRKpSecondary(VPRKGauss(1))` and `VPRKpSecondary(Gauss(1))` returned
+  a `ProjectedMethod`, and `integrate` threw a `MethodError` of `initial_guess!` in the first step
+  (known issue K5). Now every call throws before it reads its arguments, and the message names the
+  replacement, `GeometricIntegrators.SPARK.VSPARKsecondary`: build it by a tableau such as
+  `TableauVSPARKLobattoIIIAB(2)`, with 2 the number of stages, and apply it to an `LDAEProblem`
+  whose `f` is −∇H. The replacement rejects an `LODEProblem`. The name `VPRKpSecondary` stays
+  exported and documented. The unexported struct `SecondaryProjection` and its constructor are
+  removed. K5 now names only `VPRKpInternal`.
+
 ### Fixes
 
 * **`VPRKpLegendre` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
@@ -25,8 +37,8 @@ remain a gap.
   three stages and for the two-stage Lobatto IIIA–IIIB, Lobatto IIIB–IIIA, Radau IIA and Radau IIB
   tableaus, and `VPRKpLegendre(VPRKGauss(s))` has the order 2s, tested for s = 1 and 2. The method
   is meant for a ϑ that does not depend on the velocity. The unexported struct
-  `LegendreProjection`, which had no implementation, is removed. K5 and K42 now name only the
-  wrappers that remain, `VPRKpInternal` and, in K5, `VPRKpSecondary`.
+  `LegendreProjection`, which had no implementation, is removed. K5 and K42 no longer name
+  `VPRKpLegendre`.
 
 * **The `hasnullvector` and `components!` methods of `SPARK` extend the generic functions of
   GeometricIntegratorsBase.** `SPARK` did not import the two names, so its methods made two

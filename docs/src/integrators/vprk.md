@@ -53,7 +53,7 @@ GeometricIntegrators.jl provides the following VPRK methods:
 | [`VPRKpSymmetric`](@ref)    | VPRK integrator with [symmetric projection](@ref sec:symmetric-projection)                           |
 | [`VPRKpMidpoint`](@ref)     | VPRK integrator with [midpoint projection](@ref sec:midpoint-projection)                             |
 | [`VPRKpVariational`](@ref)  | VPRK integrator with variational projection on P, the same method as [`VPRKpVariationalP`](@ref) (*unstable*) |
-| [`VPRKpSecondary`](@ref)    | VPRK integrator with projection on secondary constraint                                              |
+| [`VPRKpSecondary`](@ref)    | VPRK integrator with projection on secondary constraint (*deprecated*, use [`VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary) with an `LDAEProblem`) |
 | [`VPRKpInternal`](@ref)     | Gauss-Legendre VPRK integrator with projection on internal stages of Runge-Kutta method (*not available*, known issue K5) |
 | [`VPRKpTableau`](@ref)      | Gauss-Legendre VPRK integrator with projection in the tableau of the Runge-Kutta method (*experimental*) |
 
@@ -68,13 +68,12 @@ For testing purposes [`VPRKpStandard`](@ref) provides some additional constructo
 The variational projections, [`VPRKpVariational`](@ref), [`VPRKpVariationalP`](@ref) and [`VPRKpVariationalQ`](@ref), can be solved only where the Jacobian $\nabla \vartheta$ of the one-form is invertible.
 On a degenerate Lagrangian with a component of $\vartheta$ that is zero everywhere, such as the guiding-centre problem of GeometricProblems, the Jacobian of the projection is singular, the first step fails with the solver status `SINGULAR`, and the run ends with `retcode` `InternalLinearSolveFailed` (known issue K57).
 
-All of the above integrators are applied to either an [`IODEProblem`](@ref) or [`LODEProblem`](@ref) and instantiated as follows:
+All of the above integrators that are available are applied to either an [`IODEProblem`](@ref) or [`LODEProblem`](@ref) and instantiated as follows:
 ```julia
 int = GeometricIntegrator(iode, VPRK(Gauss(1)))
 ```
 where the constructor of each method needs to be supplied with a Runge-Kutta or partitioned Runge-Kutta method.
 A named VPRK method such as `VPRKGauss(2)`, also inside a projection, builds its tableau in the time type of the problem, while `VPRK(Gauss(1))` holds a `Float64` tableau and `VPRK(Gauss(1), Float32)` a `Float32` one; a held tableau of another element type than the time type of the problem is an `ArgumentError`, as for the [Runge-Kutta methods](rk.md).
-The only exception is [`VPRKpSecondary`](@ref) which can only be applied to an [`LODEProblem`](@ref) as it needs some additional functions which are only defined for variational problems.
 
 
 ## Discrete Action Princtiple

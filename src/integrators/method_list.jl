@@ -208,7 +208,6 @@ export ProjectedMethod
 # export InternalStageProjection
 export MidpointProjection
 export PostProjection
-# export SecondaryProjection
 export StandardProjection
 export SymmetricProjection
 export SymplecticProjection
