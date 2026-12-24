@@ -30,9 +30,9 @@
 # exactly (implicit function theorem + ForwardDiff), so the reported defects are
 # not polluted by finite differences.  Two independent checks tie the harness
 # down: the *unprojected* VPRK method must be canonically symplectic to round-off
-# (`vprk_canonical`), and for those schemes that GeometricIntegrators implements
-# one step must agree with the package's own integrators to round-off, for every
-# tableau the package tabulates and for both signs of R(∞)
+# (`vprk_canonical`), and for those schemes that GeometricIntegrators implements,
+# except `:internal`, one step must agree with the package's own integrators to
+# round-off, for every tableau the package tabulates and for both signs of R(∞)
 # (`report_package_comparison`).
 #
 # Correspondence with the methods of GeometricIntegrators
@@ -581,12 +581,12 @@ end
 """
     report_package_comparison(prob; h)
 
-Compare one step of the schemes implemented here against one step of the
-corresponding integrator of GeometricIntegrators, for every tableau the package
-tabulates.  This is what ties the verdicts of this script to the code the package
-actually ships: agreement at round-off means the equations solved here *are* the
-package's equations, so a symplecticity defect measured here is a defect of the
-shipped method.
+Compare one step of the schemes implemented here, except `:internal`, against one
+step of the corresponding integrator of GeometricIntegrators, for every tableau
+the package tabulates.  This is what ties the verdicts of this script to the code
+the package actually ships: agreement at round-off means the equations solved here
+*are* the package's equations, so a symplecticity defect measured here is a defect
+of the shipped method.
 
 Both signs of R(∞) are covered -- GLRK1 and GLRK3 have R(∞) = -1, GLRK2 has
 R(∞) = +1 -- so the weights (RU₁, RU₂) are exercised rather than just their
