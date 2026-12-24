@@ -84,7 +84,8 @@ remain a gap.
   the projected VPRK methods on the massless charged particle. Its numbers for `VPRKpInternal` and
   `VPRKpLegendre`, which are not symplectic, are in the new known issue K71. The new known issues
   K72 to K75 record docstrings, a section of the SPARK page and an equation of the VPRK page that
-  differ from the code or from the equations that follow from them.
+  differ from the code or from the equations that follow from them. The new known issue K76
+  records the velocity that the symmetric and the midpoint projection pass to ϑ.
 
 ### Tests
 

@@ -965,3 +965,16 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   term of μ_n also needs a factor h to give μ_n dᵢ / bᵢ in the equation of P_{n,i}.
 - kind: docs
 - found: 2026-12-24
+
+### K76 · The symmetric and the midpoint projection evaluate ϑ at the end of every step with the velocity of the initial conditions
+
+- location: `src/projections/symmetric_projection.jl`
+  `equations(int).ϑ(C.ϑ, sol.t, sol.q, sol.v, params)`
+- evidence: No step of a projected VPRK method updates `sol.v`, and
+  `src/projections/midpoint_projection.jl` has the same line. With a ϑ that records its arguments,
+  on the massless charged particle with h = 0.2, `VPRKpSymmetric(VPRKGauss(1))` and
+  `VPRKpMidpoint(VPRKGauss(1))` pass v = [-0.10806, -0.16829] at the end of each of three steps,
+  while `v̄` gives [-0.11909, -0.17358] at t₁ and [-0.13143, -0.17924] at t₂. The velocity has no
+  effect for ϑ = ϑ(q); for a ϑ that depends on v, the constraint takes a stale velocity.
+- kind: defect
+- found: 2026-12-24

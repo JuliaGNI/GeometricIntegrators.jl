@@ -343,7 +343,7 @@ In the following, we apply several projection methods (standard, variational, sy
 As it turns out, the standard, the symmetric, the midpoint (known issue K4), the internal-stage and the Legendre projection (known issue K71) are not symplectic. The symmetric projection nevertheless shows very good long-time stability, as it can be shown to be pseudo-symplectic. The symplectic projection method of the literature, as the name suggests, is indeed symplectic, although in a generalized sense; [`VPRKpSymplectic`](@ref) is a different scheme and is not symplectic, see [its section](@ref sec:symplectic-projection).
 Each of the following sections ends with a paragraph that states the scheme that the package computes for an `IODEProblem` or an `LODEProblem`. There, $g (t, q, v, \lambda) = \nabla \vartheta (q)^{T} \lambda$ is the function `g` of the problem, with the components $g_{i} = \lambda^{k} \vartheta_{k,i}$, and a velocity argument that has no effect for $\vartheta = \vartheta (q)$ is written only where the code passes a value other than zero.
 
-The general procedure is as follows.
+The general procedure of the standard, the symmetric, the symplectic and the midpoint projection is as follows.
 We start with initial conditions $q_{n}$ on $\Delta$ (recall that for the particular Lagrangian \eqref{eq:degenerate-lagrangian} considered here, the configuration manifold $\mf{M}$ and the constraint submanifold $\Delta$ are isomorphic, so that we can use the same coordinates on $\Delta$ as we use on $\mf{M}$).
 We compute the corresponding momentum $p_{n}$ by the continuous fibre derivative \eqref{eq:fibre-derivative-general}, which yields initial conditions $(q_{n}, p_{n} = \vartheta(q_{n}))$ on $\cb{\mf{M}}$ satisfying the constraint $\phi(q_{n}, p_{n}) = 0$. This corresponds to the inclusion map \eqref{eq:dirac-inclusion}.
 Then, we may or may not perturb these initial conditions off the constraint submanifold by applying a map $(q_{n}, p_{n}) \mapsto (\bar{q}_{n}, \bar{p}_{n})$ which is either the inverse $\mathbb{P}^{-1}$ of a projection $\mathbb{P} : \cb{\mf{M}} \rightarrow i(\Delta)$ or, in the case of the [standard projection](@ref sec:standard-projection), just the identity.
@@ -438,7 +438,7 @@ p_{n+1} &= D_{2} L_{d} (q_{n}, q_{n+1}) - h \, \phi_{q}^{T} (q_{n+1}, p_{n+1}) \
 \end{aligned}
 ```
 The signs in front of the projections have been chosen in correspondence with the signs of the discrete forces in [MarsdenWest:2001](@cite), Chapter 3.
-With these projections we obtain all of the algorithms introduced in the following sections, except for the midpoint projection, in a similar fashion to the definition of the position-momentum form of the variational integrator \eqref{eq:vi-position-momentum-form}, as a map $\Delta \rightarrow \Delta$ which can formally be written as
+With these projections we obtain the algorithms of the standard, the symmetric and the symplectic projection, in a similar fashion to the definition of the position-momentum form of the variational integrator \eqref{eq:vi-position-momentum-form}, as a map $\Delta \rightarrow \Delta$ which can formally be written as
 ```math
 \begin{equation}\label{eq:projection-composition-map}
 \Phi_{h} = \big( \pi_{\Delta} \circ \mathbb{P}^{+} \circ \mathbb{F}^{+} L_{d} \big) \circ \big( \pi_{\Delta} \circ \mathbb{P}^{-} \circ \mathbb{F}^{-} L_{d} \big)^{-1} .
@@ -488,7 +488,7 @@ Similarly, for the symplectic projection, the three steps, namely perturbation, 
 For the symmetric projection and the midpoint projection, however, this is not the case. 
 There, we used the same Lagrange multiplier $\lambda_{n+1/2}$ in both the perturbation and the projection, so that the whole system has to be solved at once, which is more costly.
 This also implies that for the projection methods where $\lambda_{n}^{-}$ and $\lambda_{n+1}^{+}$ are the same (possibly up to a sign due to $R(\infty)$), strictly speaking we cannot write the projected algorithm in terms of a composition of two steps as we did in \eqref{eq:projection-composition-map}. Instead the whole algorithm has to be treated as one nonlinear map.
-The idea of the construction of the methods is still the same, though. Only the [midpoint projection](@ref sec:midpoint-projection) needs special treatment. There, the operator $\mathbb{P}_{\lambda}$ is defined in a slightly more complicated way than in \eqref{eq:projector}, using different arguments in the projection step, which does not quite fit the general framework outlined here.
+The idea of the construction of the methods is still the same, though. Of the four projections in the table above, only the [midpoint projection](@ref sec:midpoint-projection) needs special treatment. There, the operator $\mathbb{P}_{\lambda}$ is defined in a slightly more complicated way than in \eqref{eq:projector}, using different arguments in the projection step, which does not quite fit the general framework outlined here.
 
 
 ### [Standard Projection](@id sec:standard-projection)
@@ -662,10 +662,10 @@ The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q
 ```math
 \begin{aligned}
 r_{s+1} &= \hat{q} - q_{n+1} , &
-r_{s+2} &= \vartheta (t_{n+1}, q_{n+1}, v_{n}) - p_{n+1} ,
+r_{s+2} &= \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1} ,
 \end{aligned}
 ```
-where $v_{n}$ is the velocity that the function `v̄` of the problem gives at $t_{n}$.
+where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
 The update evaluates the equations of the step at the solution of the system.
 The initial guess of $V_{n,i}$ is that of `VPRK`, that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial, and that of $\lambda$ is zero.
 The tableau must give a parameter $R_{\infty}$, as described at the end of the *Geometric Aside*, or the keyword `R∞` sets it.
@@ -849,7 +849,7 @@ p_{n+1} &= \bar{p}_{n+1} + h \, \tfrac{R_{\infty}}{2} \, G .
 ```
 The weights are `RU = RG = [1/2, R∞/2]` where the equations \eqref{eq:midpoint_projection_pre} and \eqref{eq:midpoint_projection_post} have $1$ and $R(\infty)$, so that $\lambda = 2 \lambda_{n+1/2}$.
 The point of evaluation is the midpoint of $q_{n}$ and $q_{n+1}$, not the midpoint $\bar{q}_{n+1/2}$ of the perturbed points $\bar{q}_{n}$ and $\bar{q}_{n+1}$; the two agree where $R_{\infty} = 1$.
-The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q}_{n}, \bar{p}_{n})$ in place of $(q_{n}, p_{n})$ and with its elimination for a null vector, then $r_{s+1} = \hat{q} - q_{n+1}$ and $r_{s+2} = \vartheta (t_{n+1}, q_{n+1}, v_{n}) - p_{n+1}$, where $v_{n}$ is the velocity that the function `v̄` of the problem gives at $t_{n}$.
+The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q}_{n}, \bar{p}_{n})$ in place of $(q_{n}, p_{n})$ and with its elimination for a null vector, then $r_{s+1} = \hat{q} - q_{n+1}$ and $r_{s+2} = \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1}$, where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
 The update evaluates the equations of the step at the solution of the system.
 The initial guess of $V_{n,i}$ is that of `VPRK`, that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial, and that of $\lambda$ is zero.
 The tableau must give a parameter $R_{\infty}$, as for the symmetric projection, or the keyword `R∞` sets it.
