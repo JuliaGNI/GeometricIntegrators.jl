@@ -40,8 +40,8 @@ const CASES = [
 # is 9 eps (measured on aarch64 with Julia 1.13), so the margin is 3.5.
 const LEGACY_BOUND = 32eps()
 
-# The step-wise bound against VSPARK, which has the same bound against v0.11.4 in
-# `test/verification/legacy_vprk_reference_tests.jl`: the sum of the two.
+# The step-wise bound against VSPARK: twice the bound against v0.11.4, which VSPARK also meets.
+# `test/verification/legacy_vprk_reference_tests.jl` tests that for the Gauss tableaus only.
 const VSPARK_BOUND = 64eps()
 
 maxdiff(a, b) = maximum(abs, a .- b)

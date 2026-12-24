@@ -38,7 +38,8 @@ for [`VPRK`](@ref).
 
 The constraint at the end of the step has no stage velocity: ``\vartheta`` is evaluated there
 with the velocity that the initial guess extrapolates to ``t_{n+1}``. The method is therefore
-meant for a ``\vartheta`` that does not depend on the velocity.
+meant for a ``\vartheta`` that does not depend on the velocity. Where ``\vartheta`` depends on
+it, a run can report `ReturnCode.Success` with a wrong solution.
 
 ### Constructors
 
