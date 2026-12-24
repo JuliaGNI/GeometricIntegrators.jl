@@ -904,26 +904,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - found: 2026-12-24, the clause "a change to `projection_parameter`" that the change which makes
   `VPRKpInternal` a method leaves out of scope
 
-### K68 · The residual of `VPRKpInternal` accepts vectors that are too long
-
-- location: `src/integrators/vi/vprk_internal.jl`
-  `function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,`
-- evidence: The methods of `VPRK` and `VPRKpLegendre` assert `axes(x) == axes(b)`, and this one does
-  not. For `VPRKpInternal(VPRKGauss(2))` in two dimensions, a system of 6 unknowns, a call with a
-  `b` of length 6 and an `x` of length 8 returns without an error. The nonlinear solver passes
-  vectors of the right length.
-- kind: defect
-- found: 2026-12-24, in review of the change that makes `VPRKpInternal` a method
-
-### K69 · No test sees whether `update!` of `VPRKpInternal` evaluates its argument `x`
-
-- location: `test/integrators/vi/vprk_internal_tests.jl` `update!(sol, NamedTuple(), x, int)`
-- evidence: The testset calls `residual!` with the same `x` before it, so the cache already holds
-  the stages of `x`. With the call of `components!` removed from `update!`, every test of the file
-  passes.
-- kind: missing test
-- found: 2026-12-24, in review of the change that makes `VPRKpInternal` a method
-
 ### K70 · `VPRKpInternal` repeats the null-vector elimination of `VPRK`
 
 - location: `src/integrators/vi/vprk_internal.jl`

@@ -230,6 +230,15 @@ end
         @test maxdiff(r, expected) < 256eps()
     end
 
+    # vectors of unequal lengths are refused, whichever of the two is too long
+    N = length(x)
+    for (nb, nx) in ((N, N + 1), (N + 1, N))
+        @test_throws r"^AssertionError: axes\(x\) == axes\(b\)" residual!(
+            zeros(nb), zeros(nx), sol, NamedTuple(), int)
+    end
+
+    # The cache holds the stages of another vector, so the update must evaluate those of x.
+    residual!(zero(x), 2x, sol, NamedTuple(), int)
     update!(sol, NamedTuple(), x, int)
     @test maxdiff(sol.q, q) < 256eps()
     @test maxdiff(sol.p, p) < 256eps()

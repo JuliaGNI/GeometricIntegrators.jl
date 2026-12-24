@@ -24,7 +24,10 @@ p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} + h \, \big( 
 G_{n} = \sum \limits_{i=1}^{s} b_{i} \, \nabla \vartheta (Q_{n,i})^{T} \lambda_{n} ,
 ```
 such that the constraint ``p_{n+1} = \vartheta (q_{n+1})`` holds. The unknowns ``V_{n,i}`` and
-``\lambda_{n}`` are the solution of one nonlinear system of size ``(s+1) d``.
+``\lambda_{n}`` are the solution of one nonlinear system of size ``(s+1) d``. At stage ``i``,
+``\vartheta``, ``\partial L / \partial q`` and ``\nabla \vartheta`` are evaluated at the time
+``t_{n} + c_{i} h``, where the ``c_{i}`` are the nodes of the tableau of ``q``, not those of the
+tableau of ``p``.
 
 The projection parameter ``R (\infty)`` is the limit of the stability function of the tableau,
 or the value of the keyword `R∞`. A tableau with ``R (\infty) = 0``, such as that of
@@ -291,6 +294,7 @@ end
 
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:VPRKpInternal}) where {ST}
+    @assert axes(x) == axes(b)
     components!(x, sol, params, int)
     residual!(b, sol, params, int)
 end
