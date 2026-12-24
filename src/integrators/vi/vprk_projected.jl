@@ -1,14 +1,4 @@
 
-"""
-[`VPRK`](@ref) integrator with projection on internal stages. It is not available: its
-projection has no implementation for the current integrator interface, so every call throws an
-`ArgumentError` before it reads its arguments (known issue K5). Release `v0.11.4` is the last
-release that runs it.
-"""
-function VPRKpInternal(args...; kwargs...)
-    throw(ArgumentError("VPRKpInternal is not available: its projection is not ported to the current integrator interface (known issue K5 of GeometricIntegrators); release v0.11.4 is the last release that runs it"))
-end
-
 "[`VPRK`](@ref) integrator with Midpoint projection"
 VPRKpMidpoint(method::VPRKMethod; kwargs...) = MidpointProjection(method; kwargs...)
 

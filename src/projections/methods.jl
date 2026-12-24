@@ -1,8 +1,3 @@
-struct InternalStageProjection <: ProjectionMethod end
-
-function InternalStageProjection(method::GeometricMethod)
-    ProjectedMethod(InternalStageProjection(), method)
-end
 """
     VariationalProjection(method::GeometricMethod)
 

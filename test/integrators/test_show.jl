@@ -122,6 +122,8 @@ end
     test_show(GeometricIntegrator(iode, LobattoIIIAIIIB(2)), "Explicit Partitioned Runge-Kutta Integrator")
     test_show(GeometricIntegrator(iode, VPRKpTableau(4)),
         "Variational Partitioned Runge-Kutta Integrator with Projection in the Tableau")
+    test_show(GeometricIntegrator(iode, VPRKpInternal(Gauss(1))),
+        "Variational Partitioned Runge-Kutta Integrator with Projection on Internal Stages")
     test_show(GeometricIntegrator(iode, VPRKpLegendre(Gauss(1))),
         "Variational Partitioned Runge-Kutta Integrator with Legendre Projection")
 
@@ -211,9 +213,6 @@ end
 
     # the projected integrators: `show` commented out in
     # src/projections/{midpoint,standard,symmetric}_projection.jl
-    # not ported, so nothing to show (K5); projections_vprk_tests.jl asserts the message
-    # ast-grep-ignore: test-throws-bare-type
-    @test_throws ArgumentError VPRKpInternal(Gauss(1))
     test_show_default(GeometricIntegrator(iode, VPRKpMidpoint(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpStandard(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpSymmetric(Gauss(1))))
