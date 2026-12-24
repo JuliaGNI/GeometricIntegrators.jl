@@ -534,7 +534,7 @@ or projected [Variational Partitioned Runge-Kutta](@ref vprk) methods.
 | [`VPRKpStandard`](@ref)         | VPRK integrator with standard projection                                  |
 | [`VPRKpSymmetric`](@ref)        | VPRK integrator with symmetric projection                                 |
 | [`VPRKpSymplectic`](@ref)       | VPRK integrator with symplectic projection                                |
-| [`VPRKpVariational`](@ref)      | VPRK integrator with variational projection                               |
+| [`VPRKpVariational`](@ref)      | VPRK integrator with variational projection on P                          |
 | [`VPRKpVariationalP`](@ref)     | VPRK integrator with variational projection on P                          |
 | [`VPRKpVariationalQ`](@ref)     | VPRK integrator with variational projection on Q                          |
 

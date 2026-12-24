@@ -62,6 +62,30 @@ remain a gap.
   the integrator of a SPARK method. `SPARK` imports both names, as `Integrators` does. The
   integrated solution does not change.
 
+### Documentation
+
+* **The VPRK manual page states what each projection computes.** `docs/src/integrators/vprk.md` has
+  a section for the variational and the Legendre projection and a text for the internal-stage
+  projection. The sections of `VPRK` and of each projection, and the section of `DVRK` in
+  `docs/src/integrators/dvi.md`, end with a paragraph "As implemented". It gives the equations of
+  one step, the unknowns and the size of the nonlinear system, the residual, the update, the
+  initial guess, what the tableau must provide, the order where a test measures it, and whether
+  the method is symplectic.
+* **Corrections on the VPRK manual page.** The mixed term of the symplecticity conditions and of
+  the modified two-form of the symmetric and the symplectic projection has the sign +. The page
+  no longer says that the midpoint projection is symplectic, also not for `SRK3` (known issue K4),
+  and it says that `VPRKpSymplectic` is the same map as `VPRKpStandard`, not the scheme of the
+  literature. Indices and symbols in the equations of the stages, of the discrete action and of
+  the midpoint projection are corrected.
+* The method tables of the page have a row for `VPRKpLegendre` (known issue K66 is closed), its
+  figures have an alternative text (known issue K22 is closed), and the tutorial says that
+  `VPRKpVariational` projects on P.
+* `scripts/package_projection_symplecticity.jl` measures the symplecticity defect of one step of
+  the projected VPRK methods on the massless charged particle. Its numbers for `VPRKpInternal` and
+  `VPRKpLegendre`, which are not symplectic, are in the new known issue K71. The new known issues
+  K72 to K75 record docstrings, a section of the SPARK page and an equation of the VPRK page that
+  differ from the code or from the equations that follow from them.
+
 ### Tests
 
 * `test/quality/explicit_imports.jl` enables `all_explicit_imports_are_public` and

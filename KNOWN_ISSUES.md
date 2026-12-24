@@ -291,16 +291,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: not verified
 - found: 2026-10-02
 
-### K22 · Two figures in the VPRK manual page have an empty alt text
-
-- location: `docs/src/integrators/vprk.md` `omega-orthogonal-projection_light.svg`
-- evidence: `grep -n '!\[\]' docs/src/integrators/vprk.md` gives the light and the dark image
-  of `omega-orthogonal-projection` and of `post-projection`, each `![](https://…)`. The
-  same two images are `![](../images/<name>.png)` on `7f59317`. GeometricFigures' `figures.toml`
-  has a caption for both figures, and the italic line below each image holds one too.
-- kind: docs
-- found: 2026-10-03
-
 ### K23 · The `_light` figure shows under the dark catppuccin themes
 
 - location: GeometricFigures `docs/src/figures.css:16`
@@ -882,15 +872,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: docs
 - found: 2026-12-23
 
-### K66 · The method table of the VPRK manual page has no row for `VPRKpLegendre`
-
-- location: `docs/src/integrators/vprk.md`
-  `GeometricIntegrators.jl provides the following VPRK methods:`
-- evidence: `grep -c VPRKpLegendre docs/src/integrators/vprk.md` prints 0. The method is exported,
-  it integrates, and the table of `docs/src/tutorial.md` lists it.
-- kind: docs
-- found: 2026-12-23
-
 ### K67 · The error message for a missing projection parameter does not name `VPRKpInternal`
 
 - location: `src/projections/common.jl`
@@ -914,3 +895,73 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   signature there would serve both methods.
 - kind: defect
 - found: 2026-12-24, in review of the change that makes `VPRKpInternal` a method
+
+### K71 · `VPRKpInternal` and `VPRKpLegendre` are not symplectic
+
+- location: —
+- evidence: One step from (q, p = ϑ(q)) is a map q ↦ q̂, and on the massless charged particle,
+  d = 2, it preserves dϑ exactly when det(∂q̂/∂q) Ω(q̂) = Ω(q).
+  `julia --startup-file=no --project=. scripts/package_projection_symplecticity.jl` measures the
+  defect of this equation relative to Ω(q), with Gauss tableaus of s stages:
+
+  | method | s | h = 0.4 | h = 0.2 | h = 0.1 | observed orders |
+  |:--|:--|:--|:--|:--|:--|
+  | `VPRKpInternal` | 1 | 6.4e-05 | 7.3e-06 | 8.7e-07 | 3.1, 3.1 |
+  | `VPRKpInternal` | 2 | 5.9e-08 | 1.6e-09 | 4.5e-11 | 5.2, 5.1 |
+  | `VPRKpLegendre` | 1 | 1.3e-05 | 1.2e-06 | 1.2e-07 | 3.5, 3.3 |
+  | `VPRKpLegendre` | 2 | 8.3e-08 | 2.1e-09 | 6.1e-11 | 5.3, 5.1 |
+
+  A symplectic map has a defect at round-off for every h. The measurement is on one problem, which
+  is enough to refute the general claim. The two-stage defects are far above the round-off of the
+  difference quotient, about 2e-13.
+- kind: defect
+- found: 2026-12-24
+
+### K72 · The section "Construction" of the SPARK manual page does not describe the VSPARK code
+
+- location: `docs/src/integrators/spark.md` `## Construction`
+- evidence: Compared with `src/spark/integrators_vspark_primary.jl`:
+  - The page has one pair (a, α) for Q and P. The code has one for each, `tableau(int).q` and
+    `tableau(int).p`.
+  - The page has r rows of ω. The code has R − P rows of ω, and P rows
+    δ Λ = 0 that the page does not name.
+  - The page says that the last row of ω selects the constraint at the solution. The code
+    multiplies the constraint at the solution by the last column, `tableau(int).ω[i, R + 1]`.
+  - The page gives the projective pair weights b̃. The code has no such weights: the update takes
+    the weights β of the projective stages.
+- kind: docs
+- found: 2026-12-24
+
+### K73 · Docstrings of `VSPARKprimary` and its internal-stage tableau state equations that the code does not solve
+
+- location: `src/spark/integrators_vspark_primary.jl`
+  `0 &= \sum \limits_{j=1}^{r} \omega_{ij} \tilde{\Phi}_{n,j} , & i &= 1, ..., r-1`
+- evidence: The docstring of `IntegratorVSPARKprimary` has r − 1 rows of ω without the constraint
+  at the solution, and one row Σᵢ d̃ᵢ Λᵢ = 0. The residual has R − P rows of ω, each with the term
+  `tableau(int).ω[i, R + 1]` times the constraint at the solution, and P rows of δ. In
+  `src/spark/tableaus_vspark_primary.jl`, the docstring of `TableauVSPARKInternalProjection` says
+  that the method satisfies the constraint on the projective stages, while its
+  `ω_λ[1, s + 1] = 1` is the only entry of ω and imposes the constraint at the solution alone; and
+  the docstring of `TableauVSPARKGLRKpInternal` says "symplectic projection" for the
+  internal-stage projection, whose docstring lists symplecticity conditions that it violates.
+- kind: docs
+- found: 2026-12-24
+
+### K74 · The docstring of `VPRK` has a wrong stage equation for the momentum
+
+- location: `src/integrators/vi/vprk_methods.jl`
+  `P_{n,i} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{a}_{ij} \, F_{n,j} - d_i \lambda`
+- evidence: The sum runs over j, not i. The term of the null vector is −(dᵢ / b̄ᵢ) λ:
+  `residual_correction!` in `src/integrators/vi/vprk_integrator.jl` divides by the weight b̄ᵢ.
+- kind: docs
+- found: 2026-12-24
+
+### K75 · The discrete action for Lobatto methods in the VPRK manual page does not give the equations below it
+
+- location: `docs/src/integrators/vprk.md` `\label{eq:vprk-action-lobatto}`
+- evidence: The variation with respect to Q_{n,i} gives F_{n,i} = −∂L/∂q, and the variation with
+  respect to V_{n,i} gives P_{n,i} the term −p_{n+1}, where the equations have F_{n,i} = ∂L/∂q
+  and, by the update, +p_{n+1}. The terms of F_{n,i} and of p_{n+1} need the opposite signs. The
+  term of μ_n also needs a factor h to give μ_n dᵢ / bᵢ in the equation of P_{n,i}.
+- kind: docs
+- found: 2026-12-24

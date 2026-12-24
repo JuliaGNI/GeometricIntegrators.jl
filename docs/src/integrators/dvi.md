@@ -166,6 +166,39 @@ problem and are not checked.
     *partitioned* method. The Gauss–Legendre tableaus satisfy both for any number
     of stages, and are the only family used with `DVRK` in practice.
 
+**As implemented.** On an `IODEProblem` or an `LODEProblem` with
+$q \in \mathbb{R}^{d}$ and $d$ even, one step of [`DVRK`](@ref) solves one
+nonlinear system. The unknowns are $(V_{n,1}, \dotsc, V_{n,s}, q_{n+1})$, in this
+order, and the size is $(s+1) d$. The functions $\vartheta$ and $f$ of the problem
+compute $P_{n,i} = \vartheta (t_{n} + c_{i} h, Q_{n,i}, V_{n,i})$ and
+$F_{n,i} = f (t_{n} + c_{i} h, Q_{n,i}, V_{n,i})$. The residual holds, in this order,
+the blocks
+```math
+\begin{aligned}
+& P_{n,i} - p_{n} - h \sum \limits_{j=1}^{s} a_{ij} \, F_{n,j} ,
+&& i = 1, \, ..., \, s , \\
+& \vartheta^{\mu} (t_{n+1}, q_{n+1}, \tilde{v}_{n+1}) - p^{\mu}_{n} - h \sum \limits_{i=1}^{s} b_{i} \, F^{\mu}_{n,i} ,
+&& \mu = 1, \, ..., \, d/2 , \\
+& q^{\mu}_{n+1} - q^{\mu}_{n} - h \sum \limits_{i=1}^{s} b_{i} \, V^{\mu}_{n,i} ,
+&& \mu = 1, \, ..., \, d/2 ,
+\end{aligned}
+```
+where each block of a stage has $d$ components, and $\tilde{v}_{n+1}$ is the
+velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve. The
+update takes $q_{n+1}$ from the solution of the system, and
+$p_{n+1} = \vartheta (t_{n+1}, q_{n+1}, \tilde{v}_{n+1})$. The sums of the stages and
+of the update take the coefficients of the tableau together with their stored
+corrections, `a` with `â` and `b` with `b̂`. The initial guess comes from the cubic
+Hermite polynomial through the solution and its vector field at $t_{n-1}$ and
+$t_{n}$: its derivative at $t_{n} + c_{i} h$ gives $V_{n,i}$, and its value at
+$t_{n+1}$ gives $q_{n+1}$. The tableau is one Runge–Kutta tableau for $q$ and $p$; it
+should be symplectic and have an invertible $A$, and the constructor warns where it
+is not. The next section gives the order. Under the five conditions above the method is
+symplectic, and `scripts/dvrk_symplecticity.jl` measures a defect at the level of its
+finite differences for the Gauss tableaus with one to three stages on
+`LotkaVolterra2dSingular`; the defect grows with $h$ where condition 1 or
+condition 4 is violated.
+
 ### Order of accuracy and the role of the gauge
 
 `DVRK(Gauss(s))` attains the full order $2s$ — but only for Lagrangians that
