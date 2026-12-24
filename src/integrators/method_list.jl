@@ -11,6 +11,7 @@ meta_methods = (
     PGLRK,
     VPRK,
     VPRKpTableau,
+    VPRKpInternal,
     VPRKpLegendre,
     DVRK,
     CGVI,
@@ -205,7 +206,6 @@ end
 export ProjectionMethod
 export ProjectedMethod
 
-# export InternalStageProjection
 export MidpointProjection
 export PostProjection
 export StandardProjection
@@ -216,7 +216,6 @@ export VariationalProjectionOnP
 export VariationalProjectionOnQ
 
 # projected VPRK methods
-export VPRKpInternal
 export VPRKpMidpoint
 export VPRKpSecondary
 export VPRKpStandard

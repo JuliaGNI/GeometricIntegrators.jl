@@ -89,22 +89,19 @@ end
     @test relative_maximum_error(sol.q, ref.q) < 8E-16
 end
 
-# disabled: VPRKpInternal throws an ArgumentError (known issue K5); InternalStageProjection has no initial_guess! method for its state layout (projection not adapted to current API)
-# @testset "$(rpad("VPRK integrators with internal projection",80))" begin
+@testset "$(rpad("VPRK integrators with internal projection",80))" begin
+    sol = integrate(iode, VPRKpInternal(VPRKGauss(1)))
+    @test relative_maximum_error(sol.q, ref.q) < 2E-6
 
-#     sol = integrate(iode, VPRKpInternal(VPRKGauss(1)))
-#     @test relative_maximum_error(sol.q, ref.q) < 2E-6
+    sol = integrate(iode, VPRKpInternal(VPRKGauss(2)))
+    @test relative_maximum_error(sol.q, ref.q) < 1E-11
 
-#     sol = integrate(iode, VPRKpInternal(VPRKGauss(2)))
-#     @test relative_maximum_error(sol.q, ref.q) < 1E-11
+    sol = integrate(iode, VPRKpInternal(VPRKGauss(3)))
+    @test relative_maximum_error(sol.q, ref.q) < 4E-12
 
-#     sol = integrate(iode, VPRKpInternal(VPRKGauss(3)))
-#     @test relative_maximum_error(sol.q, ref.q) < 4E-12
-
-#     sol = integrate(iode, VPRKpInternal(VPRKGauss(4)))
-#     @test relative_maximum_error(sol.q, ref.q) < 4E-15
-
-# end
+    sol = integrate(iode, VPRKpInternal(VPRKGauss(4)))
+    @test relative_maximum_error(sol.q, ref.q) < 4E-15
+end
 
 @testset "$(rpad("VPRK integrators with variational projection",80))" begin
 
@@ -252,26 +249,6 @@ end
 
     sol = integrate(iode, VPRKpLegendre(VPRKGauss(3)))
     @test relative_maximum_error(sol.q, ref.q) < 4E-15
-end
-
-@testset "$(rpad("VPRK integrators that are not ported",80))" begin
-    # Each wrapper throws before it reads its arguments, so every call gives the same error,
-    # and its message names the wrapper, known issue K5 and the last release that runs it.
-    for wrapper in (VPRKpInternal,)
-        name = string(nameof(wrapper))
-        for args in ((VPRKGauss(1),), (Gauss(1),), ())
-            e = try
-                wrapper(args...)
-                nothing
-            catch err
-                err
-            end
-            @test e isa ArgumentError
-            @test e isa ArgumentError && occursin(name, e.msg)
-            @test e isa ArgumentError && occursin("K5", e.msg)
-            @test e isa ArgumentError && occursin("v0.11.4", e.msg)
-        end
-    end
 end
 
 @testset "$(rpad("VPRKpSecondary is deprecated",80))" begin

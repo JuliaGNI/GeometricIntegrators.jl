@@ -66,18 +66,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-08-15
 
-### K5 · `VPRKpInternal` does not run
-
-- location: `src/integrators/vi/vprk_projected.jl`
-- evidence: `InternalStageProjection` has no `initial_guess!` method for its state layout.
-  `VPRKpInternal` is exported, but every call throws an `ArgumentError` at construction that
-  names this issue and release `v0.11.4`, before it reads its arguments. Its tests are commented
-  out in `test/projections/projections_vprk_tests.jl`, in the testset "VPRK integrators with
-  internal projection". The reference implementation is that of release `v0.11.4`, in
-  `src/integrators/vprk/`.
-- kind: defect
-- found: 2026-08-15
-
 ### K6 · `VSPARK(SPARKLobattoIIIBIIIA(2))` has a singular stage system
 
 - location: —
@@ -497,19 +485,6 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
 - kind: defect
 - found: 2026-12-06
 
-### K42 · No test calls `VPRKpInternal` with an argument that `VPRK` rejects or with a keyword argument
-
-- location: `test/projections/projections_vprk_tests.jl`
-  `rpad("VPRK integrators that are not ported"`
-- evidence: the testset "VPRK integrators that are not ported" calls the wrapper with
-  `VPRKGauss(1)`, `Gauss(1)` and no argument, the arguments that the change prescribes.
-  No test calls it with the argument `1`, which `VPRK` has no method for, or with a
-  keyword argument, so the suite does not check that such a call throws the same
-  `ArgumentError`.
-- kind: missing test
-- found: 2026-12-08, in review of the change that makes the wrapper throw; its clause on
-  the testset names these three arguments
-
 ### K44 · HPI has no `solversize` method, so its default `f_abstol` sits below its residual floor at small time steps
 
 - location: `src/integrators/hpi/hpi_common.jl:6`
@@ -915,3 +890,27 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   it integrates, and the table of `docs/src/tutorial.md` lists it.
 - kind: docs
 - found: 2026-12-23
+
+### K67 · The error message for a missing projection parameter does not name `VPRKpInternal`
+
+- location: `src/projections/common.jl`
+  `"MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or " *`
+- evidence: `VPRKpInternal(VPRK(PartitionedTableau(TableauGauss(3), TableauRadauIIA(3))))` throws the
+  `ArgumentError` of `projection_parameter`, which asks for the keyword `R∞` of
+  `SymmetricProjection`, `MidpointProjection`, `SymplecticProjection`, `VPRKpSymmetric`,
+  `VPRKpMidpoint` or `VPRKpSymplectic`. `VPRKpInternal` takes the same keyword, and neither
+  message of `projection_parameter` lists it.
+- kind: docs
+- found: 2026-12-24, the clause "a change to `projection_parameter`" that the change which makes
+  `VPRKpInternal` a method leaves out of scope
+
+### K70 · `VPRKpInternal` repeats the null-vector elimination of `VPRK`
+
+- location: `src/integrators/vi/vprk_internal.jl`
+  `function residual_correction!(b::AbstractVector{ST}, sol, params,`
+- evidence: The method does the same elimination as `residual_correction!` of
+  `src/integrators/vi/vprk_integrator.jl`, which takes a `GeometricIntegrator{<:VPRK}` and keeps
+  the multiplier in the field `μ` of its cache. A `μ` in the cache of `VPRKpInternal` and a wider
+  signature there would serve both methods.
+- kind: defect
+- found: 2026-12-24, in review of the change that makes `VPRKpInternal` a method

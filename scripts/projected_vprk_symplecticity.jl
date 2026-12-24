@@ -30,9 +30,9 @@
 # exactly (implicit function theorem + ForwardDiff), so the reported defects are
 # not polluted by finite differences.  Two independent checks tie the harness
 # down: the *unprojected* VPRK method must be canonically symplectic to round-off
-# (`vprk_canonical`), and for those schemes that GeometricIntegrators implements
-# one step must agree with the package's own integrators to round-off, for every
-# tableau the package tabulates and for both signs of R(∞)
+# (`vprk_canonical`), and for those schemes that GeometricIntegrators implements,
+# except `:internal`, one step must agree with the package's own integrators to
+# round-off, for every tableau the package tabulates and for both signs of R(∞)
 # (`report_package_comparison`).
 #
 # Correspondence with the methods of GeometricIntegrators
@@ -50,12 +50,10 @@
 #   :midpoint_gi   RU = (1, R∞)   VPRKpMidpoint   = MidpointProjection
 #   :internal      internal stages  VPRKpInternal (see below)
 #
-# `VPRKpInternal` does not run: `InternalStageProjection` is a bare struct
-# without an integrator, and its tests are commented out.  The `:internal`
-# scheme below implements the equations of the paper, so the verdict on it is
-# a statement about the *method*, not about anything the package executes.
-# The last working implementation of the package is that of release v0.11.4,
-# in `src/integrators/vprk/integrators_vprk_pinternal.jl`.
+# `VPRKpInternal` is a method of its own, not a projection of a VPRK step, in
+# `src/integrators/vi/vprk_internal.jl`.  `report_package_comparison` does not
+# compare it with the `:internal` scheme below, so the verdict on that scheme
+# is a statement about the equations as this script implements them.
 #
 # Scaling of the multiplier.  The package uses the weights RU = (½, R∞/2)
 # (`_projection_weights` in `src/projections/common.jl`), this script uses
@@ -325,7 +323,7 @@ const SCHEME_INFO = (
     (:midpoint, "--", "symplectic"),
     (:midpoint_R1, "--", "symplectic (proof's sign)"),
     (:midpoint_gi, "VPRKpMidpoint", "symplectic"),
-    (:internal, "VPRKpInternal (not functional)", "(empty section)")
+    (:internal, "VPRKpInternal", "(empty section)")
 )
 
 const ALL_SCHEMES = Tuple(info[1] for info in SCHEME_INFO)
@@ -583,12 +581,12 @@ end
 """
     report_package_comparison(prob; h)
 
-Compare one step of the schemes implemented here against one step of the
-corresponding integrator of GeometricIntegrators, for every tableau the package
-tabulates.  This is what ties the verdicts of this script to the code the package
-actually ships: agreement at round-off means the equations solved here *are* the
-package's equations, so a symplecticity defect measured here is a defect of the
-shipped method.
+Compare one step of the schemes implemented here, except `:internal`, against one
+step of the corresponding integrator of GeometricIntegrators, for every tableau
+the package tabulates.  This is what ties the verdicts of this script to the code
+the package actually ships: agreement at round-off means the equations solved here
+*are* the package's equations, so a symplecticity defect measured here is a defect
+of the shipped method.
 
 Both signs of R(∞) are covered -- GLRK1 and GLRK3 have R(∞) = -1, GLRK2 has
 R(∞) = +1 -- so the weights (RU₁, RU₂) are exercised rather than just their

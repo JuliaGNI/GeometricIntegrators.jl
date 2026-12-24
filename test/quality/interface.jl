@@ -96,6 +96,7 @@ const METHOD_INSTANCES = [
     "VPRKLobattoIIIG(2)" => VPRKLobattoIIIG(2),
     "VPRKLobattoIIIGIIIḠ(2)" => VPRKLobattoIIIGIIIḠ(2),
     "VPRKRadauIIB(2)" => VPRKRadauIIB(2),
+    "VPRKpInternal(VPRKGauss(2))" => VPRKpInternal(VPRKGauss(2)),
     "VPRKpLegendre(VPRKGauss(2))" => VPRKpLegendre(VPRKGauss(2)),
     # Galerkin variational integrators
     "CGVI(BGau4, QGau4)" => CGVI(BGau4, QGau4),

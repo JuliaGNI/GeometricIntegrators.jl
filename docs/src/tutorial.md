@@ -527,7 +527,7 @@ or projected [Variational Partitioned Runge-Kutta](@ref vprk) methods.
 | [`CTDVI`](@ref)                 | Trapezoidal Degenerate Variational Integrator                             |
 | [`DVRK`](@ref)                  | Degenerate Variational Runge-Kutta integrator                             |
 |                                 |                                                                           |
-| [`VPRKpInternal`](@ref)         | VPRK integrator with projection on internal stages (*not available*, known issue K5) |
+| [`VPRKpInternal`](@ref)         | VPRK integrator with projection on internal stages                        |
 | [`VPRKpLegendre`](@ref)         | VPRK integrator with Legendre projection                                  |
 | [`VPRKpMidpoint`](@ref)         | VPRK integrator with Midpoint projection                                  |
 | [`VPRKpSecondary`](@ref)        | VPRK integrator with projection on secondary constraint (*deprecated*, use [`GeometricIntegrators.SPARK.VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary) with an `LDAEProblem`) |

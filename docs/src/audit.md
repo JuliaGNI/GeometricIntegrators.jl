@@ -433,15 +433,11 @@ test port. They are left disabled with explanatory comments:
   are unaffected; the two equivalence checks in
   `test/integrators/vi/vprk_methods_tests.jl` stay disabled, with a comment that
   states this cause.
-* **One VPRK projection wrapper is non-functional.** `VPRKpInternal` is exported, but
-  its projection has no `initial_guess!` for its solution-step layout — the projection
-  integrators are not fully wired into the current architecture. It throws an
-  `ArgumentError` at construction. The variational projections `VPRKpVariational`,
-  `VPRKpVariationalQ` and `VPRKpVariationalP`, the
-  standard/symplectic/midpoint/symmetric projections and `VPRKpLegendre`, a method
-  of its own, work. `VPRKpInternal` is left disabled and flagged as known issue K5.
-  `VPRKpSecondary` is deprecated in favour of `VSPARKsecondary`, and every call of it
-  throws an `ArgumentError` that says so.
+* **One projected VPRK method, `VPRKpSecondary`, is deprecated** in favour of
+  `VSPARKsecondary`, and every call of it throws an `ArgumentError` that says so. The
+  variational projections `VPRKpVariational`, `VPRKpVariationalQ` and
+  `VPRKpVariationalP`, the standard/symplectic/midpoint/symmetric projections, and
+  `VPRKpInternal` and `VPRKpLegendre`, each a method of its own, work.
 
 ---
 

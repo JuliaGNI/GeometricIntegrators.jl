@@ -23,9 +23,25 @@ remain a gap.
   `GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)`, with 2 the number of stages, and
   apply it to an `LDAEProblem` whose `f` is −∇H. The replacement rejects an `LODEProblem`. The
   name `VPRKpSecondary` stays exported and documented. The unexported struct `SecondaryProjection`
-  and its constructor are removed. K5 now names only `VPRKpInternal`.
+  and its constructor are removed. K5 no longer names `VPRKpSecondary`.
 
 ### Fixes
+
+* **`VPRKpInternal` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
+  an `ArgumentError` (known issue K5). It is a method of its own, not a projection of a `VPRK`
+  step: one nonlinear system per step holds the stage velocities and one multiplier λ, which
+  perturbs every stage and the end of the step such that p = ϑ(q) holds there.
+  `VPRKpInternal(method::VPRKMethod; R∞)` builds it, and any other positional arguments go through
+  `VPRK`; a call with no argument is a `MethodError`. The projection parameter `R∞` defaults to
+  R(∞) of the tableau. A tableau with R(∞) = 0, such as that of `VPRKRadauIIA(2)`, gives a singular
+  step and no `Success` unless the keyword gives another value. On the Lotka–Volterra 2d problem of
+  `test/projections/projections_vprk_tests.jl`, the method gives the trajectories of release
+  v0.11.4 to within 32 eps at every step, and those of `TableauVSPARKInternalProjection` on the
+  `IDAEProblem` to within 64 eps, for Gauss tableaus with one to four stages and for the two-stage
+  Lobatto IIIA–IIIB, Lobatto IIIB–IIIA and Radau IIB tableaus. `VPRKpInternal(VPRKGauss(s))` has
+  the order 2s, tested for s = 1 and 2. The method is meant for a ϑ that does not depend on the
+  velocity. The unexported struct `InternalStageProjection`, which had no implementation, and its
+  constructor are removed. K5 and K42 are closed.
 
 * **`VPRKpLegendre` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
   an `ArgumentError` (known issue K5). It is a method of its own, not a projection of a `VPRK`
