@@ -18,9 +18,9 @@ by the following scheme,
 P_{n,i} &= \dfrac{\partial L}{\partial v} (Q_{n,i}, V_{n,i}) , &
 Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , &
 q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , \\
-F_{k,i} &= \dfrac{\partial L}{\partial q} (Q_{n,i}, V_{n,i}) , &
-P_{n,j} &= p_{n} + h  \sum \limits_{i=1}^{s} \bar{a}_{ij} \, F_{n,j} , &
-p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} b_{i} \, F_{n,i} .
+F_{n,i} &= \dfrac{\partial L}{\partial q} (Q_{n,i}, V_{n,i}) , &
+P_{n,i} &= p_{n} + h  \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} , &
+p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} .
 \end{aligned}
 \end{equation}
 ```
@@ -52,17 +52,18 @@ GeometricIntegrators.jl provides the following VPRK methods:
 | [`VPRKpStandard`](@ref)     | VPRK integrator with [standard projection](@ref sec:standard-projection)                             |
 | [`VPRKpSymmetric`](@ref)    | VPRK integrator with [symmetric projection](@ref sec:symmetric-projection)                           |
 | [`VPRKpMidpoint`](@ref)     | VPRK integrator with [midpoint projection](@ref sec:midpoint-projection)                             |
-| [`VPRKpVariational`](@ref)  | VPRK integrator with variational projection on P, the same method as [`VPRKpVariationalP`](@ref) (*unstable*) |
+| [`VPRKpVariational`](@ref)  | VPRK integrator with [variational projection](@ref sec:variational-projection) on P, the same method as [`VPRKpVariationalP`](@ref) (*unstable*) |
 | [`VPRKpSecondary`](@ref)    | VPRK integrator with projection on secondary constraint (*deprecated*, use [`GeometricIntegrators.SPARK.VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary) with an `LDAEProblem`) |
-| [`VPRKpInternal`](@ref)     | VPRK integrator with projection on the internal stages of the Runge-Kutta method                     |
+| [`VPRKpInternal`](@ref)     | VPRK integrator with [projection on the internal stages](@ref sec:internal-stage-projection) of the Runge-Kutta method |
+| [`VPRKpLegendre`](@ref)     | VPRK integrator with [Legendre projection](@ref sec:legendre-projection)                             |
 | [`VPRKpTableau`](@ref)      | Gauss-Legendre VPRK integrator with projection in the tableau of the Runge-Kutta method (*experimental*) |
 
 For testing purposes [`VPRKpStandard`](@ref) provides some additional constructors (*note that these methods are generally unstable*):
 
 | Integrator                  | Description                                                                                          |
 |:----------------------------|:-----------------------------------------------------------------------------------------------------|
-| [`VPRKpVariationalQ`](@ref) | VPRK integrator with variational projection on $(q_{n}, p_{n+1})$                                    |
-| [`VPRKpVariationalP`](@ref) | VPRK integrator with variational projection on $(p_{n}, q_{n+1})$                                    |
+| [`VPRKpVariationalQ`](@ref) | VPRK integrator with [variational projection](@ref sec:variational-projection) on $(q_{n}, p_{n+1})$ |
+| [`VPRKpVariationalP`](@ref) | VPRK integrator with [variational projection](@ref sec:variational-projection) on $(p_{n}, q_{n+1})$ |
 | [`VPRKpSymplectic`](@ref)   | VPRK integrator with [symplectic projection](@ref sec:symplectic-projection)                         |
 
 The variational projections, [`VPRKpVariational`](@ref), [`VPRKpVariationalP`](@ref) and [`VPRKpVariationalQ`](@ref), can be solved only where the Jacobian $\nabla \vartheta$ of the one-form is invertible.
@@ -76,7 +77,7 @@ where the constructor of each method needs to be supplied with a Runge-Kutta or 
 A named VPRK method such as `VPRKGauss(2)`, also inside a projection, builds its tableau in the time type of the problem, while `VPRK(Gauss(1))` holds a `Float64` tableau and `VPRK(Gauss(1), Float32)` a `Float32` one; a held tableau of another element type than the time type of the problem is an `ArgumentError`, as for the [Runge-Kutta methods](rk.md).
 
 
-## Discrete Action Princtiple
+## Discrete Action Principle
 
 Symplectic partitioned Runge-Kutta integrators have been shown to be variational integrators [[MarsdenWest:2001](@cite), [HairerLubichWanner:2006](@cite)].
 Here, the discrete Lagrangian \eqref{eq:vprk-discrete-lagrangian} has $s$ internal points (or stages) located at $t_{n} + h c_{i}$ with weights $b_{i}$ which are all non-zero and sum up to one.
@@ -91,7 +92,7 @@ q_{n+1} = q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} ,
 which we add to the action with the Lagrange multiplier $\lambda_{n+1}$, so that we can write
 ```math
 \begin{equation}\label{eq:vprk-action-gauss}
-\mathcal{A}_{d} = \sum \limits_{n=1}^{N-1} \bigg[ h \sum \limits_{i=1}^{s} b_{i} \, L \big( Q_{n,i}, V_{n,1} \big) + \lambda_{n+1} \cdot \bigg( q_{n+1} - q_{n} - h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} \bigg) \bigg] .
+\mathcal{A}_{d} = \sum \limits_{n=1}^{N-1} \bigg[ h \sum \limits_{i=1}^{s} b_{i} \, L \big( Q_{n,i}, V_{n,i} \big) + \lambda_{n+1} \cdot \bigg( q_{n+1} - q_{n} - h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} \bigg) \bigg] .
 \end{equation}
 ```
 Computing variations of the action leads to
@@ -147,12 +148,12 @@ p_{n+1}
 ```
 Replacing $\lambda_{n+1}$ in the second equation with its expression obtained from the first equation, we get
 ```math
-p_{n+1} = p_{n} + h \sum \limits_{i=1}^{s} v_{i} \, F_{n,i} ,
+p_{n+1} = p_{n} + h \sum \limits_{i=1}^{s} b_{i} \, F_{n,i} ,
 ```
 which states that the second symplecticity condition ($b_{i} = \bar{b}_{i}$) is automatically satisfied.
 In the same fashion, we obtain
 ```math
-P_{n,j} = p_{n} + h \sum \limits_{i=1}^{s} \bar{a}_{ij} \, F_{n,j} ,
+P_{n,i} = p_{n} + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} ,
 ```
 with
 ```math
@@ -168,6 +169,30 @@ F_{n,i} &= - \dfrac{\partial H}{\partial q} (Q_{n,i}, P_{n,i}) ,
 \end{aligned}
 ```
 to the Hamiltonian $H(q,p)$ obtained via the Legendre transform. The interested reader can find more details on this in [[HairerLubichWanner:2006](@cite)] and references therein.
+
+**As implemented.** On an `IODEProblem` or an `LODEProblem` with $q \in \mathbb{R}^{d}$, one step of [`VPRK`](@ref) solves the equations \eqref{eq:vprk}, where the functions $\vartheta$ and $f$ of the problem compute the momenta and the forces,
+```math
+P_{n,i} = \vartheta (t_{n} + \bar{c}_{i} h, Q_{n,i}, V_{n,i}) ,
+\hspace{3em}
+F_{n,i} = f (t_{n} + \bar{c}_{i} h, Q_{n,i}, V_{n,i}) ,
+```
+and $c_{i}$ and $\bar{c}_{i}$ are the nodes of the tableaus of $q$ and of $p$.
+The unknowns are the stage velocities $(V_{n,1}, \dotsc, V_{n,s})$, in this order, and the nonlinear system has the size $s d$.
+The residual has $d$ components for each stage,
+```math
+r_{i} = - ( P_{n,i} - p_{n} ) + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} ,
+\hspace{3em}
+i = 1, \dotsc, s .
+```
+A method with a null vector $(d_{1}, \dotsc, d_{s})$ solves the equations \eqref{eq:vprk-lobatto} instead, and the null vector adds no unknown: with $l = \lfloor (s+1) / 2 \rfloor$, the multiplier $\mu_{n} = ( \bar{b}_{l} / d_{l} ) \, r_{l}$ is eliminated, $r_{l}$ is replaced by $\sum_{i} d_{i} V_{n,i}$, and each other $r_{i}$ by $r_{i} - ( d_{i} / \bar{b}_{i} ) \, \mu_{n}$.
+The update is $q_{n+1} = q_{n} + h \sum_{i} b_{i} V_{n,i}$ and $p_{n+1} = p_{n} + h \sum_{i} \bar{b}_{i} F_{n,i}$.
+Here and in the paragraphs below, the sums of $V_{n,j}$ and $F_{n,j}$ in the stages and in the update take the coefficients of the tableau together with their stored corrections, `a` with `â` and `b` with `b̂`; every other sum takes the coefficients alone.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$ of the cubic Hermite polynomial through the solution and its vector field at $t_{n-1}$ and $t_{n}$ (copying the latest state and vector field where two consecutive history values are equal).
+The tableau is a pair of two tableaus with the same number of stages, or one tableau that serves for $q$ and $p$.
+The methods `VPRKLobattoIIIAIIIB`, `VPRKLobattoIIIBIIIA`, `VPRKLobattoIIIAIIIĀ` and `VPRKLobattoIIIBIIIB̄` carry a null vector, and `VPRK(tableau, d)` takes one as its second argument; the null vector needs $d_{l} \ne 0$ and weights $\bar{b}_{i} \ne 0$.
+On the pendulum, the tests of the package measure the order 4 for `VPRKGauss(2)`, 6 for `VPRKGauss(3)`, and 2 for `VPRKLobattoIIIAIIIB(2)`, `VPRKLobattoIIIF̄(2)` and `VPRKLobattoIIIG(2)`; `VPRKLobattoIIIAIIIB(3)` does not reach the order 4 there.
+Where the coefficients satisfy the two symplecticity conditions above, the step is a symplectic map of $(q_{n}, p_{n})$ with respect to the canonical form $\ext p_{i} \wedge \ext q^{i}$.
+The step does not enforce $p_{n+1} = \vartheta (q_{n+1})$, which the projections below do.
 
 
 ## Lobatto Methods
@@ -314,18 +339,19 @@ This leads to very good long-time stability and improved energy behaviour.
 While such projection methods, both standard and symmetric ones, are standard procedures for conserving energy, as well as holonomic and non-holonomic constraints, not much is known about their application to Dirac constraints. 
 Some authors consider general differential algebraic systems of index two [[HairerLubichRoche:1989](@cite), [AscherPetzold:1991](@cite), [ChanChartierMurua:2002](@cite), [ChanChartierMurua:2004](@cite), [Jay:2003](@cite), [Jay:2006](@cite)], the class to which the systems considered here belong, but a discussion of symplecticity seems to be mostly lacking from the literature, aside from some remarks on the conservation of quadratic invariants by the post-projection method of [[ChanChartierMurua:2002](@cite)].
 
-In the following, we apply several projection methods (standard, symmetric, symplectic, midpoint) to variational integrators in position-momentum form.
-As it turns out, both the standard projection and the symmetric projection are not symplectic. The symmetric projection nevertheless shows very good long-time stability, as it can be shown to be pseudo-symplectic. The symplectic projection method, as the name suggests, is indeed symplectic, although in a generalized sense. The midpoint projection method is symplectic in the usual sense but only for particular integrators.
+In the following, we apply several projection methods (standard, variational, symmetric, symplectic, midpoint, internal-stage, Legendre) to variational integrators in position-momentum form.
+As it turns out, the standard, the symmetric, the midpoint (known issue K4), the internal-stage and the Legendre projection (known issue K71) are not symplectic. The symmetric projection nevertheless shows very good long-time stability, as it can be shown to be pseudo-symplectic. The symplectic projection method of the literature, as the name suggests, is indeed symplectic, although in a generalized sense; [`VPRKpSymplectic`](@ref) is a different scheme and is not symplectic, see [its section](@ref sec:symplectic-projection).
+Each of the following sections ends with a paragraph that states the scheme that the package computes for an `IODEProblem` or an `LODEProblem`. There, $g (t, q, v, \lambda) = \nabla \vartheta (q)^{T} \lambda$ is the function `g` of the problem, with the components $g_{i} = \lambda^{k} \vartheta_{k,i}$, and a velocity argument that has no effect for $\vartheta = \vartheta (q)$ is written only where the code passes a value other than zero.
 
-The general procedure is as follows.
+The general procedure of the standard, the symmetric, the symplectic and the midpoint projection is as follows.
 We start with initial conditions $q_{n}$ on $\Delta$ (recall that for the particular Lagrangian \eqref{eq:degenerate-lagrangian} considered here, the configuration manifold $\mf{M}$ and the constraint submanifold $\Delta$ are isomorphic, so that we can use the same coordinates on $\Delta$ as we use on $\mf{M}$).
 We compute the corresponding momentum $p_{n}$ by the continuous fibre derivative \eqref{eq:fibre-derivative-general}, which yields initial conditions $(q_{n}, p_{n} = \vartheta(q_{n}))$ on $\cb{\mf{M}}$ satisfying the constraint $\phi(q_{n}, p_{n}) = 0$. This corresponds to the inclusion map \eqref{eq:dirac-inclusion}.
 Then, we may or may not perturb these initial conditions off the constraint submanifold by applying a map $(q_{n}, p_{n}) \mapsto (\bar{q}_{n}, \bar{p}_{n})$ which is either the inverse $\mathbb{P}^{-1}$ of a projection $\mathbb{P} : \cb{\mf{M}} \rightarrow i(\Delta)$ or, in the case of the [standard projection](@ref sec:standard-projection), just the identity.
 The perturbation is followed by the application of some canonically symplectic algorithm $\Psi_{h}$ on $\cb{\mf{M}}$, namely a variational integrator in position-momentum form \eqref{eq:vi-position-momentum-form} or a variational Runge-Kutta method \eqref{eq:vprk} or \eqref{eq:vprk-lobatto}, in which cases we have that $\Psi_{h} = \big( \mathbb{F}^{+} L_{d} \big) \circ \big( \mathbb{F}^{-} L_{d} \big)^{-1}$.
 In general, the result of this algorithm, $(\bar{q}_{n+1}, \bar{p}_{n+1}) = \Psi_{h} (\bar{q}_{n}, \bar{p}_{n})$, will not lie on the constraint submanifold \eqref{eq:constraint-submanifold}. Therefore we apply a projection $(\bar{q}_{n+1}, \bar{p}_{n+1}) \mapsto (q_{n+1}, p_{n+1})$ which enforces $\phi (q_{n+1}, p_{n+1}) = p_{n+1} - \vartheta(q_{n+1}) = 0$. As this final result is a point in $i(\Delta)$ it is completely characterized by the value $q_{n+1}$.
 
-![](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/omega-orthogonal-projection/omega-orthogonal-projection_light.svg)
-![](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/omega-orthogonal-projection/omega-orthogonal-projection_dark.svg)
+![Orthogonal and Ω-orthogonal gradient of the constraint function](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/omega-orthogonal-projection/omega-orthogonal-projection_light.svg)
+![Orthogonal and Ω-orthogonal gradient of the constraint function](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/omega-orthogonal-projection/omega-orthogonal-projection_dark.svg)
 
 *Gradient of the constraint function $\phi$ orthogonal and $\Omega$-orthogonal to constant surfaces of $\phi(q, p) = p - \sqrt{p_{0}^{2} - q^{2}}$ for $p_{0} \in \{ 1, 2, 3 \}$.*
 
@@ -412,7 +438,7 @@ p_{n+1} &= D_{2} L_{d} (q_{n}, q_{n+1}) - h \, \phi_{q}^{T} (q_{n+1}, p_{n+1}) \
 \end{aligned}
 ```
 The signs in front of the projections have been chosen in correspondence with the signs of the discrete forces in [MarsdenWest:2001](@cite), Chapter 3.
-With these projections we obtain all of the algorithms introduced in the following sections, except for the midpoint projection, in a similar fashion to the definition of the position-momentum form of the variational integrator \eqref{eq:vi-position-momentum-form}, as a map $\Delta \rightarrow \Delta$ which can formally be written as
+With these projections we obtain the algorithms of the standard, the symmetric and the symplectic projection, in a similar fashion to the definition of the position-momentum form of the variational integrator \eqref{eq:vi-position-momentum-form}, as a map $\Delta \rightarrow \Delta$ which can formally be written as
 ```math
 \begin{equation}\label{eq:projection-composition-map}
 \Phi_{h} = \big( \pi_{\Delta} \circ \mathbb{P}^{+} \circ \mathbb{F}^{+} L_{d} \big) \circ \big( \pi_{\Delta} \circ \mathbb{P}^{-} \circ \mathbb{F}^{-} L_{d} \big)^{-1} .
@@ -462,7 +488,7 @@ Similarly, for the symplectic projection, the three steps, namely perturbation, 
 For the symmetric projection and the midpoint projection, however, this is not the case. 
 There, we used the same Lagrange multiplier $\lambda_{n+1/2}$ in both the perturbation and the projection, so that the whole system has to be solved at once, which is more costly.
 This also implies that for the projection methods where $\lambda_{n}^{-}$ and $\lambda_{n+1}^{+}$ are the same (possibly up to a sign due to $R(\infty)$), strictly speaking we cannot write the projected algorithm in terms of a composition of two steps as we did in \eqref{eq:projection-composition-map}. Instead the whole algorithm has to be treated as one nonlinear map.
-The idea of the construction of the methods is still the same, though. Only the [midpoint projection](@ref sec:midpoint-projection) needs special treatment. There, the operator $\mathbb{P}_{\lambda}$ is defined in a slightly more complicated way than in \eqref{eq:projector}, using different arguments in the projection step, which does not quite fit the general framework outlined here.
+The idea of the construction of the methods is still the same, though. Of the four projections in the table above, only the [midpoint projection](@ref sec:midpoint-projection) needs special treatment. There, the operator $\mathbb{P}_{\lambda}$ is defined in a slightly more complicated way than in \eqref{eq:projector}, using different arguments in the projection step, which does not quite fit the general framework outlined here.
 
 
 ### [Standard Projection](@id sec:standard-projection)
@@ -488,6 +514,79 @@ enforcing the constraint
 0 = \phi (z_{n+1}) .
 ```
 This projection method, combined with the variational integrator in position-momentum form \eqref{eq:vi-position-momentum-form}, is not symmetric, and therefore not reversible. Moreover, it exhibits a drift of the energy, as has been observed before, e.g., for holonomic constraints [[Hairer:2000](@cite), [Hairer:2001](@cite), [HairerLubichWanner:2006](@cite)].
+
+**As implemented.** [`VPRKpStandard`](@ref) solves two nonlinear systems per step.
+The first is the system of the [`VPRK`](@ref) step, of size $s d$, which takes $(q_{n}, p_{n})$ to $(\bar{q}_{n+1}, \bar{p}_{n+1})$.
+The second has the unknowns $(q_{n+1}, \lambda_{n+1})$, in this order, and the size $2 d$; its residual is
+```math
+\begin{aligned}
+r_{1} &= q_{n+1} - \bar{q}_{n+1} - h \, \lambda_{n+1} , \\
+r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, g (t_{n+1}, q_{n+1}, \lambda_{n+1}) .
+\end{aligned}
+```
+In the notation of the source, the weights of the perturbation before the step and of the projection after it are `RU = RG = [0, 1]`.
+The update is $q_{n+1} = \bar{q}_{n+1} + h \lambda_{n+1}$ and $p_{n+1} = \bar{p}_{n+1} + h \, g (t_{n+1}, q_{n+1}, \lambda_{n+1})$.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+The tableau needs only what `VPRK` needs, and the method does not use $R(\infty)$.
+The tests of the package measure no order of the method on an `IODEProblem`.
+The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 4.2 and 4.3 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+The Lotka-Volterra models do not show the defect (known issue K4).
+
+
+### [Variational Projection](@id sec:variational-projection)
+
+The correction $h \, \Omega^{-1} \nabla \phi^{T} \lambda = h \, ( \lambda, \nabla \vartheta (q)^{T} \lambda )$ of the standard projection changes $q$ and $p$ at the same end of the step.
+The variational projections apply one of its two components after the step, and the other one, with the same multiplier, before the next step.
+The projection on $(p_{n}, q_{n+1})$ perturbs the momentum and projects the position,
+```math
+\begin{equation}\label{eq:variational-projection-p}
+\begin{aligned}
+\bar{z}_{n} &= \big( q_{n}, \, p_{n} + h \, \nabla \vartheta (q_{n})^{T} \lambda_{n} \big) , &
+\bar{z}_{n+1} &= \Psi_{h} (\bar{z}_{n}) , \\
+q_{n+1} &= \bar{q}_{n+1} + h \, \lambda_{n+1} , &
+p_{n+1} &= \bar{p}_{n+1} ,
+\end{aligned}
+\end{equation}
+```
+and the projection on $(q_{n}, p_{n+1})$ perturbs the position and projects the momentum,
+```math
+\begin{equation}\label{eq:variational-projection-q}
+\begin{aligned}
+\bar{z}_{n} &= \big( q_{n} + h \, \lambda_{n} , \, p_{n} \big) , &
+\bar{z}_{n+1} &= \Psi_{h} (\bar{z}_{n}) , \\
+q_{n+1} &= \bar{q}_{n+1} , &
+p_{n+1} &= \bar{p}_{n+1} + h \, \nabla \vartheta (q_{n+1})^{T} \lambda_{n+1} .
+\end{aligned}
+\end{equation}
+```
+In both, $\lambda_{n+1}$ is determined by the constraint
+```math
+0 = \phi (z_{n+1}) .
+```
+
+**As implemented.** [`VPRKpVariationalP`](@ref) computes the scheme \eqref{eq:variational-projection-p}, [`VPRKpVariational`](@ref) is the same method, and [`VPRKpVariationalQ`](@ref) computes the scheme \eqref{eq:variational-projection-q}.
+In the notation of the source, the weights of the perturbation and of the projection are `RU = [0, 1]` and `RG = [1, 0]` on P, and `RU = [1, 0]` and `RG = [0, 1]` on Q.
+Each step starts from $(q_{n}, p_{n})$, adds the perturbation that the step before has stored, which is zero in the first step of a run, and solves the system of the `VPRK` step, of size $s d$, for $(\bar{q}_{n+1}, \bar{p}_{n+1})$.
+A second system has the unknowns $(q_{n+1}, \lambda_{n+1})$, in this order, and the size $2 d$.
+Its residual is, on P,
+```math
+\begin{aligned}
+r_{1} &= q_{n+1} - \bar{q}_{n+1} - h \, \lambda_{n+1} , &
+r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} ,
+\end{aligned}
+```
+and, on Q,
+```math
+\begin{aligned}
+r_{1} &= q_{n+1} - \bar{q}_{n+1} , &
+r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, g (t_{n+1}, q_{n+1}, \lambda_{n+1}) .
+\end{aligned}
+```
+The update is the last line of the respective scheme, and the step stores $g (t_{n+1}, q_{n+1}, \lambda_{n+1})$ on P and $\lambda_{n+1}$ on Q, which the next step multiplies by $h$ and adds.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+The tableau needs only what `VPRK` needs, and the methods do not use $R(\infty)$; the problem needs an invertible $\nabla \vartheta$ (known issue K57).
+The tests of the package measure no order of the methods, and they state that a mode grows by a factor of about 2 per step on the Lotka-Volterra model.
+No symplecticity verdict is measured: the step takes the multiplier of the step before, so that one step is no map of $q_{n}$ alone, and the Lotka-Volterra models cannot test the symplecticity of a projection (known issue K4).
 
 
 ### [Symmetric Projection](@id sec:symmetric-projection)
@@ -536,24 +635,54 @@ Unfortunately, the method is not symplectic but instead satisfies the relation
 \begin{multline}\label{eq:symmetric-projection-symplecticity-condition}
    \dfrac{1}{2} \bar{\Omega}_{ij} (q_{n}) \, \big( \ext q_{n}^{i} \wedge \ext q_{n}^{j}
  - h^{2} \, \ext \lambda_{n+1/2}^{i} \wedge \ext \lambda_{n+1/2}^{j} \big)
- - h^{2} \lambda_{n+1/2}^{k} \vartheta_{k,ij} (q_{n}) \, \ext q_{n}^{i} \wedge \ext \lambda_{n+1/2}^{j} = \\
+ + h^{2} \lambda_{n+1/2}^{k} \vartheta_{k,ij} (q_{n}) \, \ext q_{n}^{i} \wedge \ext \lambda_{n+1/2}^{j} = \\
  = \dfrac{1}{2} \bar{\Omega}_{ij} (q_{n+1}) \, \big( \ext q_{n+1}^{i} \wedge \ext q_{n+1}^{j}
  - h^{2} \, \ext \lambda_{n+1/2}^{i} \wedge \ext \lambda_{n+1/2}^{j} \big)
- - h^{2} \lambda_{n+1/2}^{k} \vartheta_{k,ij} (q_{n+1}) \, \ext q_{n+1}^{i} \wedge \ext \lambda_{n+1/2}^{j} .
+ + h^{2} \lambda_{n+1/2}^{k} \vartheta_{k,ij} (q_{n+1}) \, \ext q_{n+1}^{i} \wedge \ext \lambda_{n+1/2}^{j} .
 \end{multline}
 ```
 
 For certain systems, this method can even be shown to be symplectic. In general, though, it is not symplectic. Nevertheless, it tends to perform very well in long-time simulations.
 
+**As implemented.** [`VPRKpSymmetric`](@ref) solves the perturbation, the [`VPRK`](@ref) step and the projection as one nonlinear system.
+The unknowns are $(V_{n,1}, \dotsc, V_{n,s}, \hat{q}, \lambda)$, in this order, where $\hat{q}$ stands for $q_{n+1}$, and the size is $(s+2) d$.
+With the velocity $\hat{v} = ( \hat{q} - q_{n} ) / h$ and the parameter $R_{\infty}$, the step is
+```math
+\begin{aligned}
+\bar{q}_{n} &= q_{n} + \tfrac{h}{2} \, \lambda , &
+\bar{p}_{n} &= p_{n} + \tfrac{h}{2} \, g (t_{n}, q_{n}, \hat{v}, \lambda) , \\
+\bar{q}_{n+1} &= \bar{q}_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , &
+\bar{p}_{n+1} &= \bar{p}_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} , \\
+q_{n+1} &= \bar{q}_{n+1} + h \, \tfrac{R_{\infty}}{2} \, \lambda , &
+p_{n+1} &= \bar{p}_{n+1} + h \, \tfrac{R_{\infty}}{2} \, g (t_{n+1}, \hat{q}, \hat{v}, \lambda) .
+\end{aligned}
+```
+The weights are thus `RU = RG = [1/2, R∞/2]` where the equations \eqref{eq:symmetric-projection-pre} and \eqref{eq:symmetric_projection_post} have $1$ and $R(\infty)$, so that $\lambda = 2 \lambda_{n+1/2}$ and the map $q_{n} \mapsto q_{n+1}$ is the same.
+The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q}_{n}, \bar{p}_{n})$ in place of $(q_{n}, p_{n})$ and with its elimination for a null vector, then
+```math
+\begin{aligned}
+r_{s+1} &= \hat{q} - q_{n+1} , &
+r_{s+2} &= \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1} ,
+\end{aligned}
+```
+where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
+The update evaluates the equations of the step at the solution of the system.
+By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `parent_initialguess`), that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial (controlled by `initialguess`), and that of $\lambda$ is zero.
+The tableau must give a parameter $R_{\infty}$, as described at the end of the *Geometric Aside*, or the keyword `R∞` sets it.
+The tests of the package measure no order of the method on an `IODEProblem`.
+The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 5.0 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+The Lotka-Volterra models do not show the defect (known issue K4).
+
 
 ### [Symplectic Projection](@id sec:symplectic-projection)
 
-![](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/post-projection/post-projection_light.svg)
-![](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/post-projection/post-projection_dark.svg)
+![Illustration of the post projection method](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/post-projection/post-projection_light.svg)
+![Illustration of the post projection method](https://juliagni.github.io/GeometricFigures.jl/figures/integrators/post-projection/post-projection_dark.svg)
 
 *Illustration of the post projection method. Starting on the constraint submanifold $\Delta$, the numerical integrator $\Psi_{h}$ moves the solution away from $\Delta$ in the first step. After each step, the solution is projected back onto $\Delta$, but the perturbation at the beginning of each consecutive step is exactly the inverse of the previous projection, so that, practically speaking, the solution is projected back onto $\Delta$ only for output purposes.*
 
-In the symplectic projection, we modify the perturbation \eqref{eq:symmetric-projection-pre} to use the Lagrange multiplier at the previous time step, $\lambda_{n}$, instead of $\lambda_{n+1}$.
+In the symplectic projection, we modify the perturbation \eqref{eq:symmetric-projection-pre} to use the Lagrange multiplier at the previous time step, $\lambda_{n}$, instead of $\lambda_{n+1/2}$.
+This is the scheme of the literature; [`VPRKpSymplectic`](@ref) does not compute it, as the end of this section states.
 As before, we assum the initial condition $z_{n}$ satisfies the constraint,
 ```math
 \begin{equation}\label{eq:symplectic-projection-pre-constraint}
@@ -587,10 +716,10 @@ The symplecticity condition \eqref{eq:symmetric-projection-symplecticity-conditi
 \begin{multline}\label{eq:symplectic_projection_symplecticity_condition}
    \dfrac{1}{2} \bar{\Omega}_{ij} (q_{n}) \, \big( \ext q_{n}^{i} \wedge \ext q_{n}^{j}
  - h^{2} \, \ext \lambda_{n}^{i} \wedge \ext \lambda_{n}^{j} \big)
- - h^{2} \lambda_{n}^{k} \vartheta_{k,ij} (q_{n}) \, \ext q_{n}^{i} \wedge \ext \lambda_{n}^{j} = \\
+ + h^{2} \lambda_{n}^{k} \vartheta_{k,ij} (q_{n}) \, \ext q_{n}^{i} \wedge \ext \lambda_{n}^{j} = \\
  = \dfrac{1}{2} \bar{\Omega}_{ij} (q_{n+1}) \, \big( \ext q_{n+1}^{i} \wedge \ext q_{n+1}^{j}
  - h^{2} \, \ext \lambda_{n+1}^{i} \wedge \ext \lambda_{n+1}^{j} \big) \\
- - h^{2} \lambda_{n+1/2}^{k} \vartheta_{k,ij} (q_{n+1}) \, \ext q_{n+1}^{i} \wedge \ext \lambda_{n+1}^{j} ,
+ + h^{2} \lambda_{n+1}^{k} \vartheta_{k,ij} (q_{n+1}) \, \ext q_{n+1}^{i} \wedge \ext \lambda_{n+1}^{j} ,
 \end{multline}
 ```
 implying the conservation of a modified symplectic form $\omega_{\lambda}$ defined on an extended phasespace $\mf{M} \times \mathbb{R}^{d}$ with coordinates $(q, \lambda)$ by
@@ -599,15 +728,15 @@ implying the conservation of a modified symplectic form $\omega_{\lambda}$ defin
 \omega_{\lambda}
  = \dfrac{1}{2} \bar{\Omega}_{ij} (q) \, \ext q^{i} \wedge \ext q^{j}
  - \dfrac{h^{2}}{2} \bar{\Omega}_{ij} (q) \, \ext \lambda^{i} \wedge \ext \lambda^{j}
- - h^{2} \lambda^{k} \vartheta_{k,ij} (q) \, \ext q^{i} \wedge \ext \lambda^{j} ,
+ + h^{2} \lambda^{k} \vartheta_{k,ij} (q) \, \ext q^{i} \wedge \ext \lambda^{j} ,
 \end{equation}
 ```
 with matrix representation
 ```math
 \Omega_{\lambda} =
 \begin{pmatrix}
-\bar{\Omega} & - h^{2} \lambda \cdot \vartheta_{qq} \\
-h^{2} \lambda \cdot \vartheta_{qq} & - h^{2} \bar{\Omega} \\
+\bar{\Omega} & h^{2} \lambda \cdot \vartheta_{qq} \\
+- h^{2} \lambda \cdot \vartheta_{qq} & - h^{2} \bar{\Omega} \\
 \end{pmatrix} .
 ```
 This corresponds to a modified one-form $\vartheta_{\lambda}$, such that $\omega_{\lambda} = \ext \vartheta_{\lambda}$, given by
@@ -635,10 +764,27 @@ In other words, applying $n$ times the algorithm $\Phi_{h}$ to a point $(q_{0}, 
 
 Potentially, this might degrade the performance of the algorithm. If the accumulated global error drives the solution too far away from the constraint submanifold, the projection step might not have a solution anymore. Interestingly, however, post-projected Gauss-Legendre Runge-Kutta methods retain their optimal order of $2s$ [[ChanChartierMurua:2002](@cite)]. Moreover, for methods with an odd number of stages, the global error of the unprojected solution is $\mathcal{O}(h^{s+1})$, compared to $\mathcal{O}(h^{s})$ for methods with an even number of stages. In practice this seems to be at least part of the reason of the good long-time stability of these methods.
 
+**As implemented.** [`VPRKpSymplectic`](@ref) applies no perturbation before the step: the weights are `RU = RG = [0, R∞]`, where the scheme above has $1$ and $R(\infty)$.
+It is the [standard projection](@ref sec:standard-projection) with a rescaled multiplier.
+Its first system is that of the [`VPRK`](@ref) step from $(q_{n}, p_{n})$ to $(\bar{q}_{n+1}, \bar{p}_{n+1})$, of size $s d$; its second has the unknowns $(q_{n+1}, \lambda_{n+1})$, in this order, the size $2 d$ and the residual
+```math
+\begin{aligned}
+r_{1} &= q_{n+1} - \bar{q}_{n+1} - h \, R_{\infty} \, \lambda_{n+1} , \\
+r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, R_{\infty} \, g (t_{n+1}, q_{n+1}, \lambda_{n+1}) .
+\end{aligned}
+```
+The update is $q_{n+1} = \bar{q}_{n+1} + h R_{\infty} \lambda_{n+1}$ and $p_{n+1} = \bar{p}_{n+1} + h R_{\infty} \, g (t_{n+1}, q_{n+1}, \lambda_{n+1})$.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+Since $g$ is linear in the multiplier, $R_{\infty} \lambda_{n+1}$ is the multiplier of [`VPRKpStandard`](@ref), and the two methods are the same map (known issue K4).
+The tableau must give a parameter $R_{\infty} \ne 0$, or the keyword `R∞` sets it.
+The tests of the package measure no order of the method on an `IODEProblem`.
+The method is not symplectic: it does not preserve $\ext \vartheta$ and has the defect of `VPRKpStandard` (`scripts/package_projection_symplecticity.jl`).
+The conservation of $\omega_{\lambda}$ belongs to the scheme with the perturbation \eqref{eq:symplectic-projection-pre} and says nothing about `VPRKpSymplectic`.
+
 
 ### [Midpoint Projection](@id sec:midpoint-projection)
 
-For certain variational Runge-Kutta methods, we can also modify the symmetric projection in a different way in order to obtain a symplectic projection, namely by evaluating the projection at the midpoint
+We can also modify the symmetric projection in a different way, namely by evaluating the projection at the midpoint
 ```math
 \begin{aligned}
 \bar{z}_{n+1/2} &= (\bar{q}_{n+1/2}, \bar{p}_{n+1/2}) , &
@@ -662,12 +808,12 @@ For the perturbation of the initial condition,
 the gradient of the constraint is evaluated at the midpoint $\bar{z}_{n+1/2}$.
 A one step method is applied,
 ```math
-\bar{z}_{n+1} = \Psi_{h} (z_{\bar{z}}) ,
+\bar{z}_{n+1} = \Psi_{h} (\bar{z}_{n}) ,
 ```
 and the result is projected, again evaluating the gradient of $\phi$ at the midpoint $\bar{z}_{n+1/2}$,
 ```math
 \begin{equation}\label{eq:midpoint_projection_post}
-z_{n+1} = \bar{z}_{n+1} + h \, R(\infty) \, \Omega^{-1} \nabla \phi^{T} (z_{n+1/2}) \lambda_{n+1/2} ,
+z_{n+1} = \bar{z}_{n+1} + h \, R(\infty) \, \Omega^{-1} \nabla \phi^{T} (\bar{z}_{n+1/2}) \lambda_{n+1/2} ,
 \end{equation}
 ```
 in order to force the solution to satisfy the constraint,
@@ -676,11 +822,143 @@ in order to force the solution to satisfy the constraint,
 0 = \phi (z_{n+1}) .
 \end{equation}
 ```
-For certain systems, this method can be shown to be symplectic with respect to the original noncanonical symplectic form on $\mf{M}$ if the integrator $\Psi_{h}$ is a symmetric, symplectic Runge-Kutta method with an odd number of stages $s$, for which the central stage with index $(s+1)/2$ corresponds to $z_{n+1/2}$.
-This is obviously the case for the implicit midpoint rule, that is the Gauss-Legendre Runge-Kutta method with $s=1$, but unfortunately not for higher-order Gauss-Legendre or for Gauss-Lobatto methods.
-However, following [OevelSofroniou:1997](@cite) and [ZhaoWei:2014](@cite), higher-order methods similar to Gauss-Legendre methods but satisfying the requested property can be obtained. See for example the method with three stages, implemented as [`SRK3`](@ref).
+The construction aims at a map that is symplectic with respect to the original noncanonical symplectic form on $\mf{M}$ if the integrator $\Psi_{h}$ is a symmetric, symplectic Runge-Kutta method with an odd number of stages $s$, for which the central stage with index $m = (s+1)/2$ corresponds to $\bar{z}_{n+1/2}$.
+The method is nevertheless not symplectic (known issue K4), because two hypotheses of the proof exclude each other.
+The proof needs $R(\infty) = +1$, while a central stage at the midpoint means $a_{mj} = b_{j} / 2$ for all $j$, hence $b^{T} A^{-1} e = 2$ and $R(\infty) = 1 - b^{T} A^{-1} e = -1$.
+With $R(\infty) = -1$, the method is solvable, and its symplecticity defect in one step is $\mathcal{O} (h^{3})$; with the factor $+1$ in its place, the multiplier drops out of the relation between the central stage and the endpoints, leaving the step singular (underdetermined for affine $\vartheta$, and in general unsolvable for nonlinear $\vartheta$).
+For a tableau without a stage at the midpoint, the equations are solvable, and the method is not symplectic either.
+The implicit midpoint rule, that is the Gauss-Legendre Runge-Kutta method with $s=1$, has a stage at the midpoint, but the higher-order Gauss-Legendre and the Gauss-Lobatto methods have none.
+Following [OevelSofroniou:1997](@cite) and [ZhaoWei:2014](@cite), higher-order methods similar to Gauss-Legendre methods but with a stage at the midpoint can be obtained. The method with three stages, implemented as [`SRK3`](@ref), is an example. It has $R(\infty) = -1$, too, so that its midpoint projection is not symplectic.
+
+**As implemented.** [`VPRKpMidpoint`](@ref) solves the same system as [`VPRKpSymmetric`](@ref), but for the evaluation of $g$.
+The unknowns are $(V_{n,1}, \dotsc, V_{n,s}, \hat{q}, \lambda)$, in this order, where $\hat{q}$ stands for $q_{n+1}$, and the size is $(s+2) d$.
+With $\hat{v} = ( \hat{q} - q_{n} ) / h$ and the parameter $R_{\infty}$, the step evaluates $g$ once,
+```math
+G = g \big( t_{n} + \tfrac{h}{2} , \, \tfrac{1}{2} ( q_{n} + \hat{q} ) , \, \hat{v} , \, \lambda \big) ,
+```
+and computes
+```math
+\begin{aligned}
+\bar{q}_{n} &= q_{n} + \tfrac{h}{2} \, \lambda , &
+\bar{p}_{n} &= p_{n} + \tfrac{h}{2} \, G , \\
+\bar{q}_{n+1} &= \bar{q}_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , &
+\bar{p}_{n+1} &= \bar{p}_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} , \\
+q_{n+1} &= \bar{q}_{n+1} + h \, \tfrac{R_{\infty}}{2} \, \lambda , &
+p_{n+1} &= \bar{p}_{n+1} + h \, \tfrac{R_{\infty}}{2} \, G .
+\end{aligned}
+```
+The weights are `RU = RG = [1/2, R∞/2]` where the equations \eqref{eq:midpoint_projection_pre} and \eqref{eq:midpoint_projection_post} have $1$ and $R(\infty)$, so that $\lambda = 2 \lambda_{n+1/2}$.
+The point of evaluation is the midpoint of $q_{n}$ and $q_{n+1}$, not the midpoint $\bar{q}_{n+1/2}$ of the perturbed points $\bar{q}_{n}$ and $\bar{q}_{n+1}$; the two agree where $R_{\infty} = 1$.
+The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q}_{n}, \bar{p}_{n})$ in place of $(q_{n}, p_{n})$ and with its elimination for a null vector, then $r_{s+1} = \hat{q} - q_{n+1}$ and $r_{s+2} = \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1}$, where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
+The update evaluates the equations of the step at the solution of the system.
+By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `parent_initialguess`), that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial (controlled by `initialguess`), and that of $\lambda$ is zero.
+The tableau must give a parameter $R_{\infty}$, as for the symmetric projection, or the keyword `R∞` sets it.
+The tests of the package measure no order of the method on an `IODEProblem`.
+The method is not symplectic (known issue K4): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
 
 
 ### [Internal Stage Projection](@id sec:internal-stage-projection)
 
-**TODO**
+The internal-stage projection perturbs the internal stages of the Runge-Kutta method instead of the initial condition of the step.
+One multiplier $\lambda_{n}$ per step moves every stage,
+```math
+\begin{equation}\label{eq:internal-stage-projection-stages}
+\begin{aligned}
+Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} + h \, \lambda_{n} , &
+P_{n,i} &= p_{n} + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} + h \, G_{n} , \\
+P_{n,i} &= \vartheta (Q_{n,i}) , &
+G_{n} &= \sum \limits_{i=1}^{s} b_{i} \, \nabla \vartheta (Q_{n,i})^{T} \lambda_{n} ,
+\end{aligned}
+\end{equation}
+```
+and the end of the step,
+```math
+\begin{equation}\label{eq:internal-stage-projection-update}
+\begin{aligned}
+q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} + h \, \big( 1 + R(\infty) \big) \, \lambda_{n} , \\
+p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} + h \, \big( 1 + R(\infty) \big) \, G_{n} ,
+\end{aligned}
+\end{equation}
+```
+and is determined by the constraint
+```math
+0 = \phi (z_{n+1}) .
+```
+In $q$, this is the symmetric projection: a perturbation $h \lambda_{n}$ before the step and a projection $h R(\infty) \lambda_{n}$ after it.
+In $p$, both corrections take the gradient $\nabla \vartheta$ as an average over the stages, not at $q_{n}$ and $q_{n+1}$.
+
+**As implemented.** [`VPRKpInternal`](@ref) is a method of its own and computes the scheme \eqref{eq:internal-stage-projection-stages}, \eqref{eq:internal-stage-projection-update} in one nonlinear system.
+The unknowns are $(V_{n,1}, \dotsc, V_{n,s}, \lambda_{n})$, in this order, and the size is $(s+1) d$.
+At the stages, $\vartheta$, $f$ and $g$ take the arguments $(t_{n} + c_{i} h, Q_{n,i}, V_{n,i})$, with the nodes $c_{i}$ of the tableau of $q$ also for $P_{n,i}$ and $F_{n,i}$, and
+```math
+G_{n} = \sum \limits_{i=1}^{s} b_{i} \, g (t_{n} + c_{i} h, Q_{n,i}, V_{n,i}, \lambda_{n}) .
+```
+The residual is
+```math
+\begin{aligned}
+r_{i} &= - \big( \vartheta (t_{n} + c_{i} h, Q_{n,i}, V_{n,i}) - p_{n} \big) + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} + h \, G_{n} , \hspace{3em} i = 1, \dotsc, s , \\
+r_{s+1} &= - \big( \vartheta (t_{n+1}, q_{n+1}, \tilde{v}_{n+1}) - p_{n} \big) + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} + h \, ( 1 + R_{\infty} ) \, G_{n} ,
+\end{aligned}
+```
+where $\tilde{v}_{n+1}$ is the velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve.
+A null vector acts on $r_{1}, \dotsc, r_{s}$ as for [`VPRK`](@ref).
+The update is \eqref{eq:internal-stage-projection-update} with $R_{\infty}$ in place of $R(\infty)$.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$, and $\tilde{v}_{n+1}$ the derivative at $t_{n+1}$, of the Hermite polynomial of `VPRK`; the initial guess of $\lambda_{n}$ is zero.
+The tableau must give a finite parameter $R(\infty)$ that agrees for $q$ and $p$, or the keyword `R∞` sets $R_{\infty}$; a tableau with $R(\infty) = 0$, such as `VPRKRadauIIA`, gives a singular step unless `R∞` is set to another value.
+The tests of the package measure the order $2s$ of `VPRKpInternal(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
+The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+
+
+### [Legendre Projection](@id sec:legendre-projection)
+
+The Legendre projection uses no multiplier.
+It keeps the stages of the Runge-Kutta method,
+```math
+\begin{equation}\label{eq:legendre-projection-stages}
+\begin{aligned}
+Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , &
+P_{n,i} &= p_{n} + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} ,
+\end{aligned}
+\end{equation}
+```
+but does not impose the constraint $P_{n,i} = \vartheta (Q_{n,i})$ at each stage.
+Instead, the first $s-1$ moments of the constraint vanish,
+```math
+\begin{equation}\label{eq:legendre-projection-moments}
+0 = \sum \limits_{j=1}^{s} \bar{b}_{j} \, \bar{c}_{j}^{\, i-1} \, \big( \vartheta (Q_{n,j}) - P_{n,j} \big) ,
+\hspace{3em}
+i = 1, \dotsc, s-1 ,
+\end{equation}
+```
+which is the same as orthogonality, in the quadrature of the tableau of $p$, to the Legendre polynomials of degree $0, \dotsc, s-2$.
+The constraint at the end of the step takes the place of the last moment,
+```math
+\begin{equation}\label{eq:legendre-projection-update}
+\begin{aligned}
+q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , &
+p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} , &
+0 &= \phi (z_{n+1}) .
+\end{aligned}
+\end{equation}
+```
+
+**As implemented.** [`VPRKpLegendre`](@ref) is a method of its own and computes the scheme \eqref{eq:legendre-projection-stages}, \eqref{eq:legendre-projection-moments}, \eqref{eq:legendre-projection-update} in one nonlinear system.
+The unknowns are $(Y_{n,1}, Z_{n,1}, V_{n,1}, \dotsc, Y_{n,s}, Z_{n,s}, V_{n,s}, \hat{q}, \hat{p})$, in this order, where $\hat{q}$ and $\hat{p}$ stand for $q_{n+1}$ and $p_{n+1}$, and the size is $(3s+2) d$.
+The stages are $Q_{n,i} = q_{n} + h Y_{n,i}$ and $P_{n,i} = p_{n} + h Z_{n,i}$, with $\Phi_{n,i} = \vartheta (t_{n} + c_{i} h, Q_{n,i}, V_{n,i})$ and $F_{n,i} = f (t_{n} + c_{i} h, Q_{n,i}, V_{n,i})$, where $c_{i}$ are the nodes of the tableau of $q$.
+The residual holds, in this order, the blocks
+```math
+\begin{aligned}
+& Y_{n,i} - \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , && i = 1, \dotsc, s , \\
+& Z_{n,i} - \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} , && i = 1, \dotsc, s , \\
+& \sum \limits_{j=1}^{s} \bar{b}_{j} \, \bar{c}_{j}^{\, i-1} \, \big( \Phi_{n,j} - P_{n,j} \big) , && i = 1, \dotsc, s-1 , \\
+& \vartheta (t_{n+1}, \hat{q}, \tilde{v}_{n+1}) - \hat{p} , \\
+& q_{n} - \hat{q} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , \\
+& p_{n} - \hat{p} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} ,
+\end{aligned}
+```
+where $\tilde{v}_{n+1}$ is the velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve.
+The update computes $q_{n+1}$ and $p_{n+1}$ from the two sums of \eqref{eq:legendre-projection-update}, not from $\hat{q}$ and $\hat{p}$.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess comes from the Hermite polynomial of [`VPRK`](@ref): its values $\tilde{Q}_{i}$, $\tilde{P}_{i}$ and its derivative $V_{n,i}$ at $t_{n} + c_{i} h$ give $Y_{n,i} = ( \tilde{Q}_{i} - q_{n} ) / h$ and $Z_{n,i} = ( \tilde{P}_{i} - p_{n} ) / h$, and its values at $t_{n+1}$ give $\hat{q}$ and $\hat{p}$.
+The tableau needs only what `VPRK` needs; the method uses no $R(\infty)$ and ignores a null vector.
+The tests of the package measure the order $2s$ of `VPRKpLegendre(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
+The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 3.3 and 3.5 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
