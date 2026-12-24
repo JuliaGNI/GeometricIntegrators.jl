@@ -50,12 +50,10 @@
 #   :midpoint_gi   RU = (1, R∞)   VPRKpMidpoint   = MidpointProjection
 #   :internal      internal stages  VPRKpInternal (see below)
 #
-# `VPRKpInternal` does not run: `InternalStageProjection` is a bare struct
-# without an integrator, and its tests are commented out.  The `:internal`
-# scheme below implements the equations of the paper, so the verdict on it is
-# a statement about the *method*, not about anything the package executes.
-# The last working implementation of the package is that of release v0.11.4,
-# in `src/integrators/vprk/integrators_vprk_pinternal.jl`.
+# `VPRKpInternal` is a method of its own, not a projection of a VPRK step, in
+# `src/integrators/vi/vprk_internal.jl`.  `report_package_comparison` does not
+# compare it with the `:internal` scheme below, so the verdict on that scheme
+# is a statement about the equations as this script implements them.
 #
 # Scaling of the multiplier.  The package uses the weights RU = (½, R∞/2)
 # (`_projection_weights` in `src/projections/common.jl`), this script uses
@@ -325,7 +323,7 @@ const SCHEME_INFO = (
     (:midpoint, "--", "symplectic"),
     (:midpoint_R1, "--", "symplectic (proof's sign)"),
     (:midpoint_gi, "VPRKpMidpoint", "symplectic"),
-    (:internal, "VPRKpInternal (not functional)", "(empty section)")
+    (:internal, "VPRKpInternal", "(empty section)")
 )
 
 const ALL_SCHEMES = Tuple(info[1] for info in SCHEME_INFO)

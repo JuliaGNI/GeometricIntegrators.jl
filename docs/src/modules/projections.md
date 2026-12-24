@@ -19,6 +19,7 @@ Pages   = [
 Modules = [GeometricIntegrators.Integrators]
 Pages   = [
     "integrators/vi/vprk_projected.jl",
+    "integrators/vi/vprk_internal.jl",
     "integrators/vi/vprk_legendre.jl",
 ]
 ```
