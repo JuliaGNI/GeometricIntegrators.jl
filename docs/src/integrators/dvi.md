@@ -188,10 +188,11 @@ velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve. 
 update takes $q_{n+1}$ from the solution of the system, and
 $p_{n+1} = \vartheta (t_{n+1}, q_{n+1}, \tilde{v}_{n+1})$. The sums of the stages and
 of the update take the coefficients of the tableau together with their stored
-corrections, `a` with `â` and `b` with `b̂`. The initial guess comes from the cubic
-Hermite polynomial through the solution and its vector field at $t_{n-1}$ and
-$t_{n}$: its derivative at $t_{n} + c_{i} h$ gives $V_{n,i}$, and its value at
-$t_{n+1}$ gives $q_{n+1}$. The tableau is one Runge–Kutta tableau for $q$ and $p$; it
+corrections, `a` with `â` and `b` with `b̂`. By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial
+guess comes from the cubic Hermite polynomial through the solution and its
+vector field at $t_{n-1}$ and $t_{n}$ (copying the latest position and velocity
+where two consecutive position history values are equal): its derivative at
+$t_{n} + c_{i} h$ gives $V_{n,i}$, and its value at $t_{n+1}$ gives $q_{n+1}$. The tableau is one Runge–Kutta tableau for $q$ and $p$; it
 should be symplectic and have an invertible $A$, and the constructor warns where it
 is not. The next section gives the order. Under the five conditions above the method is
 symplectic, and `scripts/dvrk_symplecticity.jl` measures a defect at the level of its

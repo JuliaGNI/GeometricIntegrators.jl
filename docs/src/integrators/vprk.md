@@ -20,7 +20,7 @@ Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , &
 q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , \\
 F_{n,i} &= \dfrac{\partial L}{\partial q} (Q_{n,i}, V_{n,i}) , &
 P_{n,i} &= p_{n} + h  \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} , &
-p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} b_{i} \, F_{n,i} .
+p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} .
 \end{aligned}
 \end{equation}
 ```
@@ -187,7 +187,7 @@ i = 1, \dotsc, s .
 A method with a null vector $(d_{1}, \dotsc, d_{s})$ solves the equations \eqref{eq:vprk-lobatto} instead, and the null vector adds no unknown: with $l = \lfloor (s+1) / 2 \rfloor$, the multiplier $\mu_{n} = ( \bar{b}_{l} / d_{l} ) \, r_{l}$ is eliminated, $r_{l}$ is replaced by $\sum_{i} d_{i} V_{n,i}$, and each other $r_{i}$ by $r_{i} - ( d_{i} / \bar{b}_{i} ) \, \mu_{n}$.
 The update is $q_{n+1} = q_{n} + h \sum_{i} b_{i} V_{n,i}$ and $p_{n+1} = p_{n} + h \sum_{i} \bar{b}_{i} F_{n,i}$.
 Here and in the paragraphs below, the sums of $V_{n,j}$ and $F_{n,j}$ in the stages and in the update take the coefficients of the tableau together with their stored corrections, `a` with `â` and `b` with `b̂`; every other sum takes the coefficients alone.
-The initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$ of the cubic Hermite polynomial through the solution and its vector field at $t_{n-1}$ and $t_{n}$.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$ of the cubic Hermite polynomial through the solution and its vector field at $t_{n-1}$ and $t_{n}$ (copying the latest state and vector field where two consecutive history values are equal).
 The tableau is a pair of two tableaus with the same number of stages, or one tableau that serves for $q$ and $p$.
 The methods `VPRKLobattoIIIAIIIB`, `VPRKLobattoIIIBIIIA`, `VPRKLobattoIIIAIIIĀ` and `VPRKLobattoIIIBIIIB̄` carry a null vector, and `VPRK(tableau, d)` takes one as its second argument; the null vector needs $d_{l} \ne 0$ and weights $\bar{b}_{i} \ne 0$.
 On the pendulum, the tests of the package measure the order 4 for `VPRKGauss(2)`, 6 for `VPRKGauss(3)`, and 2 for `VPRKLobattoIIIAIIIB(2)`, `VPRKLobattoIIIF̄(2)` and `VPRKLobattoIIIG(2)`; `VPRKLobattoIIIAIIIB(3)` does not reach the order 4 there.
@@ -526,7 +526,7 @@ r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, g (t_{n+1}, q_{n+1}
 ```
 In the notation of the source, the weights of the perturbation before the step and of the projection after it are `RU = RG = [0, 1]`.
 The update is $q_{n+1} = \bar{q}_{n+1} + h \lambda_{n+1}$ and $p_{n+1} = \bar{p}_{n+1} + h \, g (t_{n+1}, q_{n+1}, \lambda_{n+1})$.
-The initial guess of the first system is that of `VPRK`; the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
 The tableau needs only what `VPRK` needs, and the method does not use $R(\infty)$.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 4.2 and 4.3 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
@@ -583,7 +583,7 @@ r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, g (t_{n+1}, q_{n+1}
 \end{aligned}
 ```
 The update is the last line of the respective scheme, and the step stores $g (t_{n+1}, q_{n+1}, \lambda_{n+1})$ on P and $\lambda_{n+1}$ on Q, which the next step multiplies by $h$ and adds.
-The initial guess of the first system is that of `VPRK`; the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
 The tableau needs only what `VPRK` needs, and the methods do not use $R(\infty)$; the problem needs an invertible $\nabla \vartheta$ (known issue K57).
 The tests of the package measure no order of the methods, and they state that a mode grows by a factor of about 2 per step on the Lotka-Volterra model.
 No symplecticity verdict is measured: the step takes the multiplier of the step before, so that one step is no map of $q_{n}$ alone, and the Lotka-Volterra models cannot test the symplecticity of a projection (known issue K4).
@@ -667,7 +667,7 @@ r_{s+2} &= \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1} ,
 ```
 where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
 The update evaluates the equations of the step at the solution of the system.
-The initial guess of $V_{n,i}$ is that of `VPRK`, that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial, and that of $\lambda$ is zero.
+By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `parent_initialguess`), that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial (controlled by `initialguess`), and that of $\lambda$ is zero.
 The tableau must give a parameter $R_{\infty}$, as described at the end of the *Geometric Aside*, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 5.0 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
@@ -774,7 +774,7 @@ r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, R_{\infty} \, g (t_
 \end{aligned}
 ```
 The update is $q_{n+1} = \bar{q}_{n+1} + h R_{\infty} \lambda_{n+1}$ and $p_{n+1} = \bar{p}_{n+1} + h R_{\infty} \, g (t_{n+1}, q_{n+1}, \lambda_{n+1})$.
-The initial guess of the first system is that of `VPRK`; the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
+The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
 Since $g$ is linear in the multiplier, $R_{\infty} \lambda_{n+1}$ is the multiplier of [`VPRKpStandard`](@ref), and the two methods are the same map (known issue K4).
 The tableau must give a parameter $R_{\infty} \ne 0$, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
@@ -825,7 +825,7 @@ in order to force the solution to satisfy the constraint,
 The construction aims at a map that is symplectic with respect to the original noncanonical symplectic form on $\mf{M}$ if the integrator $\Psi_{h}$ is a symmetric, symplectic Runge-Kutta method with an odd number of stages $s$, for which the central stage with index $m = (s+1)/2$ corresponds to $\bar{z}_{n+1/2}$.
 The method is nevertheless not symplectic (known issue K4), because two hypotheses of the proof exclude each other.
 The proof needs $R(\infty) = +1$, while a central stage at the midpoint means $a_{mj} = b_{j} / 2$ for all $j$, hence $b^{T} A^{-1} e = 2$ and $R(\infty) = 1 - b^{T} A^{-1} e = -1$.
-With $R(\infty) = -1$, the method is solvable, and its symplecticity defect in one step is $\mathcal{O} (h^{3})$; with the factor $+1$ in its place, the equations of the step have no solution.
+With $R(\infty) = -1$, the method is solvable, and its symplecticity defect in one step is $\mathcal{O} (h^{3})$; with the factor $+1$ in its place, the multiplier drops out of the relation between the central stage and the endpoints, leaving the step singular (underdetermined for affine $\vartheta$, and in general unsolvable for nonlinear $\vartheta$).
 For a tableau without a stage at the midpoint, the equations are solvable, and the method is not symplectic either.
 The implicit midpoint rule, that is the Gauss-Legendre Runge-Kutta method with $s=1$, has a stage at the midpoint, but the higher-order Gauss-Legendre and the Gauss-Lobatto methods have none.
 Following [OevelSofroniou:1997](@cite) and [ZhaoWei:2014](@cite), higher-order methods similar to Gauss-Legendre methods but with a stage at the midpoint can be obtained. The method with three stages, implemented as [`SRK3`](@ref), is an example. It has $R(\infty) = -1$, too, so that its midpoint projection is not symplectic.
@@ -851,7 +851,7 @@ The weights are `RU = RG = [1/2, R∞/2]` where the equations \eqref{eq:midpoint
 The point of evaluation is the midpoint of $q_{n}$ and $q_{n+1}$, not the midpoint $\bar{q}_{n+1/2}$ of the perturbed points $\bar{q}_{n}$ and $\bar{q}_{n+1}$; the two agree where $R_{\infty} = 1$.
 The residual holds the $s d$ components of the residual of `VPRK`, with $(\bar{q}_{n}, \bar{p}_{n})$ in place of $(q_{n}, p_{n})$ and with its elimination for a null vector, then $r_{s+1} = \hat{q} - q_{n+1}$ and $r_{s+2} = \vartheta (t_{n+1}, q_{n+1}, v_{0}) - p_{n+1}$, where $v_{0}$ is the velocity of the initial conditions of the problem, which no step updates.
 The update evaluates the equations of the step at the solution of the system.
-The initial guess of $V_{n,i}$ is that of `VPRK`, that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial, and that of $\lambda$ is zero.
+By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `parent_initialguess`), that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial (controlled by `initialguess`), and that of $\lambda$ is zero.
 The tableau must give a parameter $R_{\infty}$, as for the symmetric projection, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic (known issue K4): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
@@ -903,8 +903,8 @@ r_{s+1} &= - \big( \vartheta (t_{n+1}, q_{n+1}, \tilde{v}_{n+1}) - p_{n} \big) +
 where $\tilde{v}_{n+1}$ is the velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve.
 A null vector acts on $r_{1}, \dotsc, r_{s}$ as for [`VPRK`](@ref).
 The update is \eqref{eq:internal-stage-projection-update} with $R_{\infty}$ in place of $R(\infty)$.
-The initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$, and $\tilde{v}_{n+1}$ the derivative at $t_{n+1}$, of the Hermite polynomial of `VPRK`; the initial guess of $\lambda_{n}$ is zero.
-The tableau must give a finite parameter $R_{\infty}$ that agrees for $q$ and $p$, or the keyword `R∞` sets it; $R_{\infty} = 0$, as for `VPRKRadauIIA`, gives a singular step.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$, and $\tilde{v}_{n+1}$ the derivative at $t_{n+1}$, of the Hermite polynomial of `VPRK`; the initial guess of $\lambda_{n}$ is zero.
+The tableau must give a finite parameter $R(\infty)$ that agrees for $q$ and $p$, or the keyword `R∞` sets $R_{\infty}$; a tableau with $R(\infty) = 0$, such as `VPRKRadauIIA`, gives a singular step unless `R∞` is set to another value.
 The tests of the package measure the order $2s$ of `VPRKpInternal(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
 The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
 
@@ -958,7 +958,7 @@ The residual holds, in this order, the blocks
 ```
 where $\tilde{v}_{n+1}$ is the velocity of the initial guess at $t_{n+1}$, which stays fixed during the solve.
 The update computes $q_{n+1}$ and $p_{n+1}$ from the two sums of \eqref{eq:legendre-projection-update}, not from $\hat{q}$ and $\hat{p}$.
-The initial guess comes from the Hermite polynomial of [`VPRK`](@ref): its values $\tilde{Q}_{i}$, $\tilde{P}_{i}$ and its derivative $V_{n,i}$ at $t_{n} + c_{i} h$ give $Y_{n,i} = ( \tilde{Q}_{i} - q_{n} ) / h$ and $Z_{n,i} = ( \tilde{P}_{i} - p_{n} ) / h$, and its values at $t_{n+1}$ give $\hat{q}$ and $\hat{p}$.
+By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess comes from the Hermite polynomial of [`VPRK`](@ref): its values $\tilde{Q}_{i}$, $\tilde{P}_{i}$ and its derivative $V_{n,i}$ at $t_{n} + c_{i} h$ give $Y_{n,i} = ( \tilde{Q}_{i} - q_{n} ) / h$ and $Z_{n,i} = ( \tilde{P}_{i} - p_{n} ) / h$, and its values at $t_{n+1}$ give $\hat{q}$ and $\hat{p}$.
 The tableau needs only what `VPRK` needs; the method uses no $R(\infty)$ and ignores a null vector.
 The tests of the package measure the order $2s$ of `VPRKpLegendre(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
 The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 3.3 and 3.5 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
