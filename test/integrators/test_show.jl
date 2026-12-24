@@ -15,7 +15,6 @@ hode = hodeproblem()
 iode = iodeproblem()
 lode = lodeproblem()
 sode = sodeproblem()
-ldae = ldaeproblem()
 
 # The degenerate variational integrators need an even-dimensional configuration
 # space: they split the coordinates into the half that carries the quadrature
@@ -216,7 +215,6 @@ end
     # ast-grep-ignore: test-throws-bare-type
     @test_throws ArgumentError VPRKpInternal(Gauss(1))
     test_show_default(GeometricIntegrator(iode, VPRKpMidpoint(Gauss(1))))
-    test_show_default(GeometricIntegrator(ldae, VPRKpSecondary(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpStandard(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpSymmetric(Gauss(1))))
     test_show_default(GeometricIntegrator(iode, VPRKpVariational(Gauss(1))))

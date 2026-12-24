@@ -14,7 +14,6 @@ const params = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0)
 ode = odeproblem(q₀; timespan = tspan, timestep = Δt, parameters = params)
 iode = iodeproblem(q₀; timespan = tspan, timestep = Δt, parameters = params)
 lode = lodeproblem(q₀; timespan = tspan, timestep = Δt, parameters = params)
-ldae = ldaeproblem(q₀; timespan = tspan, timestep = Δt, parameters = params)
 ref = integrate(ode, Gauss(8))
 
 @testset "$(rpad("VPRK integrators without projection",80))" begin
@@ -104,22 +103,6 @@ end
 
 #     sol = integrate(iode, VPRKpInternal(VPRKGauss(4)))
 #     @test relative_maximum_error(sol.q, ref.q) < 4E-15
-
-# end
-
-# disabled: VPRKpSecondary (SecondaryProjection) errors — no method matching initial_guess! for its state layout (projection not adapted to current API)
-# @testset "$(rpad("VPRK integrators with projection on secondary constraint",80))" begin
-
-#     # TODO: reactivate
-
-#     # sol = integrate(ldae, VPRKpSecondary(VPRKGauss(1)))
-#     # @test relative_maximum_error(sol.q, ref.q) < 2E-6
-
-#     # sol = integrate(ldae, VPRKpSecondary(VPRKGauss(2)))
-#     # @test relative_maximum_error(sol.q, ref.q) < 8E-7
-
-#     # sol = integrate(ldae, VPRKpSecondary(VPRKGauss(3)))
-#     # @test relative_maximum_error(sol.q, ref.q) < 4E-12
 
 # end
 
@@ -288,6 +271,27 @@ end
             @test e isa ArgumentError && occursin("K5", e.msg)
             @test e isa ArgumentError && occursin("v0.11.4", e.msg)
         end
+    end
+end
+
+@testset "$(rpad("VPRKpSecondary is deprecated",80))" begin
+    # The wrapper throws before it reads its arguments, so every call gives the same error,
+    # and its message names the wrapper, and its replacement and a tableau of it with their
+    # module, because `using GeometricIntegrators` does not bring the names of SPARK into scope.
+    for (args, kwargs) in (((VPRKGauss(1),), (;)), ((Gauss(1),), (;)), ((), (;)),
+        ((1,), (;)), ((Gauss(1),), (; R∞ = 1)))
+        e = try
+            VPRKpSecondary(args...; kwargs...)
+            nothing
+        catch err
+            err
+        end
+        @test e isa ArgumentError
+        @test e isa ArgumentError && occursin("VPRKpSecondary", e.msg)
+        @test e isa ArgumentError &&
+              occursin("GeometricIntegrators.SPARK.VSPARKsecondary", e.msg)
+        @test e isa ArgumentError &&
+              occursin("GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)", e.msg)
     end
 end
 

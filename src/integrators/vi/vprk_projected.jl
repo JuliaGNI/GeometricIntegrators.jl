@@ -12,8 +12,18 @@ end
 "[`VPRK`](@ref) integrator with Midpoint projection"
 VPRKpMidpoint(method::VPRKMethod; kwargs...) = MidpointProjection(method; kwargs...)
 
-"[`VPRK`](@ref) integrator with projection on secondary constraint"
-VPRKpSecondary(method::VPRKMethod) = SecondaryProjection(method)
+"""
+[`VPRK`](@ref) integrator with projection on secondary constraint. It is deprecated and has no
+implementation, so every call throws an `ArgumentError` before it reads its arguments. The
+replacement is
+[`GeometricIntegrators.SPARK.VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary),
+built by a tableau such as `GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2)`, with 2 the
+number of stages, and applied to an `LDAEProblem`. The replacement rejects an `LODEProblem`, and
+it expects the function `f` of the problem to be ``- \\nabla H``.
+"""
+function VPRKpSecondary(args...; kwargs...)
+    throw(ArgumentError("VPRKpSecondary is deprecated and has no implementation; use GeometricIntegrators.SPARK.VSPARKsecondary instead, built by a tableau such as GeometricIntegrators.SPARK.TableauVSPARKLobattoIIIAB(2), with 2 the number of stages, and applied to an LDAEProblem"))
+end
 
 "[`VPRK`](@ref) integrator with standard projection"
 VPRKpStandard(method::VPRKMethod) = PostProjection(method)
@@ -34,7 +44,6 @@ VPRKpVariationalP(method::VPRKMethod) = VariationalProjectionOnP(method)
 VPRKpVariationalQ(method::VPRKMethod) = VariationalProjectionOnQ(method)
 
 VPRKpMidpoint(args...; kwargs...) = MidpointProjection(VPRK(args...); kwargs...)
-VPRKpSecondary(args...; kwargs...) = SecondaryProjection(VPRK(args...; kwargs...))
 VPRKpStandard(args...; kwargs...) = PostProjection(VPRK(args...; kwargs...))
 VPRKpSymmetric(args...; kwargs...) = SymmetricProjection(VPRK(args...); kwargs...)
 VPRKpSymplectic(args...; kwargs...) = SymplecticProjection(VPRK(args...); kwargs...)

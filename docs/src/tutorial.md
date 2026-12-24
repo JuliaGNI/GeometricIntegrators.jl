@@ -530,7 +530,7 @@ or projected [Variational Partitioned Runge-Kutta](@ref vprk) methods.
 | [`VPRKpInternal`](@ref)         | VPRK integrator with projection on internal stages (*not available*, known issue K5) |
 | [`VPRKpLegendre`](@ref)         | VPRK integrator with Legendre projection                                  |
 | [`VPRKpMidpoint`](@ref)         | VPRK integrator with Midpoint projection                                  |
-| [`VPRKpSecondary`](@ref)        | VPRK integrator with projection on secondary constraint                   |
+| [`VPRKpSecondary`](@ref)        | VPRK integrator with projection on secondary constraint (*deprecated*, use [`GeometricIntegrators.SPARK.VSPARKsecondary`](@ref Main.GeometricIntegrators.SPARK.VSPARKsecondary) with an `LDAEProblem`) |
 | [`VPRKpStandard`](@ref)         | VPRK integrator with standard projection                                  |
 | [`VPRKpSymmetric`](@ref)        | VPRK integrator with symmetric projection                                 |
 | [`VPRKpSymplectic`](@ref)       | VPRK integrator with symplectic projection                                |
