@@ -978,3 +978,14 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   effect for ϑ = ϑ(q); for a ϑ that depends on v, the constraint takes a stale velocity.
 - kind: defect
 - found: 2026-12-24
+
+### K77 · `VPRKLobattoIIICIIIC̄` and `VPRKLobattoIIIC̄IIIC` fail in the first step on some degenerate Lagrangians, and their docstrings do not say so
+
+- location: `src/integrators/vi/vprk_methods.jl` `struct VPRKLobattoIIICIIIC̄ <: VPRKMethod`
+- evidence: `integrate(GeometricProblems.Pendulum.iodeproblem(), VPRKLobattoIIICIIIC̄(s))` ends with
+  `retcode` `InternalLinearSolveFailed` and no accepted step for s = 2, 3, 4, and so does
+  `VPRKLobattoIIIC̄IIIC(s)`. `VPRKLobattoIIIC(s)`, `VPRKLobattoIIIAIIIB(s)` and `VPRKGauss(s)`
+  complete the 10 steps with `Success`. The two pairs carry no null vector. On the Lotka-Volterra
+  2d problem, also with a degenerate Lagrangian, both complete 10 steps with Δt = 0.01.
+- kind: docs
+- found: 2026-12-25
