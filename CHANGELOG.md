@@ -25,6 +25,15 @@ remain a gap.
   name `VPRKpSecondary` stays exported and documented. The unexported struct `SecondaryProjection`
   and its constructor are removed. K5 no longer names `VPRKpSecondary`.
 
+### Compatibility
+
+* GeometricSolutions compat widens from `"0.7.4"` to `"0.7.4, 0.8"`. The one breaking change of
+  GeometricSolutions 0.8 is that `TimeSeries` loses the type parameter `N`, its number of steps.
+  This package names no parameter of `TimeSeries`, so its own code, signatures and results do not
+  change. GeometricIntegrators re-exports `TimeSeries`, however, so the change reaches its users when
+  they resolve GeometricSolutions 0.8: code that writes `TimeSeries{T, N}` reads the number of steps
+  with `ntime` instead.
+
 ### Fixes
 
 * **`VPRKpInternal` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
