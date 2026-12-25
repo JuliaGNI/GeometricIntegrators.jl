@@ -76,12 +76,13 @@ remain a gap.
   replaced all of `default_options` for the solver of the projection. That solver then ran with
   `f_reltol = √eps` in place of 0, with `min_iterations = 0` in place of 1, and with `f_abstol = 0`
   where the caller gave none, so it could stop early. The options are now merged into the defaults,
-  as for every other method. A run that passes a solver option to a projected method can therefore
-  change: on the Lotka–Volterra 2d problem with a time step of 0.5, `max_iterations = 100`, the
-  default, moved the solution by up to 4e-9, and it no longer moves it. A run without solver
-  options does not change. To get the old relative tolerance, pass `f_reltol = sqrt(eps())`. As
-  before, the options reach the solver of the projection only, and the solver of the projected
-  step runs with its defaults.
+  as GeometricIntegratorsBase does for a `GeometricIntegrator`. A run that passes a solver option to
+  a projected method can therefore change: on the Lotka–Volterra 2d problem with a time step of 0.5,
+  `max_iterations = 100`, the default, moved the solution by up to 4e-9, relative to its norm, and
+  it no longer moves it. A run without solver options does not change. To get the old relative
+  tolerance, pass `f_reltol = sqrt(eps())`. As before, the options reach the solver of the
+  projection only. The midpoint and the symmetric projection solve the stages of the projected
+  method in that solver too; the other projections solve them first, with the default options.
 
 ### Documentation
 
