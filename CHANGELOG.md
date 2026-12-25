@@ -71,6 +71,18 @@ remain a gap.
   the integrator of a SPARK method. `SPARK` imports both names, as `Integrators` does. The
   integrated solution does not change.
 
+* **A projected method keeps the solver defaults that the caller does not set.** One solver option
+  passed to `integrate` or `GeometricIntegrator` with a projection, such as `max_iterations = 50`,
+  replaced all of `default_options` for the solver of the projection. That solver then ran with
+  `f_reltol = √eps` in place of 0, with `min_iterations = 0` in place of 1, and with `f_abstol = 0`
+  where the caller gave none, so it could stop early. The options are now merged into the defaults,
+  as for every other method. A run that passes a solver option to a projected method can therefore
+  change: on the Lotka–Volterra 2d problem with a time step of 0.5, `max_iterations = 100`, the
+  default, moved the solution by up to 4e-9, and it no longer moves it. A run without solver
+  options does not change. To get the old relative tolerance, pass `f_reltol = sqrt(eps())`. As
+  before, the options reach the solver of the projection only, and the solver of the projected
+  step runs with its defaults.
+
 ### Documentation
 
 * **The VPRK manual page states what each projection computes.** `docs/src/integrators/vprk.md` has
