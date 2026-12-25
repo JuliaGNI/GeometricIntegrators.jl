@@ -76,8 +76,11 @@ function ProjectionIntegrator(
     p = (GeometricIntegratorsBase.current(solstep),
         GeometricIntegratorsBase.parameters(solstep),
         view)
-    solver = initsolver(solvermethod, method, caches, p;
-        (isempty(options) ? default_options(projectionmethod, problem) : options)...)
+    # as in `GeometricIntegrator`, the options of the caller are merged into the defaults, which are
+    # built only for a nonlinear solver, the only one that reads them
+    solveroptions = solvermethod isa GeometricSolvers.NonlinearMethod ?
+                    merge(default_options(method, problem), options) : options
+    solver = initsolver(solvermethod, method, caches, p; solveroptions...)
     ProjectionIntegrator(problem, method, caches, solver, iguess, subint)
 end
 
@@ -91,7 +94,7 @@ function ProjectionIntegrator(
         kwargs...
 )
     subint = GeometricIntegrator(problem, parent(projectionmethod), parent_solvermethod,
-        parent_iguess; default_options(parent(projectionmethod), problem)...)
+        parent_iguess)
     ProjectionIntegrator(problem, projectionmethod, solvermethod, iguess, subint; kwargs...)
 end
 

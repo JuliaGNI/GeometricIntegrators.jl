@@ -71,6 +71,33 @@ remain a gap.
   the integrator of a SPARK method. `SPARK` imports both names, as `Integrators` does. The
   integrated solution does not change.
 
+* **A projected method keeps the solver defaults that the caller does not set.** One solver option
+  passed to `integrate` or `GeometricIntegrator` with a projection, such as `max_iterations = 50`,
+  replaced all of `default_options` for the solver of the projection. That solver then ran with
+  `f_reltol = √eps` in place of 0, with `min_iterations = 0` in place of 1, and with `f_abstol = 0`
+  where the caller gave none, so it could stop early. The options are now merged into the defaults,
+  as GeometricIntegratorsBase does for a `GeometricIntegrator`. A run that passes a solver option to
+  a projected method can therefore change: on the Lotka–Volterra 2d problem with a time step of 0.5,
+  `max_iterations = 100`, the default, moved the solution by up to 4e-9, relative to its norm, and
+  it no longer moves it. A run without solver options keeps the same options for the projection
+  solver. To get the old relative tolerance, pass `f_reltol = sqrt(eps(T))`, with `T` the element
+  type of the problem. As before, the options reach the solver of the projection only. The midpoint
+  and the symmetric projection solve the stages of the projected method in that solver too; the
+  other projections solve them first, with the default options.
+
+* **The sub-integrator of a projected method computes its own default solver options.**
+  `ProjectionIntegrator` previously built the sub-integrator with `default_options` evaluated on the
+  un-initialised parent method. For parent methods that fall back to `solversize == 0` before
+  `initmethod` (such as `RadauIIA(2)`), that gave `f_abstol = 8 * eps(T)` and overrode
+  `GeometricIntegrator`'s own `max(8, solversize) * eps(T)` on larger systems (such as `10 * eps()`
+  for `PostProjection(RadauIIA(2))` on a 5-dof `DAEProblem`), whereas parents whose un-initialised
+  type already defines `solversize` (such as `IRK` and `VPRK` methods) kept their computed size.
+  The unconditional call also evaluated `eps(datatype(problem))` even when the parent solver was not
+  a `GeometricSolvers.NonlinearMethod`, throwing a `MethodError` on exact element types such as
+  `Rational{BigInt}` (for example with `PostProjection(RK4())`). `ProjectionIntegrator` now lets
+  `GeometricIntegrator` compute the sub-integrator's defaults after initialising the parent method
+  and only when the parent solver is a `NonlinearMethod`.
+
 ### Documentation
 
 * **The VPRK manual page states what each projection computes.** `docs/src/integrators/vprk.md` has
