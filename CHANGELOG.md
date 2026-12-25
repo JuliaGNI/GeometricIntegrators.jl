@@ -87,11 +87,13 @@ remain a gap.
 
 * **The sub-integrator of a projected method computes its own default solver options.**
   `ProjectionIntegrator` previously built the sub-integrator with `default_options` evaluated on the
-  un-initialised parent method, which always gave `solversize == 0` and therefore
-  `f_abstol = 8 * eps(T)`, overriding `GeometricIntegrator`'s own `max(8, solversize) * eps(T)` on
-  larger systems (such as `10 * eps()` for `PostProjection(RadauIIA(2))` on a 5-dof `DAEProblem`),
-  and called `eps(datatype(problem))` unconditionally even when the parent solver was not a
-  `GeometricSolvers.NonlinearMethod`, throwing a `MethodError` on exact element types such as
+  un-initialised parent method. For parent methods that fall back to `solversize == 0` before
+  `initmethod` (such as `RadauIIA(2)`), that gave `f_abstol = 8 * eps(T)` and overrode
+  `GeometricIntegrator`'s own `max(8, solversize) * eps(T)` on larger systems (such as `10 * eps()`
+  for `PostProjection(RadauIIA(2))` on a 5-dof `DAEProblem`), whereas parents whose un-initialised
+  type already defines `solversize` (such as `IRK` and `VPRK` methods) kept their computed size.
+  The unconditional call also evaluated `eps(datatype(problem))` even when the parent solver was not
+  a `GeometricSolvers.NonlinearMethod`, throwing a `MethodError` on exact element types such as
   `Rational{BigInt}` (for example with `PostProjection(RK4())`). `ProjectionIntegrator` now lets
   `GeometricIntegrator` compute the sub-integrator's defaults after initialising the parent method
   and only when the parent solver is a `NonlinearMethod`.
