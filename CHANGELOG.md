@@ -101,6 +101,11 @@ remain a gap.
   K72 to K75 record docstrings, a section of the SPARK page and an equation of the VPRK page that
   differ from the code or from the equations that follow from them. The new known issue K76
   records the velocity that the symmetric and the midpoint projection pass to ϑ.
+* **The docs build passes with GeometricIntegratorsBase 0.8.5.** The page "Base" named the state
+  variables and the states as `GeometricIntegratorsBase.AbstractVariable` and so on, but
+  GeometricBase defines them. GeometricIntegratorsBase 0.8.5 no longer imports `AbstractVariable`
+  and `AbstractScalarVariable`, so `makedocs` stopped on two undefined bindings. The page names
+  them, and the other five, by their owner GeometricBase.
 
 ### Tests
 
