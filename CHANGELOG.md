@@ -11,7 +11,7 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
-## [Unreleased]
+## [0.22.0] — 2026-12-25
 
 ### Breaking Changes
 
@@ -24,6 +24,11 @@ remain a gap.
   apply it to an `LDAEProblem` whose `f` is −∇H. The replacement rejects an `LODEProblem`. The
   name `VPRKpSecondary` stays exported and documented. The unexported struct `SecondaryProjection`
   and its constructor are removed. K5 no longer names `VPRKpSecondary`.
+* **`VPRKpInternal` and `VPRKpLegendre` are types, and no longer functions that throw an
+  `ArgumentError` on every call.** They need at least one argument: `VPRKpInternal()` and
+  `VPRKpLegendre()` throw a `MethodError`. Both methods integrate again; see Fixes.
+* **A run that passes a solver option to a projected method can give another result**, because the
+  solver of the projection keeps the defaults that the caller does not set; see Fixes.
 
 ### Compatibility
 
