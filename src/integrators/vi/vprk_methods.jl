@@ -147,8 +147,8 @@ Variational Partitioned Runge-Kutta Method that uses
 
 It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
 the velocity, the stage system is singular, because the first row and the last column of
-$(a_{ij})$ are zero, and the first step fails; [`VPRKLobattoIIIAIIIB`](@ref) integrates such a
-problem.
+$(a_{ij})$ are zero, and the first step fails; [`VPRKLobattoIIIAIIIB`](@ref) does not have this
+singularity.
 """
 struct VPRKLobattoIII <: VPRKMethod
     s::Int
@@ -160,7 +160,7 @@ Variational Partitioned Runge-Kutta Method that uses
 
 It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
 the velocity, the stage system is singular, because the first row of $(a_{ij})$ is zero, and the
-first step fails; [`VPRKLobattoIIIAIIIB`](@ref) integrates such a problem.
+first step fails; [`VPRKLobattoIIIAIIIB`](@ref) does not have this singularity.
 """
 struct VPRKLobattoIIIA <: VPRKMethod
     s::Int
@@ -172,7 +172,7 @@ Variational Partitioned Runge-Kutta Method that uses
 
 It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
 the velocity, the stage system is singular, because the last column of $(a_{ij})$ is zero, and the
-first step fails; [`VPRKLobattoIIIBIIIA`](@ref) integrates such a problem.
+first step fails; [`VPRKLobattoIIIBIIIA`](@ref) does not have this singularity.
 """
 struct VPRKLobattoIIIB <: VPRKMethod
     s::Int

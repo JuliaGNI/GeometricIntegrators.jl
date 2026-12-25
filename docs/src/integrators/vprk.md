@@ -195,6 +195,7 @@ They integrate a problem with a regular Lagrangian, but not one with a degenerat
 For `VPRKLobattoIII` and `VPRKLobattoIIIA`, the first row of $(a_{ij})$ is zero, so that $Q_{n,1} = q_{n}$ and $r_{1} = p_{n} - \vartheta (t_{n}, q_{n})$ contains no unknown.
 For `VPRKLobattoIII` and `VPRKLobattoIIIB`, the last column is zero, so that no residual contains $V_{n,s}$.
 For a degenerate Lagrangian, use a pair with a null vector, such as `VPRKLobattoIIIAIIIB`, or another tableau, such as that of `VPRKGauss`.
+Without a projection, a long run with such a pair can still become unstable.
 On the pendulum, the tests of the package measure the order 4 for `VPRKGauss(2)`, 6 for `VPRKGauss(3)`, and 2 for `VPRKLobattoIIIAIIIB(2)`, `VPRKLobattoIIIF̄(2)` and `VPRKLobattoIIIG(2)`; `VPRKLobattoIIIAIIIB(3)` does not reach the order 4 there.
 Where the coefficients satisfy the two symplecticity conditions above, the step is a symplectic map of $(q_{n}, p_{n})$ with respect to the canonical form $\ext p_{i} \wedge \ext q^{i}$.
 The step does not enforce $p_{n+1} = \vartheta (q_{n+1})$, which the projections below do.
