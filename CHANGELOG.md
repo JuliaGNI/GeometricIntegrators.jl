@@ -15,18 +15,21 @@ remain a gap.
 
 ### Documentation
 
-* **Equation, problem and solution references link to the upstream manuals via `@extref`.** The
-  `Equations`, `Problems` and `Solutions` pages replace local `@docs` and `@autodocs` blocks
-  for `GeometricEquations` and `GeometricSolutions` with prose and `@extref` links to their
-  published manuals, leaving the pre-existing `Solution Steps` `@autodocs` block on `Solutions`
-  untouched. Manual pages and integrator docstrings convert plain `@ref` links for
-  `GeometricEquations` types to `@extref`.
-* **`docs/make.jl` stops rendering `GeometricEquations` and `GeometricSolutions` as local
-  `modules`.** It adds `GeometricSolutions` to `InterLinks` and registers `ExternalFallbacks` for
-  the `GeometricEquations` types (`EquationProblem`, `IODE`, `ODEProblem`, `PODEProblem`,
-  `HODEProblem`, `IODEProblem`, `LODEProblem`) referenced via plain `@ref` in
-  `GeometricIntegratorsBase` docstrings rendered on the `Base` page, so cross-references resolve
-  without duplicating upstream documentation. No API, signature or runtime behaviour changes.
+* **Base, equation, problem, Runge-Kutta tableau and solution references link to the upstream
+  manuals via `@extref`.** The `Base`, `Equations`, `Problems`, `Runge-Kutta Tableaus` and
+  `Solutions` pages replace local `@docs` and `@autodocs` blocks for `GeometricBase`,
+  `GeometricEquations`, `GeometricIntegratorsBase`, `GeometricSolutions` and `RungeKutta`
+  (`Tableaus`, `PartitionedTableaus`) with prose and `@extref` links to their published manuals,
+  leaving the pre-existing `Solution Steps` `@autodocs` block on `Solutions` untouched. Manual
+  pages and integrator/projection docstrings convert plain `@ref` links for
+  `GeometricEquations`, `GeometricIntegratorsBase` and `RungeKutta` bindings to `@extref`.
+* **`docs/make.jl` renders only `GeometricIntegrators` as `modules`.** It removes
+  `GeometricBase`, `GeometricEquations`, `GeometricIntegratorsBase`, `GeometricSolutions` and
+  `RungeKutta` from `modules`, removes `using RungeKutta`, adds `GeometricBase`,
+  `GeometricIntegratorsBase` and `GeometricSolutions` to `InterLinks`, and removes the
+  `ExternalFallbacks` plugin now that upstream docstrings are no longer rendered locally.
+  `docs/Project.toml` drops the unused direct docs dependencies `GeometricIntegratorsBase`,
+  `GeometricSolutions` and `RungeKutta`. No API, signature or runtime behaviour changes.
 
 
 ## [0.22.0] — 2026-12-25
