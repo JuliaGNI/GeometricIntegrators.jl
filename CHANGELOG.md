@@ -25,6 +25,15 @@ remain a gap.
   name `VPRKpSecondary` stays exported and documented. The unexported struct `SecondaryProjection`
   and its constructor are removed. K5 no longer names `VPRKpSecondary`.
 
+### Compatibility
+
+* GeometricSolutions compat widens from `"0.7.4"` to `"0.7.4, 0.8"`. The one breaking change of
+  GeometricSolutions 0.8 is that `TimeSeries` loses the type parameter `N`, its number of steps.
+  This package names no parameter of `TimeSeries`, so its own code, signatures and results do not
+  change. GeometricIntegrators re-exports `TimeSeries`, however, so the change reaches its users when
+  they resolve GeometricSolutions 0.8. A method on `TimeSeries{T, N}` still matches there, without an
+  error, but `N` is the type of the stored times. Read the number of steps with `ntime` instead.
+
 ### Fixes
 
 * **`VPRKpInternal` integrates again**, for an `IODEProblem` and an `LODEProblem`. Every call threw
@@ -77,6 +86,12 @@ remain a gap.
   and it says that `VPRKpSymplectic` is the same map as `VPRKpStandard`, not the scheme of the
   literature. Indices and symbols in the equations of the stages, of the discrete action and of
   the midpoint projection are corrected.
+* **The manual and the docstrings of `VPRKLobattoIII`, `VPRKLobattoIIIA` and `VPRKLobattoIIIB` say
+  that these methods need a regular Lagrangian.** For any degenerate Lagrangian (where `∂ϑ/∂v` is
+  singular, including velocity-independent `ϑ`), the first row or the last column of zeros in
+  their tableau makes the stage system singular, and the run ends with `retcode`
+  `InternalLinearSolveFailed` in the first step. `VPRKLobattoIIIAIIIB` and `VPRKLobattoIIIBIIIA`
+  carry a null vector and do not have this singularity.
 * The method tables of the page have a row for `VPRKpLegendre` (known issue K66 is closed), its
   figures have an alternative text (known issue K22 is closed), and the tutorial says that
   `VPRKpVariational` projects on P.
