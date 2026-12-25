@@ -77,6 +77,12 @@ remain a gap.
   and it says that `VPRKpSymplectic` is the same map as `VPRKpStandard`, not the scheme of the
   literature. Indices and symbols in the equations of the stages, of the discrete action and of
   the midpoint projection are corrected.
+* **The manual and the docstrings of `VPRKLobattoIII`, `VPRKLobattoIIIA` and `VPRKLobattoIIIB` say
+  that these methods need a regular Lagrangian.** For a degenerate Lagrangian, where `ϑ` does not
+  depend on the velocity, the first row or the last column of zeros in their tableau makes the
+  stage system singular, and the run ends with `retcode` `InternalLinearSolveFailed` in the first
+  step. `VPRKLobattoIIIAIIIB` and `VPRKLobattoIIIBIIIA` carry a null vector and integrate such a
+  problem.
 * The method tables of the page have a row for `VPRKpLegendre` (known issue K66 is closed), its
   figures have an alternative text (known issue K22 is closed), and the tutorial says that
   `VPRKpVariational` projects on P.
