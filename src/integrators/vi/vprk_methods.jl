@@ -145,10 +145,10 @@ end
 Variational Partitioned Runge-Kutta Method that uses
 [`TableauLobattoIII`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
-It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
-the velocity, the stage system is singular, because the first row and the last column of
-$(a_{ij})$ are zero, and the first step fails; [`VPRKLobattoIIIAIIIB`](@ref) does not have this
-singularity.
+It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
+including velocity-independent $\vartheta$), the stage system is singular, because the first row and
+the last column of $(a_{ij})$ are zero, and the first step fails; [`VPRKLobattoIIIAIIIB`](@ref)
+does not have this singularity.
 """
 struct VPRKLobattoIII <: VPRKMethod
     s::Int
@@ -158,9 +158,10 @@ end
 Variational Partitioned Runge-Kutta Method that uses
 [`TableauLobattoIIIA`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
-It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
-the velocity, the stage system is singular, because the first row of $(a_{ij})$ is zero, and the
-first step fails; [`VPRKLobattoIIIAIIIB`](@ref) does not have this singularity.
+It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
+including velocity-independent $\vartheta$), the stage system is singular, because the first row of
+$(a_{ij})$ is zero, and the first step fails; [`VPRKLobattoIIIAIIIB`](@ref) does not have this
+singularity.
 """
 struct VPRKLobattoIIIA <: VPRKMethod
     s::Int
@@ -170,9 +171,10 @@ end
 Variational Partitioned Runge-Kutta Method that uses
 [`TableauLobattoIIIB`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
-It needs a regular Lagrangian. For a degenerate Lagrangian, where $\vartheta$ does not depend on
-the velocity, the stage system is singular, because the last column of $(a_{ij})$ is zero, and the
-first step fails; [`VPRKLobattoIIIBIIIA`](@ref) does not have this singularity.
+It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
+including velocity-independent $\vartheta$), the stage system is singular, because the last column of
+$(a_{ij})$ is zero, and the first step fails; [`VPRKLobattoIIIBIIIA`](@ref) does not have this
+singularity.
 """
 struct VPRKLobattoIIIB <: VPRKMethod
     s::Int
