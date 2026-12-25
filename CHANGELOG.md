@@ -31,8 +31,8 @@ remain a gap.
   GeometricSolutions 0.8 is that `TimeSeries` loses the type parameter `N`, its number of steps.
   This package names no parameter of `TimeSeries`, so its own code, signatures and results do not
   change. GeometricIntegrators re-exports `TimeSeries`, however, so the change reaches its users when
-  they resolve GeometricSolutions 0.8: code that writes `TimeSeries{T, N}` reads the number of steps
-  with `ntime` instead.
+  they resolve GeometricSolutions 0.8. A method on `TimeSeries{T, N}` still matches there, without an
+  error, but `N` is the type of the stored times. Read the number of steps with `ntime` instead.
 
 ### Fixes
 
