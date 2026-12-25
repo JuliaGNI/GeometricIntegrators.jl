@@ -8,19 +8,21 @@ Modules = [GeometricIntegratorsBase]
 Order   = [:constant, :type, :macro, :function]
 ```
 
+The state variables and the states below are implemented in [GeometricBase.jl](https://github.com/JuliaGNI/GeometricBase.jl).
+
 ## State Variables
 
 ```@docs
-GeometricIntegratorsBase.AbstractVariable
-GeometricIntegratorsBase.AbstractScalarVariable
-GeometricIntegratorsBase.AbstractStateVariable
-GeometricIntegratorsBase.StateVariable
-GeometricIntegratorsBase.StateVector
+GeometricBase.AbstractVariable
+GeometricBase.AbstractScalarVariable
+GeometricBase.AbstractStateVariable
+GeometricBase.StateVariable
+GeometricBase.StateVector
 ```
 
 ## State
 
 ```@docs
-GeometricIntegratorsBase.State
-GeometricIntegratorsBase.HistoryState
+GeometricBase.State
+GeometricBase.HistoryState
 ```
