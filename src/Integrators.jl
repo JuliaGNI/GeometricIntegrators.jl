@@ -80,6 +80,7 @@ export DAEMethod, PDAEMethod, HDAEMethod, IDAEMethod, LDAEMethod
 export DELEMethod, Midpoint, Trapezoidal
 export RKMethod, ERKMethod, IRKMethod, DIRKMethod
 export PRKMethod, EPRKMethod, IPRKMethod, VPRKMethod, DVIMethod
+export AVFMethod
 export AbstractSplittingMethod
 
 export RK, PRK
@@ -198,6 +199,11 @@ include("integrators/hpi/hpi_common.jl")
 include("integrators/hpi/hpi_cache.jl")
 include("integrators/hpi/hpi_midpoint.jl")
 include("integrators/hpi/hpi_trapezoidal.jl")
+
+include("integrators/avf/avf_method.jl")
+include("integrators/avf/avf_integrator.jl")
+include("integrators/avf/avf4_method.jl")
+include("integrators/avf/avf4_integrator.jl")
 
 export NoProjection, projection
 

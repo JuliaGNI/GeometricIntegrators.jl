@@ -49,8 +49,11 @@ const NON_PUBLIC_QUALIFIED = (
     :TwicePrecision,
     # ForwardDiff
     :Chunk,
+    :Dual,
     :JacobianConfig,
+    :Tag,
     :jacobian!,
+    :partials,
     :pickchunksize,
     # GeometricIntegratorsBase
     :isfatal,

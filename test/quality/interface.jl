@@ -109,6 +109,9 @@ const METHOD_INSTANCES = [
     # Hamilton-Pontryagin integrators
     "HPImidpoint(ϕ, Dϕ, Dϕ, Dϕ, Float64[])" => HPImidpoint(ϕ, Dϕ, Dϕ, Dϕ, Float64[]),
     "HPItrapezoidal(ϕ, Dϕ, Dϕ, Dϕ, Float64[])" => HPItrapezoidal(ϕ, Dϕ, Dϕ, Dϕ, Float64[]),
+    # averaged vector field integrators (non-default options; nullary defaults run above)
+    "AVF4(; evalpoint = :initial)" => AVF4(; evalpoint = :initial),
+    "AVF4(; α = 0.0)" => AVF4(; α = 0.0),
     # splitting and composition methods
     "Composition(Strang())" => Composition(Strang()),
     "Splitting([1, 2], [0.5, 0.5])" => Splitting([1, 2], [0.5, 0.5]),

@@ -44,6 +44,10 @@ end
     @test isnewtonlu(solver(GeometricIntegrator(iode, CGVI(BGau2, QGau2))))
     @test isnewtonlu(solver(GeometricIntegrator(iode, DGVI(BGau2, QGau2))))
     @test isnewtonlu(solver(GeometricIntegrator(lvlode, DVIA())))
+    @test isnewtonlu(solver(GeometricIntegrator(ode, AverageVectorField())))
+    @test isnewtonlu(solver(GeometricIntegrator(pode, AverageVectorField())))
+    @test isnewtonlu(solver(GeometricIntegrator(ode, AVF4())))
+    @test isnewtonlu(solver(GeometricIntegrator(pode, AVF4())))
     @test isnewtonlu(solver(GeometricIntegrator(idae, SPARKGLRK(2))))
     @test isnewtonlu(solver(GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2))))
 
@@ -63,7 +67,7 @@ end
     own = [m
            for m in methods(GeometricIntegratorsBase.default_solver)
            if Base.moduleroot(m.module) === GI]
-    @test length(own) == 16
+    @test length(own) == 17
     for m in own
         T = Base.rewrap_unionall(Base.unwrap_unionall(m.sig).parameters[2], m.sig)
         rts = Base.return_types(GeometricIntegratorsBase.default_solver, Tuple{T})

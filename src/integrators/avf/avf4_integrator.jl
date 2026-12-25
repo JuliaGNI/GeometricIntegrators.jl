@@ -1,0 +1,309 @@
+# Private marker for `ForwardDiff.Tag{_AVF4Tag, ST}` so inner directional derivatives
+# nest cleanly inside `GeometricSolvers`'s outer Jacobian differentiation.
+struct _AVF4Tag end
+
+@doc raw"""
+    AVF4Cache{DT} <: ODEIntegratorCache{DT}
+
+Integrator cache for [`AVF4`](@ref) on ordinary differential equations.
+
+### Fields
+
+* `x`: nonlinear solver solution vector, holding the increment ``X``
+* `q`, `v`, `v̄`: quadrature point, stage vector field, and quadrature average ``\bar{v}``
+* `q̂`: evaluation point for the Jacobian-product correction
+* `w₁`, `w₂`: scaled directional derivatives ``w_1 = h(\partial_t v + J_q \bar{v})`` and
+  ``w_2 = h J_q w_1``
+"""
+struct AVF4Cache{DT} <: ODEIntegratorCache{DT}
+    x::Vector{DT}
+    q::Vector{DT}
+    v::Vector{DT}
+    v̄::Vector{DT}
+    q̂::Vector{DT}
+    w₁::Vector{DT}
+    w₂::Vector{DT}
+
+    function AVF4Cache{DT}(ics) where {DT}
+        x = zeros(DT, length(vec(ics.q)))
+        q = zeros(DT, axes(ics.q))
+        v = zeros(DT, axes(ics.q))
+        v̄ = zeros(DT, axes(ics.q))
+        q̂ = zeros(DT, axes(ics.q))
+        w₁ = zeros(DT, axes(ics.q))
+        w₂ = zeros(DT, axes(ics.q))
+        new{DT}(x, q, v, v̄, q̂, w₁, w₂)
+    end
+end
+
+nlsolution(cache::AVF4Cache) = cache.x
+
+function Cache{ST}(problem::AVFProblemODE, ::AVF4; kwargs...) where {ST}
+    AVF4Cache{ST}(initial_conditions(problem); kwargs...)
+end
+
+@inline CacheType(ST, ::AVFProblemODE, ::AVF4) = AVF4Cache{ST}
+
+@doc raw"""
+    AVF4PODECache{DT} <: PODEIntegratorCache{DT}
+
+Integrator cache for [`AVF4`](@ref) on partitioned and Hamiltonian ordinary
+differential equations.
+
+### Fields
+
+* `x`: nonlinear solver solution vector, holding ``(X_q, X_p)``
+* `q`, `p`, `v`, `f`, `v̄`, `f̄`: quadrature points, stage vector fields, and averages
+* `q̂`, `p̂`: evaluation point for the Jacobian-product correction
+* `w₁q`, `w₁p`, `w₂q`, `w₂p`: scaled directional derivative components
+"""
+struct AVF4PODECache{DT} <: PODEIntegratorCache{DT}
+    x::Vector{DT}
+    q::Vector{DT}
+    p::Vector{DT}
+    v::Vector{DT}
+    f::Vector{DT}
+    v̄::Vector{DT}
+    f̄::Vector{DT}
+    q̂::Vector{DT}
+    p̂::Vector{DT}
+    w₁q::Vector{DT}
+    w₁p::Vector{DT}
+    w₂q::Vector{DT}
+    w₂p::Vector{DT}
+
+    function AVF4PODECache{DT}(ics) where {DT}
+        x = zeros(DT, length(vec(ics.q)) + length(vec(ics.p)))
+        q = zeros(DT, axes(ics.q))
+        p = zeros(DT, axes(ics.p))
+        v = zeros(DT, axes(ics.q))
+        f = zeros(DT, axes(ics.p))
+        v̄ = zeros(DT, axes(ics.q))
+        f̄ = zeros(DT, axes(ics.p))
+        q̂ = zeros(DT, axes(ics.q))
+        p̂ = zeros(DT, axes(ics.p))
+        w₁q = zeros(DT, axes(ics.q))
+        w₁p = zeros(DT, axes(ics.p))
+        w₂q = zeros(DT, axes(ics.q))
+        w₂p = zeros(DT, axes(ics.p))
+        new{DT}(x, q, p, v, f, v̄, f̄, q̂, p̂, w₁q, w₁p, w₂q, w₂p)
+    end
+end
+
+nlsolution(cache::AVF4PODECache) = cache.x
+
+function Cache{ST}(problem::AVFProblemPODE, ::AVF4; kwargs...) where {ST}
+    AVF4PODECache{ST}(initial_conditions(problem); kwargs...)
+end
+
+@inline CacheType(ST, ::AVFProblemPODE, ::AVF4) = AVF4PODECache{ST}
+
+function components!(x::AbstractVector{ST}, sol, params,
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
+    C = cache(int, ST)
+    q = C.q
+    v = C.v
+    v̄ = C.v̄
+    q̂ = C.q̂
+    w₁ = C.w₁
+    w₂ = C.w₂
+
+    m = method(int)
+    quad = quadrature(m)
+    cs = QuadratureRules.nodes(quad)
+    bs = QuadratureRules.weights(quad)
+    RT = typeof(sol.t)
+    h_t = convert(RT, timestep(int))
+    h = convert(ST, timestep(int))
+
+    fill!(v̄, zero(ST))
+    for i in eachindex(cs, bs)
+        ξ_t = convert(RT, cs[i])
+        tᵢ = sol.t - (one(RT) - ξ_t) * h_t
+        ξh = convert(ST, cs[i]) * h
+        bᵢ = convert(ST, bs[i])
+        for k in eachindex(q)
+            q[k] = sol.q[k] + ξh * x[k]
+        end
+        equations(int).v(v, tᵢ, q, params)
+        for k in eachindex(v̄)
+            v̄[k] += bᵢ * v[k]
+        end
+    end
+
+    if m.evalpoint === :midpoint
+        t̂ = convert(ST, sol.t - h_t / 2)
+        half_h = h / 2
+        for k in eachindex(q̂)
+            q̂[k] = sol.q[k] + half_h * x[k]
+        end
+    else
+        t̂ = convert(ST, sol.t - h_t)
+        for k in eachindex(q̂)
+            q̂[k] = sol.q[k]
+        end
+    end
+
+    # Inner directional-AD buffers live in the CacheDict entry for `DualT`, keeping the
+    # primal cache free of `ForwardDiff.Dual` fields while reusing allocations across steps.
+    TagT = ForwardDiff.Tag{_AVF4Tag, ST}
+    DualT = ForwardDiff.Dual{TagT, ST, 1}
+    C_dual = cache(int, DualT)
+    q_dual = C_dual.q
+    v_dual = C_dual.v
+
+    # First scaled directional derivative on the augmented system (t, q) ↦ (1, v(t, q)):
+    # w₁ = h (∂_t v(t̂, q̂) + J_q(t̂, q̂) v̄).
+    t_dual = ForwardDiff.Dual{TagT}(t̂, h)
+    for k in eachindex(q_dual)
+        q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
+    end
+    equations(int).v(v_dual, t_dual, q_dual, params)
+    for k in eachindex(w₁)
+        w₁[k] = ForwardDiff.partials(TagT, v_dual[k], 1)
+    end
+
+    # Second scaled directional derivative: w₂ = h J_q(t̂, q̂) w₁.
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(ST))
+    for k in eachindex(q_dual)
+        q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁[k])
+    end
+    equations(int).v(v_dual, t_dual_0, q_dual, params)
+    for k in eachindex(w₂)
+        w₂[k] = ForwardDiff.partials(TagT, v_dual[k], 1)
+    end
+end
+
+function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
+    C = cache(int, ST)
+    α = convert(ST, method(int).α)
+    v̄ = C.v̄
+    w₂ = C.w₂
+    for k in eachindex(b)
+        b[k] = (v̄[k] + α * w₂[k]) - x[k]
+    end
+end
+
+function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
+    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
+    components!(x, sol, params, int)
+    residual!(b, x, int)
+end
+
+function components!(x::AbstractVector{ST}, sol, params,
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemPODE}) where {ST}
+    C = cache(int, ST)
+    q = C.q
+    p = C.p
+    v = C.v
+    f = C.f
+    v̄ = C.v̄
+    f̄ = C.f̄
+    q̂ = C.q̂
+    p̂ = C.p̂
+    w₁q = C.w₁q
+    w₁p = C.w₁p
+    w₂q = C.w₂q
+    w₂p = C.w₂p
+    D = length(q)
+
+    m = method(int)
+    quad = quadrature(m)
+    cs = QuadratureRules.nodes(quad)
+    bs = QuadratureRules.weights(quad)
+    RT = typeof(sol.t)
+    h_t = convert(RT, timestep(int))
+    h = convert(ST, timestep(int))
+
+    fill!(v̄, zero(ST))
+    fill!(f̄, zero(ST))
+    for i in eachindex(cs, bs)
+        ξ_t = convert(RT, cs[i])
+        tᵢ = sol.t - (one(RT) - ξ_t) * h_t
+        ξh = convert(ST, cs[i]) * h
+        bᵢ = convert(ST, bs[i])
+        for k in 1:D
+            q[k] = sol.q[k] + ξh * x[k]
+            p[k] = sol.p[k] + ξh * x[D + k]
+        end
+        equations(int).v(v, tᵢ, q, p, params)
+        equations(int).f(f, tᵢ, q, p, params)
+        for k in 1:D
+            v̄[k] += bᵢ * v[k]
+            f̄[k] += bᵢ * f[k]
+        end
+    end
+
+    if m.evalpoint === :midpoint
+        t̂ = convert(ST, sol.t - h_t / 2)
+        half_h = h / 2
+        for k in 1:D
+            q̂[k] = sol.q[k] + half_h * x[k]
+            p̂[k] = sol.p[k] + half_h * x[D + k]
+        end
+    else
+        t̂ = convert(ST, sol.t - h_t)
+        for k in 1:D
+            q̂[k] = sol.q[k]
+            p̂[k] = sol.p[k]
+        end
+    end
+
+    TagT = ForwardDiff.Tag{_AVF4Tag, ST}
+    DualT = ForwardDiff.Dual{TagT, ST, 1}
+    C_dual = cache(int, DualT)
+    q_dual = C_dual.q
+    p_dual = C_dual.p
+    v_dual = C_dual.v
+    f_dual = C_dual.f
+
+    # First scaled directional derivative on the augmented partitioned system.
+    t_dual = ForwardDiff.Dual{TagT}(t̂, h)
+    for k in 1:D
+        q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
+        p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * f̄[k])
+    end
+    equations(int).v(v_dual, t_dual, q_dual, p_dual, params)
+    equations(int).f(f_dual, t_dual, q_dual, p_dual, params)
+    for k in 1:D
+        w₁q[k] = ForwardDiff.partials(TagT, v_dual[k], 1)
+        w₁p[k] = ForwardDiff.partials(TagT, f_dual[k], 1)
+    end
+
+    # Second scaled directional derivative: (w₂q, w₂p) = h J(t̂, q̂, p̂) (w₁q, w₁p).
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(ST))
+    for k in 1:D
+        q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁q[k])
+        p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * w₁p[k])
+    end
+    equations(int).v(v_dual, t_dual_0, q_dual, p_dual, params)
+    equations(int).f(f_dual, t_dual_0, q_dual, p_dual, params)
+    for k in 1:D
+        w₂q[k] = ForwardDiff.partials(TagT, v_dual[k], 1)
+        w₂p[k] = ForwardDiff.partials(TagT, f_dual[k], 1)
+    end
+end
+
+function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemPODE}) where {ST}
+    C = cache(int, ST)
+    α = convert(ST, method(int).α)
+    v̄ = C.v̄
+    f̄ = C.f̄
+    w₂q = C.w₂q
+    w₂p = C.w₂p
+    D = length(C.q)
+    for k in 1:D
+        b[k] = (v̄[k] + α * w₂q[k]) - x[k]
+        b[D + k] = (f̄[k] + α * w₂p[k]) - x[D + k]
+    end
+end
+
+function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
+        int::GeometricIntegrator{<:AVF4, <:AVFProblemPODE}) where {ST}
+    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
+    components!(x, sol, params, int)
+    residual!(b, x, int)
+end
