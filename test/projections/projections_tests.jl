@@ -335,9 +335,34 @@ end
         sol = integrate(iode, m)
         given = integrate(iode, m; max_iterations = default.max_iterations)
         @test sol.retcode === ReturnCode.Success
+        @test given.retcode === ReturnCode.Success
         @test maximum(norm(sol.q[n] - given.q[n]) / norm(sol.q[n])
         for n in eachindex(sol.q)) <= 8 * eps()
+        @test maximum(norm(sol.p[n] - given.p[n]) / norm(sol.p[n])
+        for n in eachindex(sol.p)) <= 8 * eps()
     end
+
+    # a non-NonlinearMethod solver skips default_options (no eps call on Rational{BigInt})
+    v!(v, t, q, params) = (v .= q)
+    u!(u, t, q, λ, params) = (u .= λ)
+    ϕ!(ϕ, t, q, params) = (ϕ .= q)
+    dae_rat = DAEProblem(v!, u!, ϕ!, (0 // 1, 1 // 1), 1 // 10,
+        Rational{BigInt}[1 // 1], Rational{BigInt}[0 // 1])
+    @test_throws r"^ArgumentError: ProjectedMethod solves a nonlinear system; solver = nothing is refused" GeometricIntegrator(
+        dae_rat, PostProjection(RK4()); solver = nothing)
+    @test_throws r"^ArgumentError: solver = :invalid is refused:" GeometricIntegrator(
+        dae_rat, PostProjection(RK4()); solver = :invalid)
+
+    # subint receives the initialised parent method's own default_options (solversize = 10 > 8)
+    dae5 = DAEProblem(v!, u!, ϕ!, (0.0, 1.0), 0.1, ones(5), zeros(5))
+    int_proj = GeometricIntegrator(
+        dae5, PostProjection(RadauIIA(2)); parent_solver = GeometricSolvers.Newton())
+    int_parent = GeometricIntegrator(dae5, RadauIIA(2))
+    @test GeometricIntegrators.Integrators.solver(
+        GeometricIntegrators.Integrators.subint(int_proj)).options.f_abstol ==
+          GeometricIntegrators.Integrators.solver(int_parent).options.f_abstol
+    @test GeometricIntegrators.Integrators.solver(
+        GeometricIntegrators.Integrators.subint(int_proj)).options.f_abstol == 10 * eps()
 end
 
 @testset "$(rpad("A second run of the variational projections on one integrator",80))" begin

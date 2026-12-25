@@ -79,10 +79,22 @@ remain a gap.
   as GeometricIntegratorsBase does for a `GeometricIntegrator`. A run that passes a solver option to
   a projected method can therefore change: on the Lotka–Volterra 2d problem with a time step of 0.5,
   `max_iterations = 100`, the default, moved the solution by up to 4e-9, relative to its norm, and
-  it no longer moves it. A run without solver options does not change. To get the old relative
-  tolerance, pass `f_reltol = sqrt(eps())`. As before, the options reach the solver of the
-  projection only. The midpoint and the symmetric projection solve the stages of the projected
-  method in that solver too; the other projections solve them first, with the default options.
+  it no longer moves it. A run without solver options keeps the same options for the projection
+  solver. To get the old relative tolerance, pass `f_reltol = sqrt(eps(T))`, with `T` the element
+  type of the problem. As before, the options reach the solver of the projection only. The midpoint
+  and the symmetric projection solve the stages of the projected method in that solver too; the
+  other projections solve them first, with the default options.
+
+* **The sub-integrator of a projected method computes its own default solver options.**
+  `ProjectionIntegrator` previously built the sub-integrator with `default_options` evaluated on the
+  un-initialised parent method, which always gave `solversize == 0` and therefore
+  `f_abstol = 8 * eps(T)`, overriding `GeometricIntegrator`'s own `max(8, solversize) * eps(T)` on
+  larger systems (such as `10 * eps()` for `PostProjection(RadauIIA(2))` on a 5-dof `DAEProblem`),
+  and called `eps(datatype(problem))` unconditionally even when the parent solver was not a
+  `GeometricSolvers.NonlinearMethod`, throwing a `MethodError` on exact element types such as
+  `Rational{BigInt}` (for example with `PostProjection(RK4())`). `ProjectionIntegrator` now lets
+  `GeometricIntegrator` compute the sub-integrator's defaults after initialising the parent method
+  and only when the parent solver is a `NonlinearMethod`.
 
 ### Documentation
 
