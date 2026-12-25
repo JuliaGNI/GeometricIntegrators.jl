@@ -63,9 +63,7 @@ end
 makedocs(
     sitename = "GeometricIntegrators.jl",
     plugins = [bib, links, fallbacks],
-    warnonly = Documenter.except(:autodocs_block, :cross_references, :docs_block, :doctest,
-        :eval_block, :example_block, :footnote, :linkcheck_remotes,
-        :linkcheck, :meta_block, :parse_error, :setup_block),
+    warnonly = [:missing_docs],
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
         size_threshold = 524288,

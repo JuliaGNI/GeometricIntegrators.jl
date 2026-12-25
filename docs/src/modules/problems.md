@@ -1,7 +1,7 @@
 # Problem Types
 
 The problem data structures are implemented and documented in [GeometricEquations.jl](https://JuliaGNI.github.io/GeometricEquations.jl/stable/).
-Each problem type is derived from [`EquationProblem`](@extref GeometricEquations.EquationProblem).
+Each problem type is derived from [`GeometricProblem`](@extref GeometricEquations.GeometricProblem).
 
 ## Geometric Equation Problems
 

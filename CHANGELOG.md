@@ -16,11 +16,11 @@ remain a gap.
 ### Documentation
 
 * **Equation, problem and solution references link to the upstream manuals via `@extref`.** The
-  `Equations` and `Problems` pages and the `GeometricSolutions` section of `Solutions` replace
-  local `@docs` and `@autodocs` blocks for `GeometricEquations` and `GeometricSolutions` with
-  prose and `@extref` links to their published manuals, while `Solutions` keeps the local
-  `Solution Steps` API reference. Manual pages and integrator docstrings convert plain `@ref` links
-  for `GeometricEquations` types to `@extref`.
+  `Equations`, `Problems` and `Solutions` pages replace local `@docs` and `@autodocs` blocks
+  for `GeometricEquations` and `GeometricSolutions` with prose and `@extref` links to their
+  published manuals, leaving the pre-existing `Solution Steps` `@autodocs` block on `Solutions`
+  untouched. Manual pages and integrator docstrings convert plain `@ref` links for
+  `GeometricEquations` types to `@extref`.
 * **`docs/make.jl` stops rendering `GeometricEquations` and `GeometricSolutions` as local
   `modules`.** It adds `GeometricSolutions` to `InterLinks` and registers `ExternalFallbacks` for
   the `GeometricEquations` types (`EquationProblem`, `IODE`, `ODEProblem`, `PODEProblem`,
