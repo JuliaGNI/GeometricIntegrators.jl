@@ -38,8 +38,8 @@ end
 
 nlsolution(cache::AVF4Cache) = cache.x
 
-function Cache{ST}(problem::AVFProblemODE, ::AVF4; kwargs...) where {ST}
-    AVF4Cache{ST}(initial_conditions(problem); kwargs...)
+function Cache{ST}(problem::AVFProblemODE, ::AVF4) where {ST}
+    AVF4Cache{ST}(initial_conditions(problem))
 end
 
 @inline CacheType(ST, ::AVFProblemODE, ::AVF4) = AVF4Cache{ST}
@@ -92,8 +92,8 @@ end
 
 nlsolution(cache::AVF4PODECache) = cache.x
 
-function Cache{ST}(problem::AVFProblemPODE, ::AVF4; kwargs...) where {ST}
-    AVF4PODECache{ST}(initial_conditions(problem); kwargs...)
+function Cache{ST}(problem::AVFProblemPODE, ::AVF4) where {ST}
+    AVF4PODECache{ST}(initial_conditions(problem))
 end
 
 @inline CacheType(ST, ::AVFProblemPODE, ::AVF4) = AVF4PODECache{ST}

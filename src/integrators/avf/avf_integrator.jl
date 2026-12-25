@@ -27,8 +27,8 @@ end
 
 nlsolution(cache::AVFCache) = cache.x
 
-function Cache{ST}(problem::AVFProblemODE, ::AverageVectorField; kwargs...) where {ST}
-    AVFCache{ST}(initial_conditions(problem); kwargs...)
+function Cache{ST}(problem::AVFProblemODE, ::AverageVectorField) where {ST}
+    AVFCache{ST}(initial_conditions(problem))
 end
 
 @inline CacheType(ST, ::AVFProblemODE, ::AverageVectorField) = AVFCache{ST}
@@ -69,8 +69,8 @@ end
 
 nlsolution(cache::AVFPODECache) = cache.x
 
-function Cache{ST}(problem::AVFProblemPODE, ::AverageVectorField; kwargs...) where {ST}
-    AVFPODECache{ST}(initial_conditions(problem); kwargs...)
+function Cache{ST}(problem::AVFProblemPODE, ::AverageVectorField) where {ST}
+    AVFPODECache{ST}(initial_conditions(problem))
 end
 
 @inline CacheType(ST, ::AVFProblemPODE, ::AverageVectorField) = AVFPODECache{ST}
@@ -203,13 +203,13 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
     residual!(b, x, int)
 end
 
-function update!(sol, params, x::AbstractVector{DT},
+function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
         int::GeometricIntegrator{<:AVFMethod, <:AVFProblemODE}) where {DT}
     h = convert(DT, timestep(int))
     sol.q .+= h .* x
 end
 
-function update!(sol, params, x::AbstractVector{DT},
+function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
         int::GeometricIntegrator{<:AVFMethod, <:AVFProblemPODE}) where {DT}
     D = length(sol.q)
     h = convert(DT, timestep(int))
