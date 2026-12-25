@@ -8,12 +8,12 @@ In *GeometricIntegrators.jl* we support three basic types of equations:
 
 For each type, there are several subtypes:
 
-* standard equations ([`ODEProblem`](@ref), [`DAEProblem`](@ref), [`SDEProblem`](@ref)),
-* implicit equations ([`IODEProblem`](@ref), [`IDAEProblem`](@ref)),
-* partitioned equations ([`PODEProblem`](@ref), [`PDAEProblem`](@ref), [`PSDEProblem`](@ref)),
-* Hamiltonian equations ([`HODEProblem`](@ref), [`HDAEProblem`](@ref)),
-* Lagrangian equations ([`LODEProblem`](@ref), [`LDAEProblem`](@ref)),
-* split equations ([`SODEProblem`](@ref), [`SPSDEProblem`](@ref)).
+* standard equations ([`ODEProblem`](@extref GeometricEquations.ODEProblem), [`DAEProblem`](@extref GeometricEquations.DAEProblem), [`SDEProblem`](@extref GeometricEquations.SDEProblem)),
+* implicit equations ([`IODEProblem`](@extref GeometricEquations.IODEProblem), [`IDAEProblem`](@extref GeometricEquations.IDAEProblem)),
+* partitioned equations ([`PODEProblem`](@extref GeometricEquations.PODEProblem), [`PDAEProblem`](@extref GeometricEquations.PDAEProblem), [`PSDEProblem`](@extref GeometricEquations.PSDEProblem)),
+* Hamiltonian equations ([`HODEProblem`](@extref GeometricEquations.HODEProblem), [`HDAEProblem`](@extref GeometricEquations.HDAEProblem)),
+* Lagrangian equations ([`LODEProblem`](@extref GeometricEquations.LODEProblem), [`LDAEProblem`](@extref GeometricEquations.LDAEProblem)),
+* split equations ([`SODEProblem`](@extref GeometricEquations.SODEProblem), [`SPSDEProblem`](@extref GeometricEquations.SPSDEProblem)).
 
 Each equation holds a number of functions determining the vector field, constraints, and possibly additional information like parameters, periodicity, invariants and the Hamiltonian or Lagrangian.
 

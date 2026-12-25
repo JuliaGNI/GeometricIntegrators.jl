@@ -13,13 +13,22 @@ bib = CitationBibliography(joinpath(@__DIR__, "src", "GeometricIntegrators.bib")
 
 links = InterLinks(
     "GeometricEquations" => "https://JuliaGNI.github.io/GeometricEquations.jl/stable/",
+    "GeometricSolutions" => "https://JuliaGNI.github.io/GeometricSolutions.jl/stable/",
     "RungeKutta" => "https://juliagni.github.io/RungeKutta.jl/stable/"
 )
 
-# The docstring of `RungeKutta.Tableau`, which the manual renders, links `stability_at_infinity`,
-# which the manual does not document; resolve that link in RungeKutta's own manual.
+# Upstream docstrings rendered in this manual carry plain `@ref` links to symbols documented
+# in their own manuals: `RungeKutta.Tableau` links `stability_at_infinity`, and
+# `GeometricIntegratorsBase` docstrings link these `GeometricEquations` types.
 fallbacks = ExternalFallbacks(
-    "stability_at_infinity" => "@extref RungeKutta.stability_at_infinity";
+    "stability_at_infinity" => "@extref RungeKutta.stability_at_infinity",
+    "EquationProblem" => "@extref GeometricEquations.EquationProblem",
+    "IODE" => "@extref GeometricEquations.IODE",
+    "ODEProblem" => "@extref GeometricEquations.ODEProblem",
+    "PODEProblem" => "@extref GeometricEquations.PODEProblem",
+    "HODEProblem" => "@extref GeometricEquations.HODEProblem",
+    "IODEProblem" => "@extref GeometricEquations.IODEProblem",
+    "LODEProblem" => "@extref GeometricEquations.LODEProblem";
     automatic = false
 )
 
@@ -133,8 +142,6 @@ makedocs(
         GeometricIntegrators,
         GeometricIntegratorsBase,
         GeometricBase,
-        GeometricEquations,
-        GeometricSolutions,
         RungeKutta
     ]
 )

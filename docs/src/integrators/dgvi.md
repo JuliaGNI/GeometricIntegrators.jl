@@ -19,7 +19,7 @@ that is usually given by the total energy of the system.
     Throughout this page $\nabla \vartheta (q) \cdot w$ is to be read as
     $\nabla \vartheta^{T} (q) \cdot w$, i.e. with the transpose of the Jacobian of the
     one-form. That is the convention the implementations use, and the one in which the
-    projection function `g` of an [`IODE`](@ref)/[`LODE`](@ref) is defined,
+    projection function `g` of an [`IODE`](@extref GeometricEquations.IODE)/[`LODE`](@extref GeometricEquations.LODE) is defined,
     $g(t, q, \lambda) = \nabla \vartheta^{T} (q) \cdot \lambda$.
 
 

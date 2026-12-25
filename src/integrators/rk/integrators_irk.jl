@@ -1,5 +1,5 @@
 @doc raw"""
-Implicit Runge-Kutta method solving the explicit system of equations for [`ODE`](@ref)s
+Implicit Runge-Kutta method solving the explicit system of equations for [`ODE`](@extref GeometricEquations.ODE)s
 ```math
 \begin{aligned}
 V_{n,i} &= v (t_i, Q_{n,i}) , &
@@ -7,7 +7,7 @@ Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , &
 q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} .
 \end{aligned}
 ```
-or the implicit systems of equations for [`IODE`](@ref)s and [`LODE`](@ref)s,
+or the implicit systems of equations for [`IODE`](@extref GeometricEquations.IODE)s and [`LODE`](@extref GeometricEquations.LODE)s,
 ```math
 \begin{aligned}
 P_{n,i} &= \vartheta (Q_{n,i}) , &

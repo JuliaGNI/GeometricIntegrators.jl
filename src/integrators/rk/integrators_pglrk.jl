@@ -1,6 +1,6 @@
 @doc raw"""
 Projected Gauss-Legendre Runge-Kutta method: an energy-preserving Gauss collocation
-method for [`ODE`](@ref)s carrying an invariant `h`.
+method for [`ODE`](@extref GeometricEquations.ODE)s carrying an invariant `h`.
 
 The method uses the one-parameter family of tableaus of [`CoefficientsPGLRK`](@ref),
 ```math

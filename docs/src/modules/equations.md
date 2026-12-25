@@ -1,37 +1,31 @@
-
 # Equations
 
-The following data structures are all implemented in [GeometricEquations.jl](https://github.com/JuliaGNI/GeometricEquations.jl).
-
-```@docs
-GeometricEquations.GeometricEquation
-```
+The equation data structures are implemented and documented in [GeometricEquations.jl](https://JuliaGNI.github.io/GeometricEquations.jl/stable/).
+All equation types derive from [`GeometricEquation`](@extref GeometricEquations.GeometricEquation).
 
 ## Ordinary Differential Equations
 
-```@docs
-GeometricEquations.ODE
-GeometricEquations.PODE
-GeometricEquations.HODE
-GeometricEquations.IODE
-GeometricEquations.LODE
-GeometricEquations.SODE
-```
+* [`ODE`](@extref GeometricEquations.ODE)
+* [`PODE`](@extref GeometricEquations.PODE)
+* [`HODE`](@extref GeometricEquations.HODE)
+* [`IODE`](@extref GeometricEquations.IODE)
+* [`LODE`](@extref GeometricEquations.LODE)
+* [`SODE`](@extref GeometricEquations.SODE)
 
 ## Differential Algebraic Equations
 
-```@docs
-GeometricEquations.DAE
-GeometricEquations.PDAE
-GeometricEquations.HDAE
-GeometricEquations.IDAE
-GeometricEquations.LDAE
-```
+* [`DAE`](@extref GeometricEquations.DAE)
+* [`PDAE`](@extref GeometricEquations.PDAE)
+* [`HDAE`](@extref GeometricEquations.HDAE)
+* [`IDAE`](@extref GeometricEquations.IDAE)
+* [`LDAE`](@extref GeometricEquations.LDAE)
 
 ## Stochastic Differential Equations
 
-```@docs
-GeometricEquations.SDE
-GeometricEquations.PSDE
-GeometricEquations.SPSDE
-```
+* [`SDE`](@extref GeometricEquations.SDE)
+* [`PSDE`](@extref GeometricEquations.PSDE)
+* [`SPSDE`](@extref GeometricEquations.SPSDE)
+
+## Discrete Equations
+
+* [`DELE`](@extref GeometricEquations.DELE)

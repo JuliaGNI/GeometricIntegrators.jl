@@ -69,7 +69,7 @@ For testing purposes [`VPRKpStandard`](@ref) provides some additional constructo
 The variational projections, [`VPRKpVariational`](@ref), [`VPRKpVariationalP`](@ref) and [`VPRKpVariationalQ`](@ref), can be solved only where the Jacobian $\nabla \vartheta$ of the one-form is invertible.
 On a degenerate Lagrangian with a component of $\vartheta$ that is zero everywhere, such as the guiding-centre problem of GeometricProblems, the Jacobian of the projection is singular, the first step fails with the solver status `SINGULAR`, and the run ends with `retcode` `InternalLinearSolveFailed` (known issue K57).
 
-All of the above integrators that are available are applied to either an [`IODEProblem`](@ref) or [`LODEProblem`](@ref) and instantiated as follows:
+All of the above integrators that are available are applied to either an [`IODEProblem`](@extref GeometricEquations.IODEProblem) or [`LODEProblem`](@extref GeometricEquations.LODEProblem) and instantiated as follows:
 ```julia
 int = GeometricIntegrator(iode, VPRK(Gauss(1)))
 ```

@@ -1,49 +1,44 @@
-
 # Problem Types
 
-The following data structures are all implemented in [GeometricEquations.jl](https://github.com/JuliaGNI/GeometricEquations.jl).
-Each problem type is derived from [`EquationProblem`](@ref).
+The problem data structures are implemented and documented in [GeometricEquations.jl](https://JuliaGNI.github.io/GeometricEquations.jl/stable/).
+Each problem type is derived from [`EquationProblem`](@extref GeometricEquations.EquationProblem).
 
 ## Geometric Equation Problems
 
-```@docs
-GeometricEquations.GeometricProblem
-GeometricEquations.EquationProblem
-GeometricEquations.EnsembleProblem
-```
+* [`GeometricProblem`](@extref GeometricEquations.GeometricProblem)
+* [`EquationProblem`](@extref GeometricEquations.EquationProblem)
+* [`EnsembleProblem`](@extref GeometricEquations.EnsembleProblem)
 
 ## Ordinary Differential Equations
 
-```@docs
-GeometricEquations.ODEProblem
-GeometricEquations.PODEProblem
-GeometricEquations.HODEProblem
-GeometricEquations.IODEProblem
-GeometricEquations.LODEProblem
-GeometricEquations.SODEProblem
-```
+* [`ODEProblem`](@extref GeometricEquations.ODEProblem)
+* [`PODEProblem`](@extref GeometricEquations.PODEProblem)
+* [`HODEProblem`](@extref GeometricEquations.HODEProblem)
+* [`IODEProblem`](@extref GeometricEquations.IODEProblem)
+* [`LODEProblem`](@extref GeometricEquations.LODEProblem)
+* [`SODEProblem`](@extref GeometricEquations.SODEProblem)
 
 ## Differential Algebraic Equations
 
-```@docs
-GeometricEquations.DAEProblem
-GeometricEquations.PDAEProblem
-GeometricEquations.HDAEProblem
-GeometricEquations.IDAEProblem
-GeometricEquations.LDAEProblem
-```
+* [`DAEProblem`](@extref GeometricEquations.DAEProblem)
+* [`PDAEProblem`](@extref GeometricEquations.PDAEProblem)
+* [`HDAEProblem`](@extref GeometricEquations.HDAEProblem)
+* [`IDAEProblem`](@extref GeometricEquations.IDAEProblem)
+* [`LDAEProblem`](@extref GeometricEquations.LDAEProblem)
 
 ## Stochastic Differential Equations
 
-```@docs
-GeometricEquations.SDEProblem
-GeometricEquations.PSDEProblem
-GeometricEquations.SPSDEProblem
-```
+* [`SDEProblem`](@extref GeometricEquations.SDEProblem)
+* [`PSDEProblem`](@extref GeometricEquations.PSDEProblem)
+* [`SPSDEProblem`](@extref GeometricEquations.SPSDEProblem)
 
 ## Stochastic Processes
 
-```@docs
-GeometricEquations.WienerProcess
-GeometricEquations.GridProcess
-```
+The driving process of a stochastic problem, passed as its `noise` argument.
+
+* [`WienerProcess`](@extref GeometricEquations.WienerProcess)
+* [`GridProcess`](@extref GeometricEquations.GridProcess)
+
+## Discrete Equations
+
+* [`DELEProblem`](@extref GeometricEquations.DELEProblem)
