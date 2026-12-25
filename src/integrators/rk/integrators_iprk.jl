@@ -25,7 +25,7 @@ b_{i} \bar{a}_{ij} + \bar{b}_{j} a_{ji} &= b_{i} \bar{b}_{j} , &
 \end{aligned}
 ```
 
-For implicit equations like [`IODE`](@ref)s and [`LODE`](@ref)s this method is solving the system
+For implicit equations like [`IODE`](@extref GeometricEquations.IODE)s and [`LODE`](@extref GeometricEquations.LODE)s this method is solving the system
 ```math
 \begin{aligned}
 P_{n,i} &= \vartheta (Q_{n,i}, V_{n,i}) , &

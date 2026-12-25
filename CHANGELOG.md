@@ -11,6 +11,24 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
+## [Unreleased] — targeting 0.22.1
+
+### Documentation
+
+* **Equation, problem and solution references link to the upstream manuals via `@extref`.** The
+  `Equations`, `Problems` and `Solutions` pages replace local `@docs` and `@autodocs` blocks
+  for `GeometricEquations` and `GeometricSolutions` with prose and `@extref` links to their
+  published manuals, leaving the pre-existing `Solution Steps` `@autodocs` block on `Solutions`
+  untouched. Manual pages and integrator docstrings convert plain `@ref` links for
+  `GeometricEquations` types to `@extref`.
+* **`docs/make.jl` stops rendering `GeometricEquations` and `GeometricSolutions` as local
+  `modules`.** It adds `GeometricSolutions` to `InterLinks` and registers `ExternalFallbacks` for
+  the `GeometricEquations` types (`EquationProblem`, `IODE`, `ODEProblem`, `PODEProblem`,
+  `HODEProblem`, `IODEProblem`, `LODEProblem`) referenced via plain `@ref` in
+  `GeometricIntegratorsBase` docstrings rendered on the `Base` page, so cross-references resolve
+  without duplicating upstream documentation. No API, signature or runtime behaviour changes.
+
+
 ## [0.22.0] — 2026-12-25
 
 ### Breaking Changes

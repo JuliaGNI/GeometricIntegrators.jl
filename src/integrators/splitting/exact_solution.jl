@@ -1,5 +1,5 @@
 """
-Implements the [`GeometricIntegrator`](@ref) interface for the exact solution of a substep in [`SODE`](@ref).
+Implements the [`GeometricIntegrator`](@ref) interface for the exact solution of a substep in [`SODE`](@extref GeometricEquations.SODE).
 """
 struct ExactSolution <: GeometricMethod end
 

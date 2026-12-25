@@ -2,7 +2,7 @@
 Formal Lagrangian Runge-Kutta Method.
 
 Applies a Runge-Kutta method to the *formal Lagrangian* of a noncanonical
-Hamiltonian system. Given an [`LODE`](@ref) or [`IODE`](@ref) whose vector field
+Hamiltonian system. Given an [`LODE`](@extref GeometricEquations.LODE) or [`IODE`](@extref GeometricEquations.IODE) whose vector field
 ``v`` is determined by
 ```math
 \dot{q} = v(q) = \bar{\Omega}^{-T} (q) \, \nabla H (q) ,

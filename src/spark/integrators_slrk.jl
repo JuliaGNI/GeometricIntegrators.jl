@@ -128,7 +128,7 @@ the momentum-stage equation instead — see `residual_correction!`.)
 # Requirements on the problem
 
 !!! warning
-    `SLRK` requires the [`LDAEProblem`](@ref)'s `f` to be the **full** force
+    `SLRK` requires the [`LDAEProblem`](@extref GeometricEquations.LDAEProblem)'s `f` to be the **full** force
     ``\partial L / \partial q = - \nabla H + \nabla \vartheta \cdot v``, because `F`
     is used directly both in the ``p`` update and as ``\dot{p}`` in the secondary
     constraint ``\psi``. This is the *opposite* convention to `VSPARKsecondary`,
