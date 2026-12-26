@@ -107,6 +107,18 @@ Pages   = [
         ]
 ```
 
+## Discrete-Gradient Rules
+
+```@autodocs
+Modules = [GeometricIntegrators.Integrators]
+Pages   = [
+            "integrators/dg/dg_common.jl",
+            "integrators/dg/gonzalez_gradient.jl",
+            "integrators/dg/mean_value_gradient.jl",
+            "integrators/dg/itoh_abe_gradient.jl",
+        ]
+```
+
 ## Splitting and Composition Methods
 
 ```@autodocs

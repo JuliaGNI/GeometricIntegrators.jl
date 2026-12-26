@@ -50,7 +50,7 @@ import GeometricIntegratorsBase: isodemethod, ispodemethod, ishodemethod, isiode
 import GeometricIntegratorsBase: isdaemethod, ispdaemethod, ishdaemethod, isidaemethod,
                                  isldaemethod
 import GeometricIntegratorsBase: default_solver, default_iguess,
-                                 solversize
+                                 solversize, discrete_gradient!
 
 import ForwardDiff
 import GeometricSolvers
@@ -82,6 +82,8 @@ export RKMethod, ERKMethod, IRKMethod, DIRKMethod
 export PRKMethod, EPRKMethod, IPRKMethod, VPRKMethod, DVIMethod
 export AVFMethod
 export AbstractSplittingMethod
+export GonzalezGradient, MeanValueGradient, AVFGradient, ItohAbeGradient,
+       DiscreteGradientCache
 
 export RK, PRK
 
@@ -204,6 +206,11 @@ include("integrators/avf/avf_method.jl")
 include("integrators/avf/avf_integrator.jl")
 include("integrators/avf/avf4_method.jl")
 include("integrators/avf/avf4_integrator.jl")
+
+include("integrators/dg/dg_common.jl")
+include("integrators/dg/gonzalez_gradient.jl")
+include("integrators/dg/mean_value_gradient.jl")
+include("integrators/dg/itoh_abe_gradient.jl")
 
 export NoProjection, projection
 
