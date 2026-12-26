@@ -1017,3 +1017,28 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   with `ReturnCode.Success`.
 - kind: upstream
 - found: 2026-12-26
+
+### K80 · `GonzalezGradient(M)` accepts a `Matrix{ForwardDiff.Dual}` metric that fails in primal `discrete_gradient!`
+
+- location: `src/integrators/dg/gonzalez_gradient.jl` `function _validate_gonzalez_metric(M::AbstractMatrix)`
+- evidence: `_validate_gonzalez_metric` checks `eltype(M) <: Real && isconcretetype(eltype(M))`,
+  which admits `ForwardDiff.Dual` because `ForwardDiff.Dual <: Real`. Calling
+  `discrete_gradient!(zeros(2), [0.5, 0.3], [1.5, 0.3], H2, ∇H2!, GonzalezGradient(M_dual))` with
+  `M_dual = [ForwardDiff.Dual(2.0, 1.0) ForwardDiff.Dual(0.0, 0.0); ForwardDiff.Dual(0.0, 0.0) ForwardDiff.Dual(3.0, 0.0)]`
+  and `H2(z) = (z[1]^2 + z[2]^2) / 2` throws
+  `MethodError: no method matching Float64(::ForwardDiff.Dual{Nothing, Float64, 1})` when `mul!`
+  writes into the `Vector{Float64}` scratch buffer. Kept as-is under the concrete-`Real` metric
+  contract decided for discrete-gradient rules.
+- kind: found late
+- found: 2026-12-26
+
+### K81 · `_dg_midpoint` overflows a near-`floatmax` `ForwardDiff.Dual` partial when the primal sum is finite
+
+- location: `src/integrators/dg/dg_common.jl` `@inline function _dg_midpoint(a, b)`
+- evidence: `_dg_midpoint(a, b)` branches on `isfinite(_dg_primal_value(a + b))` so subnormal
+  primal values are not halved to zero. For `d = ForwardDiff.Dual(nextfloat(0.0), 1.0e308)`,
+  `a + b` has finite primal `1.0e-323` and overflowing partial `Inf`, so
+  `_dg_midpoint(d, d)` returns `Dual(5.0e-324, Inf)` whereas `d / 2 + d / 2` returns
+  `Dual(0.0, 1.0e308)`. Kept as-is under the midpoint subnormal-preservation contract.
+- kind: found late
+- found: 2026-12-26

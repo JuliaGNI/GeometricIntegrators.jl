@@ -47,8 +47,8 @@ struct DiscreteGradientCache{ST}
             dg::AbstractDiscreteGradient, ::Type{ST}, n::Integer) where {ST}
         isconcretetype(ST) || throw(ArgumentError(
             "DiscreteGradientCache element type ST must be concrete, got $(ST)"))
-        ST <: Number || throw(ArgumentError(
-            "DiscreteGradientCache element type ST must be a Number type, got $(ST)"))
+        ST <: Real || throw(ArgumentError(
+            "DiscreteGradientCache element type ST must be a Real type, got $(ST)"))
         !(n isa Bool) && n >= 0 || throw(ArgumentError(
             "DiscreteGradientCache length n must be an integer ≥ 0, got $(repr(n))"))
         n <= typemax(Int) || throw(ArgumentError(

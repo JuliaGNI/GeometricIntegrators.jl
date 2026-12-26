@@ -59,12 +59,21 @@ function _validate_dg_cache_rule(dg::GonzalezGradient, n::Int)
     return nothing
 end
 
-function _dg_matrix_maxabs(M::Diagonal, ::Type{PT}) where {PT}
+@inline function _dg_scaled_entry(x, m_scale, ::Type{PT}, ::Type{MT}) where {PT, MT}
+    return convert(PT, convert(MT, x) / m_scale)
+end
+@inline function _dg_scaled_entry(
+        x::ForwardDiff.Dual, m_scale, ::Type{PT}, ::Type{MT}) where {PT, MT}
+    return x / m_scale
+end
+
+function _dg_active_matrix_maxabs(M::Diagonal, Δs::AbstractVector, ::Type{PT}) where {PT}
     d = M.diag
-    MT = eltype(d) <: Integer ? PT : _avf_primal_type(eltype(d))
+    MT = promote_type(PT, _avf_primal_type(eltype(d)))
     m_scale = zero(MT)
-    @inbounds for i in eachindex(d)
-        a = abs(_dg_primal_value(eltype(d) <: Integer ? PT(d[i]) : d[i]))
+    @inbounds for i in eachindex(d, Δs)
+        iszero(Δs[i]) && continue
+        a = abs(convert(MT, _dg_primal_value(d[i])))
         if a > m_scale
             m_scale = a
         end
@@ -72,12 +81,14 @@ function _dg_matrix_maxabs(M::Diagonal, ::Type{PT}) where {PT}
     return m_scale
 end
 
-function _dg_matrix_maxabs(M::AbstractMatrix, ::Type{PT}) where {PT}
-    MT = eltype(M) <: Integer ? PT : _avf_primal_type(eltype(M))
+function _dg_active_matrix_maxabs(
+        M::AbstractMatrix, Δs::AbstractVector, ::Type{PT}) where {PT}
+    MT = promote_type(PT, _avf_primal_type(eltype(M)))
     m_scale = zero(MT)
     @inbounds for j in axes(M, 2)
+        iszero(Δs[j]) && continue
         for i in axes(M, 1)
-            a = abs(_dg_primal_value(eltype(M) <: Integer ? PT(M[i, j]) : M[i, j]))
+            a = abs(convert(MT, _dg_primal_value(M[i, j])))
             if a > m_scale
                 m_scale = a
             end
@@ -89,9 +100,14 @@ end
 function _dg_scaled_mul!(
         cs::Vector{ST}, M::Diagonal, Δs::Vector{ST}, m_scale, ::Type{PT}) where {ST, PT}
     d = M.diag
+    MT = promote_type(PT, _avf_primal_type(eltype(d)))
     @inbounds for i in eachindex(cs, d, Δs)
-        m_ii = eltype(d) <: Integer ? (PT(d[i]) / m_scale) : convert(PT, d[i] / m_scale)
-        cs[i] = m_ii * Δs[i]
+        Δs_i = Δs[i]
+        if iszero(Δs_i)
+            cs[i] = zero(ST)
+        else
+            cs[i] = _dg_scaled_entry(d[i], m_scale, PT, MT) * Δs_i
+        end
     end
     return cs
 end
@@ -100,16 +116,48 @@ function _dg_scaled_mul!(
         cs::Vector{ST}, M::AbstractMatrix, Δs::Vector{ST}, m_scale, ::Type{PT}) where {
         ST, PT}
     n = length(cs)
+    MT = promote_type(PT, _avf_primal_type(eltype(M)))
     fill!(cs, zero(ST))
     @inbounds for j in 1:n
         Δs_j = Δs[j]
+        iszero(Δs_j) && continue
         for i in 1:n
-            m_ij = eltype(M) <: Integer ? (PT(M[i, j]) / m_scale) :
-                   convert(PT, M[i, j] / m_scale)
-            cs[i] += m_ij * Δs_j
+            cs[i] += _dg_scaled_entry(M[i, j], m_scale, PT, MT) * Δs_j
         end
     end
     return cs
+end
+
+function _dg_scaled_quadform(
+        M::Diagonal, Δs::Vector{ST}, m_scale, ::Type{PT}) where {ST, PT}
+    d = M.diag
+    MT = promote_type(PT, _avf_primal_type(eltype(d)))
+    acc = zero(ST)
+    @inbounds for i in eachindex(d, Δs)
+        Δs_i = Δs[i]
+        iszero(Δs_i) && continue
+        acc += Δs_i * (_dg_scaled_entry(d[i], m_scale, PT, MT) * Δs_i)
+    end
+    return acc
+end
+
+function _dg_scaled_quadform(
+        M::AbstractMatrix, Δs::Vector{ST}, m_scale, ::Type{PT}) where {ST, PT}
+    n = length(Δs)
+    MT = promote_type(PT, _avf_primal_type(eltype(M)))
+    acc = zero(ST)
+    @inbounds for j in 1:n
+        Δs_j = Δs[j]
+        iszero(Δs_j) && continue
+        col_dot = zero(ST)
+        for i in 1:n
+            Δs_i = Δs[i]
+            iszero(Δs_i) && continue
+            col_dot += Δs_i * _dg_scaled_entry(M[i, j], m_scale, PT, MT)
+        end
+        acc += col_dot * Δs_j
+    end
+    return acc
 end
 
 function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
@@ -177,14 +225,35 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
     if dg.metric === nothing
         denom = dot(Δs, Δs)
     else
-        m_scale = _dg_matrix_maxabs(dg.metric, PT)
-        if iszero(m_scale)
-            throw(ArgumentError(
-                "GonzalezGradient: metric inner product Δ' * M * Δ must be positive for z₁ ≠ z₀, got $(zero(PT))"))
-        end
-        _dg_scaled_mul!(cs, dg.metric, Δs, m_scale, PT)
+        mul!(cs, dg.metric, Δs)
         denom = dot(Δs, cs)
         denom_val = _dg_primal_value(denom)
+        cs_finite = all(x -> isfinite(_dg_primal_value(x)), cs)
+        subnormal_denom = (PT <: Union{Float16, Float32, Float64}) &&
+                          isfinite(denom_val) && !iszero(denom_val) &&
+                          abs(denom_val) < floatmin(PT)
+        need_scale = !cs_finite || !isfinite(denom_val) || iszero(denom_val) ||
+                     subnormal_denom
+        if need_scale
+            m_active = _dg_active_matrix_maxabs(dg.metric, Δs, PT)
+            if iszero(m_active)
+                throw(ArgumentError(
+                    "GonzalezGradient: metric inner product Δ' * M * Δ must be positive for z₁ ≠ z₀, got $(zero(PT))"))
+            end
+            if subnormal_denom && cs_finite && denom_val > zero(PT)
+                denom_fb = _dg_scaled_quadform(dg.metric, Δs, m_active, PT)
+                denom_fb_val = _dg_primal_value(denom_fb)
+                if isfinite(denom_fb_val) && !iszero(denom_fb_val)
+                    _dg_scaled_mul!(cs, dg.metric, Δs, m_active, PT)
+                    denom = dot(Δs, cs)
+                    denom_val = _dg_primal_value(denom)
+                end
+            else
+                _dg_scaled_mul!(cs, dg.metric, Δs, m_active, PT)
+                denom = dot(Δs, cs)
+                denom_val = _dg_primal_value(denom)
+            end
+        end
         if isfinite(denom_val) && denom_val <= zero(PT)
             throw(ArgumentError(
                 "GonzalezGradient: metric inner product Δ' * M * Δ must be positive for z₁ ≠ z₀, got $(denom_val)"))
@@ -199,11 +268,19 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
     H_z1 = H(z₁_u)
     ΔH_scaled = scale_overflow ? (_dg_safe_diff_div(H_z1, H_z0, half_scale) / 2) :
                 _dg_safe_diff_div(H_z1, H_z0, scale)
-    α = (ΔH_scaled - g_dot_Δs) / denom
+    r = ΔH_scaled - g_dot_Δs
+    α = r / denom
+    α_val = _dg_primal_value(α)
 
     dir = dg.metric === nothing ? Δs : cs
-    @inbounds for i in 1:n
-        ∇̄[i] += α * dir[i]
+    if isfinite(α_val) && !(iszero(α_val) && !iszero(_dg_primal_value(r)))
+        @inbounds for i in 1:n
+            ∇̄[i] += α * dir[i]
+        end
+    else
+        @inbounds for i in 1:n
+            ∇̄[i] += r * (dir[i] / denom)
+        end
     end
 
     return ∇̄

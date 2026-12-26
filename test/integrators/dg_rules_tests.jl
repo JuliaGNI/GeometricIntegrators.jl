@@ -247,8 +247,10 @@ end
         dg_g, Float64, Int128(typemax(Int)) + 1)
     @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be concrete" DiscreteGradientCache(
         dg_g, Real, 2)
-    @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be a Number type" DiscreteGradientCache(
+    @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be a Real type" DiscreteGradientCache(
         dg_g, String, 2)
+    @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be a Real type" DiscreteGradientCache(
+        dg_g, ComplexF64, 2)
     @test_throws r"^ArgumentError: DiscreteGradientCache state vector z₀ must have a concrete Real element type" DiscreteGradientCache(
         dg_g, Any[1.0, 2.0])
     @test_throws r"^ArgumentError: DiscreteGradientCache state vector z₀ must have a concrete Real element type" DiscreteGradientCache(
@@ -576,7 +578,7 @@ end
             z -> discrete_gradient!(similar(z), z0_f32, z, _dg_H_poly4, _dg_∇H_poly4!, dg),
             z1_f32; ε = 1.0f-3)
         @test all(isfinite, J_neq)
-        # Central FD bound: 10 * (ε^2 + eps(Float32) / ε) ≈ 1.2e-3 for ε = 1f-3
+        # Central FD bound: 8 * (ε^2 + eps(Float32) / ε) ≈ 9.6e-4 < 1.0f-3 for ε = 1f-3
         @test maximum(abs.(J_neq .- J_fd)) < 1.0f-3
 
         J_eq = FD.jacobian(
@@ -604,13 +606,23 @@ end
     z0_nf = [0.75, -0.55]
     for bad in (NaN, Inf, -Inf)
         for dg in (GonzalezGradient(), GonzalezGradient([2.3 0.4; 0.4 0.7]),
-            MeanValueGradient(3))
+            MeanValueGradient(3), ItohAbeGradient(; symmetric = true))
             J_bad = FD.jacobian(
                 z -> discrete_gradient!(
                     similar(z), z0_nf, z, _dg_H_poly2, _dg_∇H_poly2!, dg),
                 [0.5, bad])
             @test all(isnan, J_bad)
         end
+        J_bad_ia2 = FD.jacobian(
+            z -> discrete_gradient!(
+                similar(z), z0_nf, z, _dg_H_poly2, _dg_∇H_poly2!, ItohAbeGradient()),
+            [0.5, bad])
+        @test all(isnan, J_bad_ia2[2, :])
+        J_bad_ia1 = FD.jacobian(
+            z -> discrete_gradient!(
+                similar(z), z0_nf, z, _dg_H_poly2, _dg_∇H_poly2!, ItohAbeGradient()),
+            [bad, 0.5])
+        @test all(isnan, J_bad_ia1)
     end
 
     # Equal Dual inputs z0 === z1 preserve exact Hessian-vector product ∂(∇H(z))/∂z
@@ -808,7 +820,7 @@ end
         end
     end
 
-    # Hostile 1D scalar inputs: 0, -0, nextfloat(0), floatmin, eps, 1, floatmax/2, floatmax
+    # Hostile 1D scalar inputs: 0, -0, nextfloat(0), floatmin, eps, 1
     for T in (Float32, Float64, BigFloat)
         for x in (zero(T), -zero(T), nextfloat(zero(T)), floatmin(T), eps(T), one(T))
             z0 = T[x]
@@ -820,7 +832,7 @@ end
                 discrete_gradient!(∇̄, z0, z1, _dg_H_poly1, _dg_∇H_poly1!, dg)
                 @test all(isfinite, ∇̄)
                 g_ref = _dg_∇H_poly1!(zeros(T, 1), z0)
-                @test isapprox(∇̄, g_ref; rtol = 8 * eps(T), atol = 8 * eps(T))
+                @test isapprox(∇̄, g_ref; rtol = 8 * eps(T), atol = zero(T))
             end
         end
     end
@@ -866,11 +878,30 @@ end
         # Opposite-sign huge finite z0, z1 where z1[1] - z0[1] overflows
         z0_opp = T[-s, zero(T)]
         z1_opp = T[s, one(T)]
+        H_opp(z) = (z[1] * inv_s) * (one(T) + z[2])
+        ∇H_opp!(g, z) = (g[1] = inv_s * (one(T) + z[2]); g[2] = z[1] * inv_s; g)
         for dg in (GonzalezGradient(), GonzalezGradient(T[2 0; 0 3]),
             MeanValueGradient(3, T), ItohAbeGradient(),
             ItohAbeGradient(; symmetric = true))
-            ∇̄_opp = discrete_gradient!(zeros(T, 2), z0_opp, z1_opp, H_c, ∇H_c!, dg)
+            ∇̄_c = discrete_gradient!(zeros(T, 2), z0_opp, z1_opp, H_c, ∇H_c!, dg)
+            @test all(isfinite, ∇̄_c)
+            if dg isa ItohAbeGradient && !dg.symmetric
+                @test ∇̄_c[1] == zero(T)
+                @test isapprox(∇̄_c[2], one(T); rtol = 16 * eps(T), atol = zero(T))
+            else
+                @test isapprox(∇̄_c[1], T(0.5) * inv_s; rtol = 16 * eps(T), atol = zero(T))
+                @test abs(∇̄_c[2]) <= 16 * eps(T)
+            end
+
+            ∇̄_opp = discrete_gradient!(zeros(T, 2), z0_opp, z1_opp, H_opp, ∇H_opp!, dg)
             @test all(isfinite, ∇̄_opp)
+            if dg isa ItohAbeGradient && !dg.symmetric
+                @test isapprox(∇̄_opp[1], inv_s; rtol = 16 * eps(T), atol = zero(T))
+                @test isapprox(∇̄_opp[2], one(T); rtol = 16 * eps(T), atol = zero(T))
+            else
+                @test isapprox(∇̄_opp[1], T(1.5) * inv_s; rtol = 16 * eps(T), atol = zero(T))
+                @test abs(∇̄_opp[2]) <= 16 * eps(T)
+            end
         end
 
         # Partial coordinate match at huge finite z0[1] in ItohAbeGradient
@@ -899,23 +930,213 @@ end
     @test all(isfinite, ∇̄_big_ia)
     @test isapprox(∇̄_big_ia[1], 0.4 * floatmax(Float64); rtol = 8 * eps(Float64))
 
-    # Metric-scaling invariance at extreme M magnitudes in GonzalezGradient(M)
+    # Symmetric ItohAbeGradient midpoint averaging at floatmax(T) sweep entries
+    for T in (Float32, Float64)
+        H_lin_max(z) = floatmax(T) * z[1]
+        ∇H_lin_max!(g, z) = (g[1] = floatmax(T); g)
+        ∇̄_max = discrete_gradient!(zeros(T, 1), T[0], T[1], H_lin_max, ∇H_lin_max!,
+            ItohAbeGradient(; symmetric = true))
+        @test isfinite(∇̄_max[1])
+        @test ∇̄_max[1] == floatmax(T)
+    end
+
+    # Metric-scaling invariance and direct-then-active-scaled fallback in GonzalezGradient(M)
+    H_q4(z) = (z[1]^2 + z[2]^2) / 2 + (z[1]^4 + z[2]^4) / 4
+    ∇H_q4!(g, z) = (g[1] = z[1] + z[1]^3; g[2] = z[2] + z[2]^3; g)
+
+    # Ill-conditioned SPD metrics where global maxabs scaling underflows active entries
+    for (T, M) in (
+        (Float32, Diagonal(Float32[1.0f-10, 1.0f30])),
+        (Float32, Float32[1.0f-10 0.0f0; 0.0f0 1.0f30]),
+        (Float32, Diagonal(Float32[1.0f-20, 1.0f20])),
+        (Float32, Diagonal(Float32[1.0f-25, 1.0f25])),
+        (Float64, Diagonal([1.0e-160, 1.0e160])),
+        (Float64, Diagonal([1.0e-100, 1.0e250])),
+        (Float64, Diagonal([1.0e-200, 1.0e200])),
+        (Float32, Diagonal([floatmax(Float32) / 2.0f0, floatmin(Float32)])),
+        (Float32, Diagonal([floatmin(Float32), floatmax(Float32) / 2.0f0])),
+        (Float64, Diagonal([floatmax(Float64) / 2.0, floatmin(Float64)])),
+        (Float64, Diagonal([floatmin(Float64), floatmax(Float64) / 2.0]))
+    )
+        z0 = T[0.5, 0.3]
+        z1 = T[1.5, 0.3]
+        ∇̄ = discrete_gradient!(zeros(T, 2), z0, z1, H_q4, ∇H_q4!, GonzalezGradient(M))
+        @test eltype(∇̄) === T
+        @test all(isfinite, ∇̄)
+        @test isapprox(∇̄, T[2.25, 0.327]; rtol = 16 * eps(T))
+    end
+    for (T, M) in (
+        (Float32, Diagonal(Float32[1.0f0, 1.0f38])),
+        (Float64, Diagonal([1.0, 1.0e308]))
+    )
+        z0 = T[0.5, 0.3]
+        z1 = T[3.5, 0.3]
+        ∇̄ = discrete_gradient!(zeros(T, 2), z0, z1, H_q4, ∇H_q4!, GonzalezGradient(M))
+        @test eltype(∇̄) === T
+        @test all(isfinite, ∇̄)
+        @test isapprox(∇̄, T[14.5, 0.327]; rtol = 16 * eps(T))
+    end
+    # Coincident z1 == z0 near floatmax with floatmin metric
+    for T in (Float32, Float64)
+        z0_fm = T[floatmax(T) * T(0.75)]
+        ∇̄_fm = discrete_gradient!(zeros(T, 1), z0_fm, copy(z0_fm), H_q1, ∇H_q1!,
+            GonzalezGradient(fill(floatmin(T), 1, 1)))
+        @test isfinite(∇̄_fm[1])
+        @test ∇̄_fm[1] == floatmax(T) * T(0.75)
+    end
+
+    # Metric-vector product cs overflows to Inf32 in Float32 (both Float32 M and Float64 M)
+    z0_cs = Float32[0.0, 0.0]
+    z1_cs = Float32[1.0, 1.0]
+    H0_cs = _dg_H_poly2(z0_cs)
+    H1_cs = _dg_H_poly2(z1_cs)
+    for M_cs in (Float32[3.0f38 3.0f38; 3.0f38 3.0f38], Float64[1.0e100 0.0; 0.0 1.0e100])
+        ∇̄_cs = discrete_gradient!(zeros(Float32, 2), z0_cs, z1_cs,
+            _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient(M_cs))
+        @test all(isfinite, ∇̄_cs)
+        @test abs(dot(∇̄_cs, z1_cs - z0_cs) - (H1_cs - H0_cs)) <
+              64 * eps(Float32) * (abs(H1_cs) + abs(H0_cs) + 1.0f0)
+    end
+
+    # Finite cs ([3f38, 3f38]) whose inner product denom = dot(Δs, cs) overflows to Inf32
+    ∇̄_id32_diag = discrete_gradient!(zeros(Float32, 2), z0_cs, z1_cs,
+        _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient())
+    ∇̄_dinf = discrete_gradient!(
+        zeros(Float32, 2), z0_cs, z1_cs, _dg_H_poly2, _dg_∇H_poly2!,
+        GonzalezGradient(Diagonal(Float32[3.0f38, 3.0f38])))
+    @test all(isfinite, ∇̄_dinf)
+    @test isapprox(∇̄_dinf, ∇̄_id32_diag; rtol = 16 * eps(Float32))
+
+    # Direct denom underflows to 0.0f0 in Float32 while active Float64 entry is positive
+    ∇̄_dzero = discrete_gradient!(zeros(Float32, 2), Float32[0.5, 0.3], Float32[1.5, 0.3],
+        H_q4, ∇H_q4!, GonzalezGradient(Diagonal(Float64[1.0e-300, 1.0e300])))
+    @test all(isfinite, ∇̄_dzero)
+    @test isapprox(∇̄_dzero, Float32[2.25, 0.327]; rtol = 16 * eps(Float32))
+
+    # Subnormal direct denom loses precision unless active-column scaling fallback runs
     z0_ms32 = Float32[0.45, -0.35]
     z1_ms32 = Float32[1.25, 0.55]
     ∇̄_id32 = discrete_gradient!(
         zeros(Float32, 2), z0_ms32, z1_ms32, _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient())
     for M_ext in (Float32[1.0f-40 0.0f0; 0.0f0 1.0f-40],
+        Float32[1.0f-44 0.0f0; 0.0f0 1.0f-44],
         Float64[1e100 0.0; 0.0 1e100],
-        Diagonal(Float32[1.0f-40, 1.0f-40]))
+        Diagonal(Float32[1.0f-40, 1.0f-40]),
+        Diagonal(Float32[1.0f-44, 1.0f-44]))
         ∇̄_ext = discrete_gradient!(zeros(Float32, 2), z0_ms32, z1_ms32,
             _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient(M_ext))
         @test all(isfinite, ∇̄_ext)
         @test isapprox(∇̄_ext, ∇̄_id32; rtol = 16 * eps(Float32))
     end
-    dg_hm32 = GonzalezGradient(Float32[3.0f38 3.0f38; 3.0f38 3.0f38])
-    ∇̄_hm32 = discrete_gradient!(zeros(Float32, 2), Float32[0.0, 0.0], Float32[1.0, 1.0],
-        _dg_H_poly2, _dg_∇H_poly2!, dg_hm32)
-    @test all(isfinite, ∇̄_hm32)
+
+    # Keep finite positive subnormal direct cs/denom when scaled fallback collapses denom to zero
+    z0_kds = Float32[0.5, 0.0]
+    z1_kds = Float32[1.5, 1.0f-35]
+    ∇̄_kds = discrete_gradient!(zeros(Float32, 2), z0_kds, z1_kds, H_q4, ∇H_q4!,
+        GonzalezGradient(Diagonal(Float32[1.0f-40, 1.0f30])))
+    @test all(isfinite, ∇̄_kds)
+    # Subnormal denom ≈ 2f-40 has ULP floor nextfloat(0.0f0) / 2f-40 ≈ 7f-6
+    @test isapprox(∇̄_kds, Float32[2.125, 1.25f34]; rtol = 1.0f-4)
+    @test abs(dot(∇̄_kds, z1_kds - z0_kds) - (H_q4(z1_kds) - H_q4(z0_kds))) <
+          64 * eps(Float32) * (abs(H_q4(z1_kds)) + abs(H_q4(z0_kds)) + 1.0f0)
+
+    # Normal denom >= floatmin(T) where scalar α = r / denom overflows to Inf
+    for (T, M_ao) in (
+        (Float64, Diagonal([3.0e-308, 1.0])),
+        (Float32, Diagonal(Float32[2.0f-38, 1.0f0]))
+    )
+        z0_ao = T[0.5, 0.3]
+        z1_ao = T[4.5, 0.3]
+        ∇̄_ao = discrete_gradient!(zeros(T, 2), z0_ao, z1_ao, H_q4, ∇H_q4!,
+            GonzalezGradient(M_ao))
+        @test all(isfinite, ∇̄_ao)
+        @test isapprox(∇̄_ao, T[28.125, 0.327]; rtol = 16 * eps(T))
+    end
+
+    # Nonzero r with large denom where scalar α = r / denom underflows to zero
+    for (T, s_au, M_au) in (
+        (Float64, 1.0e-200, Diagonal([1.0e200, 1.0e200])),
+        (Float32, 1.0f-20, Diagonal(Float32[1.0f30, 1.0f30]))
+    )
+        H_tiny(z) = s_au * H_q4(z)
+        ∇H_tiny!(g, z) = (∇H_q4!(g, z); g .*= s_au; g)
+        z0_au = T[0.5, 0.3]
+        z1_au = T[1.5, 0.3]
+        ∇̄_au = discrete_gradient!(zeros(T, 2), z0_au, z1_au, H_tiny, ∇H_tiny!,
+            GonzalezGradient(M_au))
+        @test all(isfinite, ∇̄_au)
+        @test isapprox(∇̄_au, s_au .* T[2.25, 0.327]; rtol = 16 * eps(T), atol = zero(T))
+    end
+
+    # Active-column scaling retains Dual columns with zero primal and nonzero partial
+    dg_asd = GonzalezGradient(Diagonal(Float32[1.0f-40, 1.0f30]))
+    J_asd = FD.jacobian(
+        z -> discrete_gradient!(similar(z), Float32[0.5, 0.3], z, H_q4, ∇H_q4!, dg_asd),
+        Float32[1.5, 0.3])
+    @test !any(isnan, J_asd)
+    @test isfinite(J_asd[1, 1]) && isfinite(J_asd[1, 2]) && isfinite(J_asd[2, 1])
+    @test J_asd[2, 1] == 0.0f0
+
+    # Non-power-of-2 scale extremes in Float32, Float64, and BigFloat
+    for T in (Float32, Float64, BigFloat)
+        for k in (-8, 8)
+            s_np = T(37 // 10) * T(10)^k
+            z0_np = T[45 // 100, -35 // 100]
+            z1_np = T[125 // 100, 55 // 100]
+            H0_np = _dg_H_poly2(z0_np)
+            H1_np = _dg_H_poly2(z1_np)
+            for M_np in (Diagonal(T[s_np, inv(s_np)]), Diagonal(T[one(T), one(T)]))
+                ∇̄_np = discrete_gradient!(zeros(T, 2), z0_np, z1_np,
+                    _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient(M_np))
+                @test eltype(∇̄_np) === T
+                @test all(isfinite, ∇̄_np)
+                @test abs(dot(∇̄_np, z1_np - z0_np) - (H1_np - H0_np)) <
+                      64 * eps(T) * (abs(H1_np) + abs(H0_np) + one(T))
+            end
+        end
+    end
+
+    # Extreme 1D, zero, empty, and non-finite inputs with scaled metrics across precisions
+    for T in (Float32, Float64, BigFloat)
+        # Zero state
+        z0_z = T[0]
+        ∇̄_z = discrete_gradient!(zeros(T, 1), z0_z, copy(z0_z), _dg_H_poly1, _dg_∇H_poly1!,
+            GonzalezGradient(fill(T(1e20), 1, 1)))
+        @test eltype(∇̄_z) === T
+        @test ∇̄_z == _dg_∇H_poly1!(zeros(T, 1), z0_z)
+
+        # Empty state
+        ∇̄_em = T[]
+        @test isempty(discrete_gradient!(
+            ∇̄_em, T[], T[], z -> zero(T), (g, z) -> g, GonzalezGradient(zeros(T, 0, 0))))
+
+        # 1-element extreme metrics
+        z0_1m = T[13 // 10]
+        z1_1m = T[21 // 10]
+        scales_1m = T === BigFloat ? (BigFloat("1e-300"), BigFloat("1e300")) :
+                    (T(1e-30), T(1e30))
+        for m_val in scales_1m
+            ∇̄_1m = discrete_gradient!(
+                zeros(T, 1), z0_1m, z1_1m, _dg_H_poly1, _dg_∇H_poly1!,
+                GonzalezGradient(fill(m_val, 1, 1)))
+            @test eltype(∇̄_1m) === T
+            @test all(isfinite, ∇̄_1m)
+            @test abs(dot(∇̄_1m, z1_1m - z0_1m) -
+                      (_dg_H_poly1(z1_1m) - _dg_H_poly1(z0_1m))) <
+                  64 * eps(T) * (abs(_dg_H_poly1(z1_1m)) + abs(_dg_H_poly1(z0_1m)) + one(T))
+        end
+
+        # Non-finite z0 or z1 with ill-conditioned Diagonal metric
+        dg_nf_m = GonzalezGradient(Diagonal(T[one(T), T(1e20)]))
+        for bad_v in (T(NaN), T(Inf), -T(Inf))
+            ∇̄_nf1 = discrete_gradient!(zeros(T, 2), T[0.5, 0.3], T[1.5, bad_v],
+                _dg_H_poly2, _dg_∇H_poly2!, dg_nf_m)
+            @test !all(isfinite, ∇̄_nf1)
+            ∇̄_nf0 = discrete_gradient!(zeros(T, 2), T[bad_v, 0.3], T[1.5, 0.3],
+                _dg_H_poly2, _dg_∇H_poly2!, dg_nf_m)
+            @test !all(isfinite, ∇̄_nf0)
+        end
+    end
 
     z0_ms64 = [0.45, -0.35]
     z1_ms64 = [1.25, 0.55]
