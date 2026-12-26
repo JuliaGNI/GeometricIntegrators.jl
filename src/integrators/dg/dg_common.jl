@@ -104,7 +104,7 @@ function _dg_fd_gradient!(g::AbstractVector, H::F, z::AbstractVector{ST}) where 
     return g
 end
 
-function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
+function _discrete_gradient_fd!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
         H, dg::AbstractDiscreteGradient; H0 = nothing, cache = nothing)
     ∇H_fd!(g, z) = _dg_fd_gradient!(g, H, z)
     return discrete_gradient!(∇̄, z₀, z₁, H, ∇H_fd!, dg; H0 = H0, cache = cache)

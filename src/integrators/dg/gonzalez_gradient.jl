@@ -136,3 +136,8 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
 
     return ∇̄
 end
+
+function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
+        H, dg::GonzalezGradient; H0 = nothing, cache = nothing)
+    return _discrete_gradient_fd!(∇̄, z₀, z₁, H, dg; H0 = H0, cache = cache)
+end
