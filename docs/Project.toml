@@ -18,7 +18,7 @@ CairoMakie = "0.15"
 Documenter = "1"
 DocumenterCitations = "1.4"
 DocumenterInterLinks = "1.1"
-GeometricProblems = "0.10.1"
+GeometricProblems = "0.10.1, 0.11"
 
 [sources]
 GeometricIntegrators = {path = ".."}
