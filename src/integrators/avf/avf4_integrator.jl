@@ -162,13 +162,13 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     if m.evalpoint === :midpoint
-        t̂ = convert(ST, sol.t - h_t / 2)
+        t̂ = sol.t - h_t / 2
         half_h = h / 2
         for k in eachindex(q̂)
             q̂[k] = sol.q[k] + half_h * x[k]
         end
     else
-        t̂ = convert(ST, sol.t - h_t)
+        t̂ = sol.t - h_t
         for k in eachindex(q̂)
             q̂[k] = sol.q[k]
         end
@@ -183,8 +183,9 @@ function components!(x::AbstractVector{ST}, sol, params,
     v_dual = C_dual.v
 
     # First scaled directional derivative on the augmented system (t, q) ↦ (1, v(t, q)):
-    # w₁ = h (∂_t v(t̂, q̂) + J_q(t̂, q̂) v̄).
-    t_dual = ForwardDiff.Dual{TagT}(t̂, h)
+    # w₁ = h (∂_t v(t̂, q̂) + J_q(t̂, q̂) v̄). Keep time in `RT` so mixed-precision runs
+    # (e.g. `Float32` state with `Float64` time) evaluate `∂_t v` and `J_q` at the exact `t̂`.
+    t_dual = ForwardDiff.Dual{TagT}(t̂, h_t)
     for k in eachindex(q_dual)
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
     end
@@ -194,7 +195,7 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     # Second scaled directional derivative: w₂ = h J_q(t̂, q̂) w₁.
-    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(ST))
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(t̂))
     for k in eachindex(q_dual)
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁[k])
     end
@@ -273,14 +274,14 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     if m.evalpoint === :midpoint
-        t̂ = convert(ST, sol.t - h_t / 2)
+        t̂ = sol.t - h_t / 2
         half_h = h / 2
         for k in 1:D
             q̂[k] = sol.q[k] + half_h * x[k]
             p̂[k] = sol.p[k] + half_h * x[D + k]
         end
     else
-        t̂ = convert(ST, sol.t - h_t)
+        t̂ = sol.t - h_t
         for k in 1:D
             q̂[k] = sol.q[k]
             p̂[k] = sol.p[k]
@@ -296,7 +297,7 @@ function components!(x::AbstractVector{ST}, sol, params,
     f_dual = C_dual.f
 
     # First scaled directional derivative on the augmented partitioned system.
-    t_dual = ForwardDiff.Dual{TagT}(t̂, h)
+    t_dual = ForwardDiff.Dual{TagT}(t̂, h_t)
     for k in 1:D
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
         p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * f̄[k])
@@ -309,7 +310,7 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     # Second scaled directional derivative: (w₂q, w₂p) = h J(t̂, q̂, p̂) (w₁q, w₁p).
-    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(ST))
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(t̂))
     for k in 1:D
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁q[k])
         p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * w₁p[k])

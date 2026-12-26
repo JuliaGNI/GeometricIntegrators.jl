@@ -3,10 +3,11 @@
 
 Abstract supertype for averaged vector field (AVF) integration methods.
 
-Subtypes solve ordinary differential equations (`ODEProblem`, `SubstepProblem`) and
-partitioned / Hamiltonian ordinary differential equations (`PODEProblem`, `HODEProblem`)
-by approximating the averaged vector field over each step with a quadrature rule on ``[0, 1]``.
-Constrained problems (`DAEProblem`, `PDAEProblem`, `HDAEProblem`) are refused.
+Subtypes solve ordinary differential equations (`ODEProblem`, and `SubstepProblem` inside
+`Composition`) and partitioned / Hamiltonian ordinary differential equations (`PODEProblem`,
+`HODEProblem`) by approximating the averaged vector field over each step with a quadrature
+rule on ``[0, 1]``. Constrained problems (`DAEProblem`, `PDAEProblem`, `HDAEProblem`) are
+refused.
 """
 abstract type AVFMethod <: ODEMethod end
 
@@ -36,6 +37,9 @@ function _validate_avf_quadrature(quad::QuadratureRule{T, N}) where {T, N}
     N >= 1 && length(cs) == N && length(bs) == N || throw(ArgumentError(
         "quadrature rule must have at least 1 node and matching node/weight counts, " *
         "got N=$(N), $(length(cs)) nodes, $(length(bs)) weights"))
+    qorder = QuadratureRules.order(quad)
+    qorder >= 1 || throw(ArgumentError(
+        "quadrature order must be ≥ 1, got $(qorder)"))
     all(isfinite, cs) || throw(ArgumentError(
         "quadrature nodes must be finite"))
     all(c -> zero(T) <= c <= one(T), cs) || throw(ArgumentError(
@@ -45,7 +49,9 @@ function _validate_avf_quadrature(quad::QuadratureRule{T, N}) where {T, N}
     wsum = sum(bs)
     abs(wsum - one(T)) <= sqrt(eps(T)) || throw(ArgumentError(
         "quadrature weights must sum to 1 (within $(sqrt(eps(T)))), got $(wsum)"))
-    return QuadratureRule{T, N}(QuadratureRules.order(quad), copy(cs), copy(bs))
+    cs_norm = map(c -> iszero(c) ? zero(T) : c, cs)
+    bs_norm = map(b -> iszero(b) ? zero(T) : b, bs)
+    return QuadratureRule{T, N}(qorder, cs_norm, bs_norm)
 end
 
 @doc raw"""

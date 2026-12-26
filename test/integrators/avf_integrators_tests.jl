@@ -14,6 +14,8 @@ using Test
 
 import GeometricSolvers
 
+include("../helpers/allocations.jl")
+
 const GS = GeometricSolvers
 
 # Quartic double-well Hamiltonian H(q, p) = p^2 / 2 + (q^2 - 1)^2 / 4 (cubic vector field,
@@ -92,6 +94,25 @@ end
         @test hash(a_nz) == hash(b_pz)
         @test b_pz in Set([a_nz])
         @test !signbit(a_nz.α)
+
+        # Signed zero in quadrature nodes or weights is normalized so ==, isequal, hash, and Set agree.
+        qn_neg = QuadratureRule(1, T[-zero(T)], T[one(T)])
+        qn_pos = QuadratureRule(1, T[zero(T)], T[one(T)])
+        qw_neg = QuadratureRule(2, T[zero(T), T(0.5), one(T)], T[-zero(T), one(T), zero(T)])
+        qw_pos = QuadratureRule(2, T[zero(T), T(0.5), one(T)], T[zero(T), one(T), zero(T)])
+        for (qneg, qpos) in ((qn_neg, qn_pos), (qw_neg, qw_pos))
+            for ctor in (AverageVectorField, AVF4)
+                mn = ctor(qneg)
+                mp = ctor(qpos)
+                @test mn == mp
+                @test isequal(mn, mp)
+                @test hash(mn) == hash(mp)
+                @test mp in Set([mn])
+                q_stored = GeometricIntegrators.Integrators.quadrature(mn)
+                @test !any(signbit, QuadratureRules.nodes(q_stored))
+                @test !any(signbit, QuadratureRules.weights(q_stored))
+            end
+        end
     end
 
     # Constructor copies the quadrature buffers so caller mutation cannot corrupt invariants.
@@ -168,6 +189,13 @@ end
     @test_throws r"^ArgumentError: quadrature rule must have at least 1 node" AverageVectorField(empty_q)
     @test_throws r"^ArgumentError: quadrature rule must have at least 1 node" AVF4(empty_q)
 
+    # QuadratureRule with non-positive order.
+    for bad_ord in (0, -1, -3)
+        q_bad_ord = QuadratureRule(bad_ord, [0.5], [1.0])
+        @test_throws r"^ArgumentError: quadrature order must be ≥ 1" AverageVectorField(q_bad_ord)
+        @test_throws r"^ArgumentError: quadrature order must be ≥ 1" AVF4(q_bad_ord)
+    end
+
     # QuadratureRule with nodes outside [0, 1].
     for bad_nodes in ([-0.1, 0.5], [0.5, 1.1], [-1.0, 2.0])
         q_oob = QuadratureRule(1, bad_nodes, [0.5, 0.5])
@@ -226,6 +254,15 @@ end
     @test order(AVF4(3, Float32; evalpoint = :midpoint)) == 4
     @test order(AVF4(3, Float32; evalpoint = :initial)) == 3
     @test order(AVF4(3, BigFloat; evalpoint = :midpoint)) == 4
+    @test order(AVF4(3, Float32; α = -1 // 12, evalpoint = :midpoint)) == 4
+    @test order(AVF4(3, Float64; α = -1 // 12, evalpoint = :initial)) == 3
+    @test order(AVF4(3, BigFloat; α = -1 // 12, evalpoint = :midpoint)) == 4
+    @test order(AVF4(3, Float32; α = -1.0f0 / 12 + 8 * eps(Float32))) == 2
+    @test order(AVF4(3, Float32; α = -1.0f0 / 12 + 8 * eps(Float32), evalpoint = :initial)) ==
+          2
+    @test order(AVF4(3, Float64; α = -1.0 / 12 + 8 * eps(Float64))) == 2
+    @test order(AVF4(3, Float64; α = -1.0 / 12 + 8 * eps(Float64), evalpoint = :initial)) ==
+          2
     @test order(AVF4(MidpointQuadrature())) == 2
     @test order(AVF4(QuadratureRule(3, [0.0, 1.0], [0.5, 0.5]))) == 3
     @test order(AVF4(QuadratureRule(3, [0.0, 1.0], [0.5, 0.5]); evalpoint = :initial)) == 3
@@ -466,6 +503,104 @@ end
     @test sol_pode_bf.retcode === ReturnCode.Success
     @test max(abs(sol_pode_bf.q[end][1] - cos(h_bf)),
         abs(sol_pode_bf.p[end][1] + sin(h_bf))) < big"1e-50"
+
+    # Mixed precision (Float32 state + Float64 time) near t = 1e8: Float32 spacing at 1e8 is 8,
+    # so rounding t̂ to Float32 degrades AVF4 from order 4 to order 2 on non-autonomous systems.
+    t0_big = 1.0e8 + 2.0
+    ps_mix = (t0 = t0_big,)
+    q0_mix = 1.3f0
+    exact_mix_ode(t) = (sin(t - t0_big) + cos(t - t0_big)) / 2 +
+                       (Float64(q0_mix) - 0.5) * exp(-(t - t0_big))
+    dts_mix = [0.8, 0.4, 0.2, 0.1]
+    errs_mix_mid = map(dts_mix) do Δt
+        prob = ODEProblem(
+            (v, t, q, params) -> (v[1] = cos(t - params.t0) - q[1]; nothing),
+            (t0_big, t0_big + 1.6), Δt, Float32[q0_mix]; parameters = ps_mix)
+        sol = integrate(prob, AVF4(3, Float32; evalpoint = :midpoint))
+        @test sol.retcode === ReturnCode.Success
+        @test eltype(sol.q[end]) === Float32
+        maximum(abs(Float64(sol.q[n][1]) - exact_mix_ode(sol.t[n]))
+        for n in eachindex(sol.t))
+    end
+    @test all(errs_mix_mid[i + 1] < errs_mix_mid[i] for i in 1:(length(errs_mix_mid) - 1))
+    @test errs_mix_mid[end] < 1e-6
+    @test isapprox(loglog_slope(dts_mix, errs_mix_mid), 4; atol = 0.25)
+
+    # Also verify :initial mixed-precision ODE and mixed-precision non-autonomous PODE near t = 1e8.
+    prob_mix_init = ODEProblem(
+        (v, t, q, params) -> (v[1] = cos(t - params.t0) - q[1]; nothing),
+        (t0_big, t0_big + 1.6), 0.05, Float32[q0_mix]; parameters = ps_mix)
+    sol_mix_init = integrate(prob_mix_init, AVF4(3, Float32; evalpoint = :initial))
+    @test sol_mix_init.retcode === ReturnCode.Success
+    @test eltype(sol_mix_init.q[end]) === Float32
+    @test abs(Float64(sol_mix_init.q[end][1]) - exact_mix_ode(t0_big + 1.6)) < 5e-5
+
+    exact_mix_pode_q(t) = (Float64(1.2f0) + 1 / 3) * cos(t - t0_big) -
+                          Float64(0.5f0) * sin(t - t0_big) +
+                          0.5 * (t - t0_big) * sin(t - t0_big) -
+                          cos(2 * (t - t0_big)) / 3
+    exact_mix_pode_p(t) = -(Float64(1.2f0) + 1 / 3) * sin(t - t0_big) -
+                          Float64(0.5f0) * cos(t - t0_big) +
+                          0.5 * (t - t0_big) * cos(t - t0_big) -
+                          0.5 * sin(t - t0_big) + (2 / 3) * sin(2 * (t - t0_big))
+    prob_mix_pode = PODEProblem(
+        (v, t, q, p, params) -> (v[1] = p[1] + sin(t - params.t0); nothing),
+        (f, t, q, p, params) -> (f[1] = -q[1] + cos(2 * (t - params.t0)); nothing),
+        (t0_big, t0_big + 1.6), 0.1, Float32[1.2f0], Float32[-0.5f0]; parameters = ps_mix)
+    sol_mix_pode = integrate(prob_mix_pode, AVF4(3, Float32; evalpoint = :midpoint))
+    @test sol_mix_pode.retcode === ReturnCode.Success
+    @test eltype(sol_mix_pode.q[end]) === Float32
+    @test eltype(sol_mix_pode.p[end]) === Float32
+    @test abs(Float64(sol_mix_pode.q[end][1]) - exact_mix_pode_q(t0_big + 1.6)) < 5e-5
+    @test abs(Float64(sol_mix_pode.p[end][1]) - exact_mix_pode_p(t0_big + 1.6)) < 5e-5
+
+    # Reverse mixed precision (Float64 state + Float32 time) succeeds and preserves state eltype.
+    prob_rev_mix = ODEProblem(
+        (v, t, q, params) -> (v[1] = cos(t) - q[1]; nothing),
+        (0.0f0, 0.5f0), 0.1f0, Float64[1.3])
+    sol_rev_mix = integrate(prob_rev_mix, AVF4(3, Float64; evalpoint = :midpoint))
+    @test sol_rev_mix.retcode === ReturnCode.Success
+    @test eltype(sol_rev_mix.q[end]) === Float64
+
+    # Allocation-free mixed-precision residual! (primal and nested outer Dual);
+    # skipped where a run forces --check-bounds=yes.
+    if Base.JLOptions().check_bounds == 0
+        FD = GeometricIntegrators.Integrators.ForwardDiff
+        @test min_allocated(collect, 1:4) > 0
+        int_mix_o = GeometricIntegrator(
+            prob_mix_init, AVF4(3, Float32; evalpoint = :midpoint))
+        b_mix_o = zeros(Float32, 1)
+        x_mix_o = Float32[0.5f0]
+        ss_mix_o = (t = t0_big + 0.05, q = Float32[q0_mix])
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_mix_o, x_mix_o, ss_mix_o, ps_mix, int_mix_o) ==
+              0
+
+        TagM = typeof(FD.Tag(int_mix_o, Float32))
+        DM1 = FD.Dual{TagM, Float32, 1}
+        b_mix_od = zeros(DM1, 1)
+        x_mix_od = DM1[FD.Dual{TagM}(0.5f0, 1.0f0)]
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_mix_od, x_mix_od, ss_mix_o, ps_mix, int_mix_o) ==
+              0
+
+        int_mix_p = GeometricIntegrator(
+            prob_mix_pode, AVF4(3, Float32; evalpoint = :midpoint))
+        b_mix_p = zeros(Float32, 2)
+        x_mix_p = Float32[0.5f0, -0.3f0]
+        ss_mix_p = (t = t0_big + 0.1, q = Float32[1.2f0], p = Float32[-0.5f0])
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_mix_p, x_mix_p, ss_mix_p, ps_mix, int_mix_p) ==
+              0
+
+        DM2 = FD.Dual{TagM, Float32, 2}
+        b_mix_pd = zeros(DM2, 2)
+        x_mix_pd = DM2[FD.Dual{TagM}(0.5f0, 1.0f0, 0.0f0),
+            FD.Dual{TagM}(-0.3f0, 0.0f0, 1.0f0)]
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_mix_pd, x_mix_pd, ss_mix_p, ps_mix, int_mix_p) ==
+              0
+    end
 end
 
 @testset "$(rpad("Decided numeric edges: empty, 1-element, non-finite, extreme scales",80))" begin

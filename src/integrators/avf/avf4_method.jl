@@ -91,7 +91,7 @@ end
 GeometricBase.order(::Type{<:AVF4}) = 4
 
 function GeometricBase.order(method::AVF4{QT, T}) where {QT, T}
-    base = if isapprox(method.α, -one(T) / 12; atol = 8 * eps(T), rtol = 8 * eps(T))
+    base = if method.α == -one(T) / 12
         method.evalpoint === :midpoint ? 4 : 3
     else
         2
