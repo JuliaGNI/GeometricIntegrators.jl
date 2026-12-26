@@ -17,8 +17,11 @@ normalized to `0.0`. `AVFGradient` is an exported alias for `MeanValueGradient`.
 `issymmetric(dg)` returns `true` when `quad` is symmetric about ``1/2``. `quadrature(dg)`
 and `nnodes(dg)` return the stored `QuadratureRule` and its node count. In addition to the
 uniform 6-argument `discrete_gradient!(∇̄, z₀, z₁, H, ∇H!, dg)` signature, `MeanValueGradient`
-supports the 5-argument `∇H!`-only form `discrete_gradient!(∇̄, z₀, z₁, ∇H!, dg)` and the
-5-argument `H`-only `ForwardDiff` fallback `discrete_gradient!(∇̄, z₀, z₁, H, dg)`.
+supports a 5-argument form `discrete_gradient!(∇̄, z₀, z₁, f, dg; H0 = nothing, cache = nothing)`:
+when `f` accepts two `Vector{ST}` arguments (`f(g, z)`) and does not accept a single
+`Vector{ST}` argument, `f` is dispatched as the in-place gradient `∇H!` (and passing a
+non-`nothing` `H0` throws `ArgumentError`); otherwise `f` is treated as a scalar Hamiltonian
+`H(z)` differentiated via `ForwardDiff`.
 """
 struct MeanValueGradient{QT <: QuadratureRule} <: AbstractDiscreteGradient
     quadrature::QT
@@ -56,14 +59,38 @@ Base.hash(a::MeanValueGradient, h::UInt) = hash(a.quadrature, hash(:MeanValueGra
 
 function _mean_value_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
         ∇H!, dg::MeanValueGradient, cache)
-    n = _validate_dg_vectors(∇̄, z₀, z₁, cache)
+    n, ST = _validate_dg_vectors(∇̄, z₀, z₁, cache)
     n == 0 && return ∇̄
 
-    ST = _dg_state_type(z₀, z₁)
-    PT = _dg_primal_type(ST)
+    PT = _avf_primal_type(ST)
     z₀_u = Base.unalias(∇̄, z₀)
     z₁_u = Base.unalias(∇̄, z₁)
     z_q, g_tmp, _ = _dg_get_buffers(cache, ST, n, ∇̄, z₀_u, z₁_u)
+
+    any_nonfinite = false
+    @inbounds for k in 1:n
+        if !isfinite(_dg_primal_value(z₀_u[k])) || !isfinite(_dg_primal_value(z₁_u[k]))
+            any_nonfinite = true
+            break
+        end
+    end
+    if any_nonfinite
+        fill!(∇̄, _dg_nan(eltype(∇̄)))
+        return ∇̄
+    end
+
+    all_zero = true
+    @inbounds for k in 1:n
+        if !iszero(z₁_u[k] - z₀_u[k])
+            all_zero = false
+            break
+        end
+    end
+    if all_zero
+        copyto!(z_q, z₀_u)
+        ∇H!(∇̄, z_q)
+        return ∇̄
+    end
 
     quad = dg.quadrature
     cs = QuadratureRules.nodes(quad)
@@ -74,7 +101,9 @@ function _mean_value_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁
         cᵢ = convert(PT, cs[i])
         bᵢ = convert(PT, bs[i])
         @inbounds for k in 1:n
-            z_q[k] = z₀_u[k] + cᵢ * (z₁_u[k] - z₀_u[k])
+            d = z₁_u[k] - z₀_u[k]
+            z_q[k] = isfinite(_dg_primal_value(d)) ? (z₀_u[k] + cᵢ * d) :
+                     ((one(PT) - cᵢ) * z₀_u[k] + cᵢ * z₁_u[k])
         end
         ∇H!(g_tmp, z_q)
         @inbounds for k in 1:n
@@ -91,8 +120,10 @@ end
 
 function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
         f, dg::MeanValueGradient; H0 = nothing, cache = nothing)
-    ST = _dg_state_type(z₀, z₁)
-    if H0 === nothing && hasmethod(f, Tuple{Vector{ST}, Vector{ST}})
+    _, ST = _validate_dg_vectors(∇̄, z₀, z₁, cache)
+    if hasmethod(f, Tuple{Vector{ST}, Vector{ST}}) && !hasmethod(f, Tuple{Vector{ST}})
+        H0 === nothing || throw(ArgumentError(
+            "discrete_gradient!: H0 is not accepted with 5-argument ∇H! on MeanValueGradient; omit H0 or pass the 6-argument form (H, ∇H!)"))
         return _mean_value_gradient!(∇̄, z₀, z₁, f, dg, cache)
     else
         ∇H_fd!(g, z) = _dg_fd_gradient!(g, f, z)

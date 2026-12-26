@@ -43,16 +43,18 @@ function _itoh_abe_sweep!(out::AbstractVector, z_start::AbstractVector,
     @inbounds for i in 1:n
         z_s_i = z_start[i]
         z_e_i = z_end[i]
-        Δi = z_e_i - z_s_i
-        Δi_val = _dg_primal_value(Δi)
-        if !isfinite(Δi_val)
+        if !isfinite(_dg_primal_value(z_s_i)) || !isfinite(_dg_primal_value(z_e_i))
             w[i] = z_e_i
-            out[i] = convert(eltype(out), NaN)
+            out[i] = _dg_nan(eltype(out))
             if i < n || need_end
                 H_prev = convert(ST, H(w))
             end
-        elseif iszero(Δi_val)
-            w[i] = (z_s_i + z_e_i) / 2
+            continue
+        end
+        Δi = z_e_i - z_s_i
+        Δi_val = _dg_primal_value(Δi)
+        if iszero(Δi_val)
+            w[i] = _dg_midpoint(z_s_i, z_e_i)
             ∇H!(g_tmp, w)
             out[i] = g_tmp[i]
             w[i] = z_e_i
@@ -63,7 +65,8 @@ function _itoh_abe_sweep!(out::AbstractVector, z_start::AbstractVector,
             w[i] = z_e_i
             H_next = (i == n && H_end_known !== nothing) ? convert(ST, H_end_known) :
                      convert(ST, H(w))
-            out[i] = (H_next - H_prev) / Δi
+            out[i] = isfinite(Δi_val) ? _dg_safe_diff_div(H_next, H_prev, Δi) :
+                     (_dg_safe_diff_div(H_next, H_prev, z_e_i / 2 - z_s_i / 2) / 2)
             H_prev = H_next
         end
     end
@@ -72,27 +75,24 @@ end
 
 function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::AbstractVector,
         H, ∇H!, dg::ItohAbeGradient; H0 = nothing, cache = nothing)
-    n = _validate_dg_vectors(∇̄, z₀, z₁, cache)
+    n, ST = _validate_dg_vectors(∇̄, z₀, z₁, cache)
     n == 0 && return ∇̄
 
-    ST = _dg_state_type(z₀, z₁)
     z₀_u = Base.unalias(∇̄, z₀)
     z₁_u = Base.unalias(∇̄, z₁)
     w, g_tmp, g_back = _dg_get_buffers(cache, ST, n, ∇̄, z₀_u, z₁_u)
 
-    if !(ST <: ForwardDiff.Dual)
-        all_zero = true
-        @inbounds for i in 1:n
-            if !iszero(z₁_u[i] - z₀_u[i])
-                all_zero = false
-                break
-            end
+    all_zero = true
+    @inbounds for i in 1:n
+        if !iszero(z₁_u[i] - z₀_u[i])
+            all_zero = false
+            break
         end
-        if all_zero
-            copyto!(w, z₀_u)
-            ∇H!(∇̄, w)
-            return ∇̄
-        end
+    end
+    if all_zero
+        copyto!(w, z₀_u)
+        ∇H!(∇̄, w)
+        return ∇̄
     end
 
     if !dg.symmetric
@@ -103,7 +103,7 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
         H_z1 = _itoh_abe_sweep!(∇̄, z₀_u, z₁_u, H, ∇H!, w, g_tmp, H_z0, nothing, true)
         _itoh_abe_sweep!(g_back, z₁_u, z₀_u, H, ∇H!, w, g_tmp, H_z1, H_z0, false)
         @inbounds for i in 1:n
-            ∇̄[i] = (∇̄[i] + g_back[i]) / 2
+            ∇̄[i] = _dg_midpoint(∇̄[i], g_back[i])
         end
     end
     return ∇̄

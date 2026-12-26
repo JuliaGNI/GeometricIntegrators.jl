@@ -1,17 +1,29 @@
-# Private marker passed to `ForwardDiff.Tag(_DGGradientTag(), ST)` so the 5-arg `H`-only
-# fallback registers its inner tag and nests cleanly inside outer `ForwardDiff` Jacobians.
-struct _DGGradientTag end
-
 @inline _dg_primal_value(x) = x
 @inline _dg_primal_value(x::ForwardDiff.Dual) = _dg_primal_value(ForwardDiff.value(x))
 
-@inline _dg_primal_type(::Type{T}) where {T} = T
-@inline function _dg_primal_type(::Type{ForwardDiff.Dual{Tag, V, N}}) where {Tag, V, N}
-    return _dg_primal_type(V)
+@inline _dg_nan(::Type{T}) where {T} = convert(T, NaN)
+@inline function _dg_nan(::Type{ForwardDiff.Dual{Tag, V, N}}) where {Tag, V, N}
+    nv = _dg_nan(V)
+    return ForwardDiff.Dual{Tag}(nv, ntuple(_ -> nv, Val(N)))
+end
+
+@inline function _dg_midpoint(a, b)
+    s = a + b
+    return isfinite(_dg_primal_value(s)) ? s / 2 : a / 2 + b / 2
+end
+
+@inline function _dg_safe_diff_div(a, b, d)
+    Δ = a - b
+    return isfinite(_dg_primal_value(Δ)) ? (Δ / d) : (a / d - b / d)
 end
 
 @inline function _dg_state_type(z₀::AbstractVector, z₁::AbstractVector)
-    return float(promote_type(eltype(z₀), eltype(z₁)))
+    T0 = eltype(z₀)
+    T1 = eltype(z₁)
+    (T0 <: Real && T1 <: Real && isconcretetype(T0) && isconcretetype(T1)) ||
+        throw(ArgumentError(
+            "discrete_gradient!: state vectors z₀ and z₁ must have concrete Real element types, got $(T0) and $(T1)"))
+    return float(promote_type(T0, T1))
 end
 
 @doc raw"""
@@ -31,29 +43,28 @@ struct DiscreteGradientCache{ST}
     buf2::Vector{ST}
     buf3::Vector{ST}
 
-    function DiscreteGradientCache(::Type{ST}, n::Integer) where {ST}
+    function DiscreteGradientCache(
+            dg::AbstractDiscreteGradient, ::Type{ST}, n::Integer) where {ST}
         isconcretetype(ST) || throw(ArgumentError(
             "DiscreteGradientCache element type ST must be concrete, got $(ST)"))
+        ST <: Number || throw(ArgumentError(
+            "DiscreteGradientCache element type ST must be a Number type, got $(ST)"))
         !(n isa Bool) && n >= 0 || throw(ArgumentError(
             "DiscreteGradientCache length n must be an integer ≥ 0, got $(repr(n))"))
         n <= typemax(Int) || throw(ArgumentError(
             "DiscreteGradientCache length n must be ≤ $(typemax(Int)), got $(repr(n))"))
         n_int = Int(n)
-        new{ST}(zeros(ST, n_int), zeros(ST, n_int), zeros(ST, n_int))
+        _validate_dg_cache_rule(dg, n_int)
+        return new{ST}(zeros(ST, n_int), zeros(ST, n_int), zeros(ST, n_int))
     end
 end
 
 _validate_dg_cache_rule(::AbstractDiscreteGradient, ::Int) = nothing
 
-function DiscreteGradientCache(
-        dg::AbstractDiscreteGradient, ::Type{ST}, n::Integer) where {ST}
-    C = DiscreteGradientCache(ST, n)
-    _validate_dg_cache_rule(dg, length(C.buf1))
-    return C
-end
-
 function DiscreteGradientCache(dg::AbstractDiscreteGradient, z₀::AbstractVector)
     Base.require_one_based_indexing(z₀)
+    (eltype(z₀) <: Real && isconcretetype(eltype(z₀))) || throw(ArgumentError(
+        "DiscreteGradientCache state vector z₀ must have a concrete Real element type, got $(eltype(z₀))"))
     return DiscreteGradientCache(dg, float(eltype(z₀)), length(z₀))
 end
 
@@ -71,7 +82,13 @@ function _validate_dg_vectors(
         length(cache.buf1) == n || throw(DimensionMismatch(
             "discrete_gradient!: cache has length $(length(cache.buf1)), expected $(n)"))
     end
-    return n
+    ST = _dg_state_type(z₀, z₁)
+    OT = eltype(∇̄)
+    (OT <: Real && isconcretetype(OT)) || throw(ArgumentError(
+        "discrete_gradient!: output buffer ∇̄ must have a concrete Real element type, got $(OT)"))
+    promote_type(OT, ST) === OT || throw(ArgumentError(
+        "discrete_gradient!: output buffer element type $(OT) cannot hold $(ST) without narrowing"))
+    return n, ST
 end
 
 @inline function _dg_nonaliased_buf(buf::Vector{ST}, n::Int, ∇̄, z₀, z₁) where {ST}
@@ -95,12 +112,9 @@ function _dg_get_buffers(::Union{Nothing, DiscreteGradientCache}, ::Type{ST}, n:
     return (zeros(ST, n), zeros(ST, n), zeros(ST, n))
 end
 
-function _dg_fd_gradient!(g::AbstractVector, H::F, z::AbstractVector{ST}) where {F, ST}
+function _dg_fd_gradient!(g::AbstractVector, H::F, z::AbstractVector) where {F}
     isempty(z) && return g
-    tag = ForwardDiff.Tag(_DGGradientTag(), ST)
-    chunk = ForwardDiff.Chunk(z)
-    cfg = ForwardDiff.GradientConfig(H, z, chunk, tag)
-    ForwardDiff.gradient!(g, H, z, cfg, Val(false))
+    ForwardDiff.gradient!(g, H, z)
     return g
 end
 

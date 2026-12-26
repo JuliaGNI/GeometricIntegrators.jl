@@ -146,6 +146,12 @@ end
                                                                                                                 0.0 1.0])
     @test_throws r"^ArgumentError: offset arrays are not supported" GonzalezGradient(_DGZeroBasedMat([1.0 0.0;
                                                                                                       0.0 1.0]))
+    @test_throws r"^ArgumentError: GonzalezGradient metric matrix M must have a concrete real element type" GonzalezGradient(ComplexF64[2.0 0.5im;
+                                                                                                                                        -0.5im 3.0])
+    @test_throws r"^ArgumentError: GonzalezGradient metric matrix M must have a concrete real element type" GonzalezGradient(Matrix{Any}([1.0 0.0;
+                                                                                                                                          0.0 1.0]))
+    @test_throws r"^ArgumentError: GonzalezGradient metric matrix M must have a concrete real element type" GonzalezGradient(Matrix{Real}([1.0 0.0;
+                                                                                                                                           0.0 1.0]))
 
     # MeanValueGradient and AVFGradient valid constructors and traits
     dg_mv_def = MeanValueGradient()
@@ -241,6 +247,13 @@ end
         dg_g, Float64, Int128(typemax(Int)) + 1)
     @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be concrete" DiscreteGradientCache(
         dg_g, Real, 2)
+    @test_throws r"^ArgumentError: DiscreteGradientCache element type ST must be a Number type" DiscreteGradientCache(
+        dg_g, String, 2)
+    @test_throws r"^ArgumentError: DiscreteGradientCache state vector z₀ must have a concrete Real element type" DiscreteGradientCache(
+        dg_g, Any[1.0, 2.0])
+    @test_throws r"^ArgumentError: DiscreteGradientCache state vector z₀ must have a concrete Real element type" DiscreteGradientCache(
+        dg_g, Real[1.0, 2.0])
+    @test !hasmethod(DiscreteGradientCache, Tuple{Type{Float64}, Int})
     @test_throws r"^ArgumentError: offset arrays are not supported" DiscreteGradientCache(
         dg_g, _DGZeroBasedVec([1.0, 2.0]))
     @test_throws r"^DimensionMismatch: DiscreteGradientCache length 3 does not match GonzalezGradient metric size" DiscreteGradientCache(
@@ -361,6 +374,63 @@ end
     ret_mv5 = discrete_gradient!(∇̄_mv5, z0_4, z1_4, _dg_∇H_poly4!, dg_mv3)
     @test ret_mv5 === ∇̄_mv5
     @test isapprox(∇̄_mv5, ∇̄_mv6; rtol = 8 * eps(Float64), atol = 8 * eps(Float64))
+
+    # 5-arg MeanValueGradient disambiguation: H with default parameter or varargs, and H0 guard
+    H_def(z, p = one(eltype(z))) = p * (z[1]^2 + z[2]^2) / 2
+    H_va(z, args...) = (z[1]^2 + z[2]^2) / 2
+    ∇H_quad2!(g, z) = (g[1] = z[1]; g[2] = z[2]; g)
+    ∇H_quad2_opt!(g, z, p = one(eltype(z))) = (g[1] = p * z[1]; g[2] = p * z[2]; g)
+    for T in (Float32, Float64)
+        z0_d = T[0.5, -0.3]
+        z1_d = T[1.2, 0.4]
+        exp_d = (z0_d .+ z1_d) ./ 2
+        dg_mv_t = MeanValueGradient(3, T)
+        @test isapprox(
+            discrete_gradient!(zeros(T, 2), z0_d, z1_d, H_def, dg_mv_t),
+            exp_d; rtol = 16 * eps(T))
+        @test isapprox(
+            discrete_gradient!(zeros(T, 2), z0_d, z1_d, H_va, dg_mv_t),
+            exp_d; rtol = 16 * eps(T))
+        @test isapprox(
+            discrete_gradient!(zeros(T, 2), z0_d, z1_d, H_def, dg_mv_t; H0 = H_def(z0_d)),
+            exp_d; rtol = 16 * eps(T))
+        @test isapprox(
+            discrete_gradient!(zeros(T, 2), z0_d, z1_d, ∇H_quad2_opt!, dg_mv_t),
+            exp_d; rtol = 16 * eps(T))
+        sent_d = T[7.0, -3.0]
+        ∇̄_h0_bad = copy(sent_d)
+        @test_throws r"^ArgumentError: discrete_gradient!: H0 is not accepted with 5-argument ∇H!" discrete_gradient!(
+            ∇̄_h0_bad, z0_d, z1_d, ∇H_quad2!, dg_mv_t; H0 = T(0.17))
+        @test ∇̄_h0_bad == sent_d
+    end
+
+    # 5-arg MeanValueGradient ∇H!-only across Float32, BigFloat, aliasing, and guards
+    for T in (Float32, BigFloat)
+        z0_t = T[65 // 100, -45 // 100, 115 // 100, -85 // 100]
+        z1_t = T[11 // 10, 35 // 100, 4 // 10, 25 // 100]
+        dg_mv_t = MeanValueGradient(3, T)
+        ∇̄_t5 = discrete_gradient!(zeros(T, 4), z0_t, z1_t, _dg_∇H_poly4!, dg_mv_t)
+        @test eltype(∇̄_t5) === T
+        dcr_t5 = abs(dot(∇̄_t5, z1_t - z0_t) - (_dg_H_poly4(z1_t) - _dg_H_poly4(z0_t)))
+        @test dcr_t5 <
+              64 * eps(T) * (abs(_dg_H_poly4(z1_t)) + abs(_dg_H_poly4(z0_t)) + one(T))
+        if T === BigFloat
+            @test dcr_t5 < BigFloat("1e-60")
+        end
+    end
+    a_mv5 = copy(z0_4)
+    discrete_gradient!(a_mv5, a_mv5, z1_4, _dg_∇H_poly4!, dg_mv3)
+    @test a_mv5 == ∇̄_mv6
+    b_mv5 = copy(z1_4)
+    discrete_gradient!(b_mv5, z0_4, b_mv5, _dg_∇H_poly4!, dg_mv3)
+    @test b_mv5 == ∇̄_mv6
+    sent_mv = [11.0, 22.0, 33.0]
+    ∇̄_mv_bad = copy(sent_mv)
+    @test_throws r"^DimensionMismatch: discrete_gradient!: output ∇̄ has length 3, expected 4" discrete_gradient!(
+        ∇̄_mv_bad, z0_4, z1_4, _dg_∇H_poly4!, dg_mv3)
+    @test ∇̄_mv_bad == sent_mv
+    @test_throws r"^ArgumentError: offset arrays are not supported" discrete_gradient!(
+        zeros(4), _DGZeroBasedVec(copy(z0_4)), z1_4, _dg_∇H_poly4!, dg_mv3)
 
     # H0 reuse reduces H evaluations
     for dg in (GonzalezGradient(), GonzalezGradient(M_4))
@@ -506,7 +576,8 @@ end
             z -> discrete_gradient!(similar(z), z0_f32, z, _dg_H_poly4, _dg_∇H_poly4!, dg),
             z1_f32; ε = 1.0f-3)
         @test all(isfinite, J_neq)
-        @test maximum(abs.(J_neq .- J_fd)) < 1e-2
+        # Central FD bound: 10 * (ε^2 + eps(Float32) / ε) ≈ 1.2e-3 for ε = 1f-3
+        @test maximum(abs.(J_neq .- J_fd)) < 1.0f-3
 
         J_eq = FD.jacobian(
             z -> discrete_gradient!(similar(z), z0_f32, z, _dg_H_poly4, _dg_∇H_poly4!, dg),
@@ -514,6 +585,40 @@ end
         @test all(isfinite, J_eq)
         J_expected = issymmetric(dg) ? H_hess_f32 / 2 : J_ia_f32
         @test isapprox(J_eq, J_expected; rtol = 32 * eps(Float32), atol = 32 * eps(Float32))
+    end
+
+    # 5-arg MeanValueGradient ∇H!-only ForwardDiff.jacobian at z1 != z0 and z1 == z0
+    dg_mv3_ad = MeanValueGradient(3)
+    J_mv5_neq = FD.jacobian(
+        z -> discrete_gradient!(similar(z), z0_4, z, _dg_∇H_poly4!, dg_mv3_ad), z1_4)
+    J_mv6_neq = FD.jacobian(
+        z -> discrete_gradient!(similar(z), z0_4, z, _dg_H_poly4, _dg_∇H_poly4!, dg_mv3_ad),
+        z1_4)
+    @test isapprox(J_mv5_neq, J_mv6_neq; rtol = 8 * eps(Float64), atol = 8 * eps(Float64))
+    J_mv5_eq = FD.jacobian(
+        z -> discrete_gradient!(similar(z), z0_4, z, _dg_∇H_poly4!, dg_mv3_ad), z0_4)
+    @test isapprox(J_mv5_eq, H_hess_0 / 2; rtol = 32 * eps(Float64), atol = 32 *
+                                                                            eps(Float64))
+
+    # ForwardDiff.Dual non-finite propagation writes NaN to both values and partials
+    z0_nf = [0.75, -0.55]
+    for bad in (NaN, Inf, -Inf)
+        for dg in (GonzalezGradient(), GonzalezGradient([2.3 0.4; 0.4 0.7]),
+            MeanValueGradient(3))
+            J_bad = FD.jacobian(
+                z -> discrete_gradient!(
+                    similar(z), z0_nf, z, _dg_H_poly2, _dg_∇H_poly2!, dg),
+                [0.5, bad])
+            @test all(isnan, J_bad)
+        end
+    end
+
+    # Equal Dual inputs z0 === z1 preserve exact Hessian-vector product ∂(∇H(z))/∂z
+    for dg in (MeanValueGradient(3), ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
+        J_diag = FD.jacobian(
+            z -> discrete_gradient!(similar(z), z, z, _dg_H_poly4, _dg_∇H_poly4!, dg),
+            z0_4)
+        @test isapprox(J_diag, H_hess_0; rtol = 32 * eps(Float64), atol = 32 * eps(Float64))
     end
 
     # Partial coordinate match (z1[1] == z0[1] and z1[3] == z0[3]) for ItohAbeGradient
@@ -610,6 +715,17 @@ end
             discrete_gradient!, ∇̄, z0_4, z1_4, _dg_H_poly4, _dg_∇H_poly4!, dg;
             H0 = _dg_H_poly4(z0_4), cache = C) == 0
     end
+    # Also verify zero allocations for Diagonal and dense Matrix metrics in GonzalezGradient
+    for M_alloc in (Diagonal([2.4, 0.8, 1.7, 3.1]), Matrix(M_4))
+        dg_ma = GonzalezGradient(M_alloc)
+        C_ma = DiscreteGradientCache(dg_ma, z0_4)
+        ∇̄_ma = zeros(4)
+        @inferred discrete_gradient!(
+            ∇̄_ma, z0_4, z1_4, _dg_H_poly4, _dg_∇H_poly4!, dg_ma; cache = C_ma)
+        @test min_allocated(
+            discrete_gradient!, ∇̄_ma, z0_4, z1_4, _dg_H_poly4, _dg_∇H_poly4!, dg_ma;
+            cache = C_ma) == 0
+    end
     # Also verify zero allocations on 5-arg MeanValueGradient ∇H!-only cached path
     dg_mv3 = MeanValueGradient(3)
     C_mv = DiscreteGradientCache(dg_mv3, z0_4)
@@ -692,7 +808,7 @@ end
         end
     end
 
-    # Hostile 1D scalar inputs: 0, -0, nextfloat(0), floatmin, eps, 1
+    # Hostile 1D scalar inputs: 0, -0, nextfloat(0), floatmin, eps, 1, floatmax/2, floatmax
     for T in (Float32, Float64, BigFloat)
         for x in (zero(T), -zero(T), nextfloat(zero(T)), floatmin(T), eps(T), one(T))
             z0 = T[x]
@@ -708,6 +824,111 @@ end
             end
         end
     end
+
+    # Midpoint and difference overflow resistance near floatmax(T)
+    FD = GeometricIntegrators.Integrators.ForwardDiff
+    H_q1(z) = z[1]^2 / 2
+    ∇H_q1!(g, z) = (g[1] = z[1]; g)
+    for T in (Float32, Float64)
+        for x in (floatmax(T) / 2, floatmax(T))
+            z0 = T[x]
+            for dg in (GonzalezGradient(), GonzalezGradient(fill(T(2), 1, 1)),
+                MeanValueGradient(3, T), ItohAbeGradient(),
+                ItohAbeGradient(; symmetric = true))
+                ∇̄ = zeros(T, 1)
+                discrete_gradient!(∇̄, z0, copy(z0), H_q1, ∇H_q1!, dg)
+                @test isfinite(∇̄[1])
+                @test ∇̄[1] == x
+            end
+            d = FD.Dual(x, one(T))
+            for dg in (GonzalezGradient(), ItohAbeGradient(),
+                ItohAbeGradient(; symmetric = true))
+                ∇̄_d = [zero(d)]
+                discrete_gradient!(∇̄_d, z0, [d], H_q1, ∇H_q1!, dg)
+                @test isfinite(FD.value(∇̄_d[1]))
+                @test FD.value(∇̄_d[1]) == x
+                @test FD.partials(∇̄_d[1], 1) == T(0.5)
+            end
+        end
+
+        s = floatmax(T) * T(0.6)
+        inv_s = inv(s)
+        H_c(z) = (z[1] * inv_s) * z[2]
+        ∇H_c!(g, z) = (g[1] = inv_s * z[2]; g[2] = z[1] * inv_s; g)
+
+        # Same-sign huge finite z0, z1 where (z0[1] + z1[1]) / 2 overflows
+        z0_same = T[floatmax(T) * T(0.75), zero(T)]
+        z1_same = T[floatmax(T) * T(0.80), one(T)]
+        ∇̄_same = discrete_gradient!(
+            zeros(T, 2), z0_same, z1_same, H_c, ∇H_c!, GonzalezGradient())
+        @test all(isfinite, ∇̄_same)
+
+        # Opposite-sign huge finite z0, z1 where z1[1] - z0[1] overflows
+        z0_opp = T[-s, zero(T)]
+        z1_opp = T[s, one(T)]
+        for dg in (GonzalezGradient(), GonzalezGradient(T[2 0; 0 3]),
+            MeanValueGradient(3, T), ItohAbeGradient(),
+            ItohAbeGradient(; symmetric = true))
+            ∇̄_opp = discrete_gradient!(zeros(T, 2), z0_opp, z1_opp, H_c, ∇H_c!, dg)
+            @test all(isfinite, ∇̄_opp)
+        end
+
+        # Partial coordinate match at huge finite z0[1] in ItohAbeGradient
+        s2 = floatmax(T) * T(0.75)
+        inv_s2 = inv(s2)
+        H_sq(z) = ((z[1] * inv_s2)^2 + z[2]^2) / 2
+        ∇H_sq!(g, z) = (g[1] = (z[1] * inv_s2) * inv_s2; g[2] = z[2]; g)
+        for dg in (ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
+            ∇̄_p = discrete_gradient!(
+                zeros(T, 2), T[s2, zero(T)], T[s2, one(T)], H_sq, ∇H_sq!, dg)
+            @test all(isfinite, ∇̄_p)
+        end
+    end
+
+    # ΔH overflow while ΔH / scale is finite (GonzalezGradient and ItohAbeGradient)
+    H_big_lin(z) = 0.8 * floatmax(Float64) * z[1]
+    ∇H_big_lin!(g, z) = (g[1] = 0.8 * floatmax(Float64); g[2] = 0.0; g)
+    ∇̄_big_g = discrete_gradient!(
+        zeros(2), [-1.0, 0.0], [1.0, 0.0], H_big_lin, ∇H_big_lin!, GonzalezGradient())
+    @test all(isfinite, ∇̄_big_g)
+    @test isapprox(∇̄_big_g[1], 0.8 * floatmax(Float64); rtol = 8 * eps(Float64))
+    H_big_ia(z) = z[1] == 0.0 ? -0.8 * floatmax(Float64) : 0.8 * floatmax(Float64)
+    ∇H_big_ia!(g, z) = (g[1] = 0.0; g)
+    ∇̄_big_ia = discrete_gradient!(
+        zeros(1), [0.0], [4.0], H_big_ia, ∇H_big_ia!, ItohAbeGradient())
+    @test all(isfinite, ∇̄_big_ia)
+    @test isapprox(∇̄_big_ia[1], 0.4 * floatmax(Float64); rtol = 8 * eps(Float64))
+
+    # Metric-scaling invariance at extreme M magnitudes in GonzalezGradient(M)
+    z0_ms32 = Float32[0.45, -0.35]
+    z1_ms32 = Float32[1.25, 0.55]
+    ∇̄_id32 = discrete_gradient!(
+        zeros(Float32, 2), z0_ms32, z1_ms32, _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient())
+    for M_ext in (Float32[1.0f-40 0.0f0; 0.0f0 1.0f-40],
+        Float64[1e100 0.0; 0.0 1e100],
+        Diagonal(Float32[1.0f-40, 1.0f-40]))
+        ∇̄_ext = discrete_gradient!(zeros(Float32, 2), z0_ms32, z1_ms32,
+            _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient(M_ext))
+        @test all(isfinite, ∇̄_ext)
+        @test isapprox(∇̄_ext, ∇̄_id32; rtol = 16 * eps(Float32))
+    end
+    dg_hm32 = GonzalezGradient(Float32[3.0f38 3.0f38; 3.0f38 3.0f38])
+    ∇̄_hm32 = discrete_gradient!(zeros(Float32, 2), Float32[0.0, 0.0], Float32[1.0, 1.0],
+        _dg_H_poly2, _dg_∇H_poly2!, dg_hm32)
+    @test all(isfinite, ∇̄_hm32)
+
+    z0_ms64 = [0.45, -0.35]
+    z1_ms64 = [1.25, 0.55]
+    ∇̄_id64 = discrete_gradient!(
+        zeros(2), z0_ms64, z1_ms64, _dg_H_poly2, _dg_∇H_poly2!, GonzalezGradient())
+    ∇̄_sub64 = discrete_gradient!(zeros(2), z0_ms64, z1_ms64, _dg_H_poly2, _dg_∇H_poly2!,
+        GonzalezGradient([nextfloat(0.0) 0.0; 0.0 nextfloat(0.0)]))
+    @test all(isfinite, ∇̄_sub64)
+    @test isapprox(∇̄_sub64, ∇̄_id64; rtol = 16 * eps(Float64))
+    ∇̄_hm64 = discrete_gradient!(
+        zeros(2), [0.0, 0.0], [1.0, 1.0], _dg_H_poly2, _dg_∇H_poly2!,
+        GonzalezGradient([1e308 1e308; 1e308 1e308]))
+    @test all(isfinite, ∇̄_hm64)
 end
 
 @testset "$(rpad("Empty/1D, non-finite inputs, singular metric, shape/indexing guards, and aliasing", 80))" begin
@@ -748,7 +969,7 @@ end
         end
     end
 
-    # (b) Non-finite z1 (NaN, Inf, -Inf) propagates non-finite entries into ∇̄
+    # (b) Non-finite z1 or z0 (NaN, Inf, -Inf) propagates non-finite entries into ∇̄
     z0_2 = [0.75, -0.55]
     H_decoupled(z) = z[1]^2 / 2
     ∇H_decoupled!(g, z) = (g[1] = z[1]; g[2] = zero(z[1]); g)
@@ -760,10 +981,17 @@ end
             @test !all(isfinite, ∇̄)
         end
         for dg in (GonzalezGradient(), GonzalezGradient(M2),
+            MeanValueGradient(1), MeanValueGradient(3),
             ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
             ∇̄ = zeros(2)
             discrete_gradient!(∇̄, z0_2, z1_bad, H_decoupled, ∇H_decoupled!, dg)
             @test !all(isfinite, ∇̄)
+            ∇̄_z0bad = zeros(2)
+            discrete_gradient!(∇̄_z0bad, z1_bad, z0_2, H_decoupled, ∇H_decoupled!, dg)
+            @test !all(isfinite, ∇̄_z0bad)
+            ∇̄_bothbad = zeros(2)
+            discrete_gradient!(∇̄_bothbad, z1_bad, z1_bad, H_decoupled, ∇H_decoupled!, dg)
+            @test !all(isfinite, ∇̄_bothbad)
         end
     end
 
@@ -827,6 +1055,44 @@ end
         @test_throws r"^ArgumentError: offset arrays are not supported" discrete_gradient!(
             ∇̄2, z0_2, _DGZeroBasedVec(copy(z1_2)), _dg_H_poly2, _dg_∇H_poly2!, dg)
         @test ∇̄2 == [11.0, 22.0]
+
+        # Non-Real / non-concrete / narrow output buffer refusals without mutating ∇̄
+        @test_throws r"^ArgumentError: discrete_gradient!: state vectors z₀ and z₁ must have concrete Real" discrete_gradient!(
+            ∇̄2, Any[0.75, -0.55], z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄2 == [11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: state vectors z₀ and z₁ must have concrete Real" discrete_gradient!(
+            ∇̄2, z0_2, ComplexF64[1.0, 2.0], _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄2 == [11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: state vectors z₀ and z₁ must have concrete Real" discrete_gradient!(
+            ∇̄2, Real[0.75, -0.55], z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄2 == [11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: state vectors z₀ and z₁ must have concrete Real" discrete_gradient!(
+            Float64[], Any[], Any[], _dg_H_poly2, _dg_∇H_poly2!, dg)
+
+        ∇̄_narrow = Float32[11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: output buffer element type Float32 cannot hold Float64" discrete_gradient!(
+            ∇̄_narrow, Float32.(z0_2), z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄_narrow == Float32[11.0, 22.0]
+
+        ∇̄_int = [11, 22]
+        @test_throws r"^ArgumentError: discrete_gradient!: output buffer element type Int" discrete_gradient!(
+            ∇̄_int, [1, 2], [3, 4], _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄_int == [11, 22]
+
+        FD_chk = GeometricIntegrators.Integrators.ForwardDiff
+        z1_dual_chk = [FD_chk.Dual(z1_2[1], 1.0), FD_chk.Dual(z1_2[2], 0.0)]
+        @test_throws r"^ArgumentError: discrete_gradient!: output buffer element type Float64 cannot hold" discrete_gradient!(
+            ∇̄2, z0_2, z1_dual_chk, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄2 == [11.0, 22.0]
+
+        ∇̄_any = Any[11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: output buffer ∇̄ must have a concrete Real element type" discrete_gradient!(
+            ∇̄_any, z0_2, z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄_any == Any[11.0, 22.0]
+        ∇̄_real = Real[11.0, 22.0]
+        @test_throws r"^ArgumentError: discrete_gradient!: output buffer ∇̄ must have a concrete Real element type" discrete_gradient!(
+            ∇̄_real, z0_2, z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test ∇̄_real == Real[11.0, 22.0]
     end
 
     # (f) Aliasing and overlapping views produce exact non-aliased result
@@ -879,12 +1145,35 @@ end
         @test out3 == ref3
         @test buf3 == buf3_orig
 
-        # Aliased cache buffer still produces exact non-aliased result
+        # Aliased cache buffers (against z0, z1, and ∇̄) still produce exact non-aliased result
         C_alias = DiscreteGradientCache(dg, z0_2)
         C_alias.buf1 .= z0_2
         out_alias = zeros(2)
         discrete_gradient!(
             out_alias, C_alias.buf1, z1_2, _dg_H_poly2, _dg_∇H_poly2!, dg; cache = C_alias)
         @test out_alias == ref
+
+        C_alias_z1 = DiscreteGradientCache(dg, z0_2)
+        C_alias_z1.buf1 .= z1_2
+        out_alias_z1 = zeros(2)
+        discrete_gradient!(out_alias_z1, z0_2, C_alias_z1.buf1,
+            _dg_H_poly2, _dg_∇H_poly2!, dg; cache = C_alias_z1)
+        @test out_alias_z1 == ref
+        @test C_alias_z1.buf1 == z1_2
+
+        C_alias_out1 = DiscreteGradientCache(dg, z0_2)
+        discrete_gradient!(C_alias_out1.buf1, z0_2, z1_2,
+            _dg_H_poly2, _dg_∇H_poly2!, dg; cache = C_alias_out1)
+        @test C_alias_out1.buf1 == ref
+
+        C_alias_out2 = DiscreteGradientCache(dg, z0_2)
+        discrete_gradient!(C_alias_out2.buf2, z0_2, z1_2,
+            _dg_H_poly2, _dg_∇H_poly2!, dg; cache = C_alias_out2)
+        @test C_alias_out2.buf2 == ref
+
+        C_alias_out3 = DiscreteGradientCache(dg, z0_2)
+        discrete_gradient!(C_alias_out3.buf3, z0_2, z1_2,
+            _dg_H_poly2, _dg_∇H_poly2!, dg; cache = C_alias_out3)
+        @test C_alias_out3.buf3 == ref
     end
 end

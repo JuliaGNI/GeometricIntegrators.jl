@@ -52,7 +52,6 @@ const NON_PUBLIC_QUALIFIED = (
     # ForwardDiff
     :Chunk,
     :Dual,
-    :GradientConfig,
     :JacobianConfig,
     :Tag,
     :gradient!,
