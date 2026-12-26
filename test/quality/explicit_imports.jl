@@ -47,10 +47,15 @@ const NON_PUBLIC_IMPORTS = (
 const NON_PUBLIC_QUALIFIED = (
     # Base
     :TwicePrecision,
+    :mightalias,
+    :unalias,
     # ForwardDiff
     :Chunk,
+    :Dual,
     :JacobianConfig,
+    :Tag,
     :jacobian!,
+    :partials,
     :pickchunksize,
     # GeometricIntegratorsBase
     :isfatal,

@@ -95,6 +95,18 @@ Pages   = [
         ]
 ```
 
+## Averaged Vector Field Integrators
+
+```@autodocs
+Modules = [GeometricIntegrators.Integrators]
+Pages   = [
+            "integrators/avf/avf_method.jl",
+            "integrators/avf/avf_integrator.jl",
+            "integrators/avf/avf4_method.jl",
+            "integrators/avf/avf4_integrator.jl",
+        ]
+```
+
 ## Splitting and Composition Methods
 
 ```@autodocs

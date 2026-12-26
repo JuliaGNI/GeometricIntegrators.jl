@@ -1,0 +1,2 @@
+- **Add `AverageVectorField` and `AVF4` integrators.** `AverageVectorField` (second order) and `AVF4` (third order with `evalpoint = :initial` and fourth order with `evalpoint = :midpoint`, following Quispel & McLaren 2008) integrate unconstrained `ODEProblem`, `PODEProblem`, and `HODEProblem` problems, as well as `SubstepProblem` via `Composition` (direct `integrate` on a `SubstepProblem` fails upstream in `GeometricSolutions`, K79), in `Float32`, `Float64`, and `BigFloat`, preserving energy on Hamiltonian systems with constant skew-symmetric structure matrices.
+
