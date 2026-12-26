@@ -438,7 +438,7 @@ end
         _dw_f!, _dw_h, (0.0, 0.2), 0.2, [1.3], [0.4])
     run_throw = GeometricIntegratorsBase.init(prob_throw, DiscreteGradientMethod(GonzalezGradient()))
     boom[] = true
-    @test_throws r"^ErrorException: intentional step failure$" GeometricIntegratorsBase.step!(
+    @test_throws ErrorException("intentional step failure") GeometricIntegratorsBase.step!(
         run_throw)
     @test GeometricIntegratorsBase.cache(run_throw.integrator).has_H0 === false
 end
