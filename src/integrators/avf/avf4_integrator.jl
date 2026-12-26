@@ -1,5 +1,5 @@
-# Private marker for `ForwardDiff.Tag{_AVF4Tag, ST}` so inner directional derivatives
-# nest cleanly inside `GeometricSolvers`'s outer Jacobian differentiation.
+# Private marker passed to `ForwardDiff.Tag(_AVF4Tag(), ST)` so `ForwardDiff` registers
+# the inner tag before callbacks run and nests cleanly inside outer Jacobian AD.
 struct _AVF4Tag end
 
 @doc raw"""
@@ -25,15 +25,24 @@ struct AVF4Cache{DT} <: ODEIntegratorCache{DT}
     w₂::Vector{DT}
 
     function AVF4Cache{DT}(ics) where {DT}
-        x = zeros(DT, length(vec(ics.q)))
-        q = zeros(DT, axes(ics.q))
-        v = zeros(DT, axes(ics.q))
-        v̄ = zeros(DT, axes(ics.q))
-        q̂ = zeros(DT, axes(ics.q))
-        w₁ = zeros(DT, axes(ics.q))
-        w₂ = zeros(DT, axes(ics.q))
+        n = _validate_avf_state_vector(ics.q, "q")
+        x = zeros(DT, n)
+        q = zeros(DT, n)
+        v = zeros(DT, n)
+        v̄ = zeros(DT, n)
+        q̂ = zeros(DT, n)
+        w₁ = zeros(DT, n)
+        w₂ = zeros(DT, n)
         new{DT}(x, q, v, v̄, q̂, w₁, w₂)
     end
+end
+
+function _unalias_avf_cache(x::AbstractVector, C::AVF4Cache)
+    if Base.mightalias(x, C.q) || Base.mightalias(x, C.v) || Base.mightalias(x, C.v̄) ||
+       Base.mightalias(x, C.q̂) || Base.mightalias(x, C.w₁) || Base.mightalias(x, C.w₂)
+        return copy(x)
+    end
+    return x
 end
 
 nlsolution(cache::AVF4Cache) = cache.x
@@ -73,21 +82,37 @@ struct AVF4PODECache{DT} <: PODEIntegratorCache{DT}
     w₂p::Vector{DT}
 
     function AVF4PODECache{DT}(ics) where {DT}
-        x = zeros(DT, length(vec(ics.q)) + length(vec(ics.p)))
-        q = zeros(DT, axes(ics.q))
-        p = zeros(DT, axes(ics.p))
-        v = zeros(DT, axes(ics.q))
-        f = zeros(DT, axes(ics.p))
-        v̄ = zeros(DT, axes(ics.q))
-        f̄ = zeros(DT, axes(ics.p))
-        q̂ = zeros(DT, axes(ics.q))
-        p̂ = zeros(DT, axes(ics.p))
-        w₁q = zeros(DT, axes(ics.q))
-        w₁p = zeros(DT, axes(ics.p))
-        w₂q = zeros(DT, axes(ics.q))
-        w₂p = zeros(DT, axes(ics.p))
+        nq = _validate_avf_state_vector(ics.q, "q")
+        np = _validate_avf_state_vector(ics.p, "p")
+        nq == np || throw(DimensionMismatch(
+            "AVF partitioned cache requires equal lengths for q ($(nq)) and p ($(np))"))
+        x = zeros(DT, nq + np)
+        q = zeros(DT, nq)
+        p = zeros(DT, np)
+        v = zeros(DT, nq)
+        f = zeros(DT, np)
+        v̄ = zeros(DT, nq)
+        f̄ = zeros(DT, np)
+        q̂ = zeros(DT, nq)
+        p̂ = zeros(DT, np)
+        w₁q = zeros(DT, nq)
+        w₁p = zeros(DT, np)
+        w₂q = zeros(DT, nq)
+        w₂p = zeros(DT, np)
         new{DT}(x, q, p, v, f, v̄, f̄, q̂, p̂, w₁q, w₁p, w₂q, w₂p)
     end
+end
+
+function _unalias_avf_cache(x::AbstractVector, C::AVF4PODECache)
+    if Base.mightalias(x, C.q) || Base.mightalias(x, C.p) ||
+       Base.mightalias(x, C.v) || Base.mightalias(x, C.f) ||
+       Base.mightalias(x, C.v̄) || Base.mightalias(x, C.f̄) ||
+       Base.mightalias(x, C.q̂) || Base.mightalias(x, C.p̂) ||
+       Base.mightalias(x, C.w₁q) || Base.mightalias(x, C.w₁p) ||
+       Base.mightalias(x, C.w₂q) || Base.mightalias(x, C.w₂p)
+        return copy(x)
+    end
+    return x
 end
 
 nlsolution(cache::AVF4PODECache) = cache.x
@@ -131,6 +156,11 @@ function components!(x::AbstractVector{ST}, sol, params,
         end
     end
 
+    if iszero(m.α)
+        fill!(w₂, zero(ST))
+        return nothing
+    end
+
     if m.evalpoint === :midpoint
         t̂ = convert(ST, sol.t - h_t / 2)
         half_h = h / 2
@@ -146,7 +176,7 @@ function components!(x::AbstractVector{ST}, sol, params,
 
     # Inner directional-AD buffers live in the CacheDict entry for `DualT`, keeping the
     # primal cache free of `ForwardDiff.Dual` fields while reusing allocations across steps.
-    TagT = ForwardDiff.Tag{_AVF4Tag, ST}
+    TagT = typeof(ForwardDiff.Tag(_AVF4Tag(), ST))
     DualT = ForwardDiff.Dual{TagT, ST, 1}
     C_dual = cache(int, DualT)
     q_dual = C_dual.q
@@ -180,16 +210,16 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
     α = convert(ST, method(int).α)
     v̄ = C.v̄
     w₂ = C.w₂
-    for k in eachindex(b)
-        b[k] = (v̄[k] + α * w₂[k]) - x[k]
+    x_u = Base.unalias(b, x)
+    if iszero(α)
+        for k in eachindex(b)
+            b[k] = v̄[k] - x_u[k]
+        end
+    else
+        for k in eachindex(b)
+            b[k] = (v̄[k] + α * w₂[k]) - x_u[k]
+        end
     end
-end
-
-function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
-        int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
-    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
-    components!(x, sol, params, int)
-    residual!(b, x, int)
 end
 
 function components!(x::AbstractVector{ST}, sol, params,
@@ -236,6 +266,12 @@ function components!(x::AbstractVector{ST}, sol, params,
         end
     end
 
+    if iszero(m.α)
+        fill!(w₂q, zero(ST))
+        fill!(w₂p, zero(ST))
+        return nothing
+    end
+
     if m.evalpoint === :midpoint
         t̂ = convert(ST, sol.t - h_t / 2)
         half_h = h / 2
@@ -251,7 +287,7 @@ function components!(x::AbstractVector{ST}, sol, params,
         end
     end
 
-    TagT = ForwardDiff.Tag{_AVF4Tag, ST}
+    TagT = typeof(ForwardDiff.Tag(_AVF4Tag(), ST))
     DualT = ForwardDiff.Dual{TagT, ST, 1}
     C_dual = cache(int, DualT)
     q_dual = C_dual.q
@@ -295,15 +331,16 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
     w₂q = C.w₂q
     w₂p = C.w₂p
     D = length(C.q)
-    for k in 1:D
-        b[k] = (v̄[k] + α * w₂q[k]) - x[k]
-        b[D + k] = (f̄[k] + α * w₂p[k]) - x[D + k]
+    x_u = Base.unalias(b, x)
+    if iszero(α)
+        for k in 1:D
+            b[k] = v̄[k] - x_u[k]
+            b[D + k] = f̄[k] - x_u[D + k]
+        end
+    else
+        for k in 1:D
+            b[k] = (v̄[k] + α * w₂q[k]) - x_u[k]
+            b[D + k] = (f̄[k] + α * w₂p[k]) - x_u[D + k]
+        end
     end
-end
-
-function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
-        int::GeometricIntegrator{<:AVF4, <:AVFProblemPODE}) where {ST}
-    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
-    components!(x, sol, params, int)
-    residual!(b, x, int)
 end

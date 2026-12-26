@@ -47,6 +47,8 @@ const NON_PUBLIC_IMPORTS = (
 const NON_PUBLIC_QUALIFIED = (
     # Base
     :TwicePrecision,
+    :mightalias,
+    :unalias,
     # ForwardDiff
     :Chunk,
     :Dual,

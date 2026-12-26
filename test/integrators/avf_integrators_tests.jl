@@ -83,6 +83,17 @@ end
     @test m_avf4 != AVF4(; evalpoint = :initial)
     @test m_avf4 != AVF4(; α = 0.0)
 
+    # Signed zero in α is normalized so ==, isequal, hash, and Set agree.
+    for T in (Float32, Float64)
+        a_nz = AVF4(3, T; α = -zero(T))
+        b_pz = AVF4(3, T; α = zero(T))
+        @test a_nz == b_pz
+        @test isequal(a_nz, b_pz)
+        @test hash(a_nz) == hash(b_pz)
+        @test b_pz in Set([a_nz])
+        @test !signbit(a_nz.α)
+    end
+
     # Constructor copies the quadrature buffers so caller mutation cannot corrupt invariants.
     c = [0.5]
     b = [1.0]
@@ -120,10 +131,20 @@ end
         @test m4i.evalpoint === :initial
     end
 
-    # Invalid stage count s.
+    # Non-Int64 Integer stage counts convert cleanly to Int.
+    for s in (Int32(2), Int16(2), UInt8(2), UInt(2), BigInt(2))
+        @test nnodes(AverageVectorField(s)) == 2
+        @test nnodes(AVF4(s)) == 2
+    end
+
+    # Invalid stage count s (including values exceeding typemax(Int)).
     for s in (0, -1, -4, false, true)
         @test_throws r"^ArgumentError: number of quadrature nodes s must be an integer ≥ 1" AverageVectorField(s)
         @test_throws r"^ArgumentError: number of quadrature nodes s must be an integer ≥ 1" AVF4(s)
+    end
+    for big_s in (Int128(typemax(Int)) + 1, typemax(UInt64), big(typemax(Int)) + 1)
+        @test_throws r"^ArgumentError: number of quadrature nodes s must be ≤" AverageVectorField(big_s)
+        @test_throws r"^ArgumentError: number of quadrature nodes s must be ≤" AVF4(big_s)
     end
 
     # Non-float or abstract element types T.
@@ -173,11 +194,12 @@ end
         @test_throws r"^ArgumentError: quadrature weights must sum to 1" AVF4(q_sum)
     end
 
-    # Invalid α in AVF4.
-    for bad_α in (NaN, Inf, -Inf, true, "bad")
+    # Invalid α in AVF4 (including explicit nothing and silent underflow to zero).
+    for bad_α in (NaN, Inf, -Inf, true, "bad", nothing)
         @test_throws r"^ArgumentError: α must be a finite real number" AVF4(; α = bad_α)
     end
     @test_throws r"^ArgumentError: α = .* is not finite in Float32" AVF4(3, Float32; α = floatmax(Float64))
+    @test_throws r"^ArgumentError: α = .* underflows to zero in Float32" AVF4(3, Float32; α = 1e-46)
 
     # Invalid evalpoint in AVF4.
     for bad_ep in (:final, :end, :center, "midpoint")
@@ -204,6 +226,9 @@ end
     @test order(AVF4(3, Float32; evalpoint = :midpoint)) == 4
     @test order(AVF4(3, Float32; evalpoint = :initial)) == 3
     @test order(AVF4(3, BigFloat; evalpoint = :midpoint)) == 4
+    @test order(AVF4(MidpointQuadrature())) == 2
+    @test order(AVF4(QuadratureRule(1, [0.0], [1.0]))) == 1
+    @test order(AverageVectorField(QuadratureRule(1, [0.0], [1.0]))) == 1
 
     # issymmetric
     @test issymmetric(AverageVectorField) === true
@@ -249,6 +274,17 @@ end
         @test maximum(abs.(sol_avf.q[n] .- sol_im.q[n])) ≤ tol
     end
 
+    # Pendulum PODE
+    ppode_ref = Pendulum.podeproblem(; timespan = (0.0, 2.0), timestep = 0.1)
+    sol_avf_p = integrate(ppode_ref, avf_mid)
+    sol_im_p = integrate(ppode_ref, im)
+    @test sol_avf_p.retcode === ReturnCode.Success
+    @test sol_avf_p.q[end] != sol_avf_p.q[0]
+    for n in eachindex(sol_avf_p.q)
+        @test maximum(abs.(sol_avf_p.q[n] .- sol_im_p.q[n])) ≤ tol
+        @test maximum(abs.(sol_avf_p.p[n] .- sol_im_p.p[n])) ≤ tol
+    end
+
     # Pendulum HODE
     phode_ref = Pendulum.hodeproblem(; timespan = (0.0, 2.0), timestep = 0.1)
     sol_avf_h = integrate(phode_ref, avf_mid)
@@ -271,12 +307,15 @@ end
         @test maximum(abs.(sol_avf_na.q[n] .- sol_im_na.q[n])) ≤ tol
     end
 
-    # SubstepProblem support (via SODEProblem)
+    # SubstepProblem support (via SODEProblem and Composition)
     sode = HarmonicOscillator.sodeproblem(; timespan = (0.0, 0.5), timestep = 0.1)
     sub = SubstepProblem(sode, 1.0, 1)
     for m in (AverageVectorField(), AVF4())
         int_sub = GeometricIntegrator(sub, m)
         @test int_sub isa GeometricIntegrator
+        sol_comp = integrate(sode, Composition((m, m), Strang()))
+        @test sol_comp.retcode === ReturnCode.Success
+        @test sol_comp.q[end] != sol_comp.q[0]
     end
 end
 
@@ -407,14 +446,24 @@ end
         end
     end
 
-    # BigFloat α precision check: on q̇ = -q, 1 step of h = 1e-10 has O(h^5) ≈ 1e-53 error
-    # for exact BigFloat α = -1/12, whereas truncating α to Float64 injects O(eps(Float64) * h^3) ≈ 1e-48.
+    # BigFloat α precision check: on q̇ = -q and q̇ = p, ṗ = -q, 1 step of h = 1e-10 has
+    # O(h^5) ≈ 8.3e-53 error for exact BigFloat α = -1/12, whereas truncating α to Float64
+    # injects |Float64(-1/12) - (-1/12)| * h^3 ≈ 4.6e-48.
     h_bf = big"1e-10"
     prob_lin_bf = ODEProblem((v, t, q, params) -> (v[1] = -q[1]; nothing),
         (big"0.0", h_bf), h_bf, [big"1.0"])
     sol_lin_bf = integrate(prob_lin_bf, AVF4(3, BigFloat; evalpoint = :midpoint))
     @test sol_lin_bf.retcode === ReturnCode.Success
     @test abs(sol_lin_bf.q[end][1] - exp(-h_bf)) < big"1e-50"
+
+    prob_pode_bf = PODEProblem(
+        (v, t, q, p, params) -> (v[1] = p[1]; nothing),
+        (f, t, q, p, params) -> (f[1] = -q[1]; nothing),
+        (big"0.0", h_bf), h_bf, [big"1.0"], [big"0.0"])
+    sol_pode_bf = integrate(prob_pode_bf, AVF4(3, BigFloat; evalpoint = :midpoint))
+    @test sol_pode_bf.retcode === ReturnCode.Success
+    @test max(abs(sol_pode_bf.q[end][1] - cos(h_bf)),
+        abs(sol_pode_bf.p[end][1] + sin(h_bf))) < big"1e-50"
 end
 
 @testset "$(rpad("Decided numeric edges: empty, 1-element, non-finite, extreme scales",80))" begin
@@ -530,9 +579,10 @@ end
     # (c) Large-Jacobian / tiny-step Float32 check for AVF4:
     # Naive `h^2 * (J * (J * f̄))` underflows/overflows to `0 * Inf = NaN`, while
     # `(h * J) * ((h * J) * f̄)` keeps every intermediate finite and accurate.
-    # Uses `NoInitialGuess()` because `GeometricIntegratorsBase.MidpointExtrapolation`
-    # squares `h` into `σ² = 0.0f0` at `h = 1.0f-26`, and `f_reltol = 1.0f-6` because
-    # `||v|| ≈ 1.0f25` sits 25 orders above unscaled `eps(Float32)`.
+    # Uses `NoInitialGuess()` because `default_iguess(::AVFMethod)` (`HermiteExtrapolation`)
+    # reads history populated by `GeometricIntegratorsBase.default_extrapolation`
+    # (`MidpointExtrapolation`), which squares `h` into `σ² = 0.0f0` at `h = 1.0f-26`,
+    # and `f_reltol = 1.0f-6` because `||v|| ≈ 1.0f25` sits 25 orders above unscaled `eps(Float32)`.
     ω32 = 1.0f25
     h32 = 1.0f-26
     nsteps_stiff = 5
@@ -562,4 +612,144 @@ end
     @test sol_stiff_pode.retcode === ReturnCode.Success
     @test isfinite(sol_stiff_pode.q[end][1]) && isfinite(sol_stiff_pode.p[end][1])
     @test isapprox([sol_stiff_pode.q[end][1], sol_stiff_pode.p[end][1]], q_exact; rtol = 1.0f-5)
+end
+
+struct _AVFZeroBasedVec{T} <: AbstractVector{T}
+    data::Vector{T}
+end
+Base.size(v::_AVFZeroBasedVec) = size(v.data)
+Base.axes(v::_AVFZeroBasedVec) = (0:(length(v.data) - 1),)
+Base.getindex(v::_AVFZeroBasedVec, i::Int) = v.data[i + 1]
+Base.setindex!(v::_AVFZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
+
+@testset "$(rpad("AVF4 nested AD callbacks, α = 0 fast path, aliasing, and shape guards",80))" begin
+    FD = GeometricIntegrators.Integrators.ForwardDiff
+
+    # Fresh-closure ForwardDiff.derivative callback on ODEProblem
+    prob_fd_ode = ODEProblem(
+        (v, t, q, p) -> (v[1] = FD.derivative(s -> sin(s * q[1]), t) - q[1]; nothing),
+        (0.0, 0.5), 0.1, [1.2])
+    sol_fd_ref = integrate(prob_fd_ode, AverageVectorField())
+    sol_fd_avf4 = integrate(prob_fd_ode, AVF4())
+    @test sol_fd_avf4.retcode === ReturnCode.Success
+    @test isapprox(sol_fd_avf4.q[end][1], sol_fd_ref.q[end][1]; atol = 1e-3)
+
+    # Non-autonomous ForwardDiff.gradient callback on HODEProblem
+    H_na(z, t) = z[2]^2 / 2 + (z[1]^2 - 1)^2 / 4 + 0.1 * cos(t) * z[1]^2
+    v_na!(v, t, q, p, ps) = (
+        g = FD.gradient(z -> H_na(z, t), [q[1], p[1]]); v[1] = g[2]; nothing)
+    f_na!(f, t, q, p, ps) = (
+        g = FD.gradient(z -> H_na(z, t), [q[1], p[1]]); f[1] = -g[1]; nothing)
+    prob_fd_hode = HODEProblem(
+        v_na!, f_na!, (t, q, p, ps) -> H_na([q[1], p[1]], t),
+        (0.0, 0.5), 0.1, [1.3], [0.4])
+    sol_fd_h_ref = integrate(prob_fd_hode, AverageVectorField())
+    sol_fd_h_avf4 = integrate(prob_fd_hode, AVF4())
+    @test sol_fd_h_avf4.retcode === ReturnCode.Success
+    @test isapprox(sol_fd_h_avf4.q[end][1], sol_fd_h_ref.q[end][1]; atol = 1e-2)
+    @test isapprox(sol_fd_h_avf4.p[end][1], sol_fd_h_ref.p[end][1]; atol = 1e-2)
+
+    # α == 0 skips both ForwardDiff JVP evaluations (ODE and PODE) and avoids 0 * Inf = NaN
+    v_calls = Ref(0)
+    f_calls = Ref(0)
+    prob_cnt_ode = ODEProblem(
+        (v, t, q, p) -> (v_calls[] += 1; v[1] = -q[1]; nothing),
+        (0.0, 0.1), 0.1, [1.0])
+    int_z_ode = GeometricIntegrator(prob_cnt_ode, AVF4(2; α = 0.0))
+    b1 = zeros(1)
+    v_calls[] = 0
+    GeometricIntegratorsBase.residual!(b1, [0.0], (t = 0.1, q = [1.0]), nothing, int_z_ode)
+    @test v_calls[] == 2
+
+    prob_cnt_pode = PODEProblem(
+        (v, t, q, p, ps) -> (v_calls[] += 1; v[1] = p[1]; nothing),
+        (f, t, q, p, ps) -> (f_calls[] += 1; f[1] = -q[1]; nothing),
+        (0.0, 0.1), 0.1, [1.0], [0.0])
+    int_z_pode = GeometricIntegrator(prob_cnt_pode, AVF4(2; α = 0.0))
+    b2 = zeros(2)
+    v_calls[] = 0
+    f_calls[] = 0
+    GeometricIntegratorsBase.residual!(
+        b2, [0.0, 0.0], (t = 0.1, q = [1.0], p = [0.0]), nothing, int_z_pode)
+    @test v_calls[] == 2
+    @test f_calls[] == 2
+
+    prob_infd = ODEProblem(
+        (v, t, q, p) -> (v[1] = -(q[1] >= 0 ? sqrt(q[1]) : -sqrt(-q[1])); nothing),
+        (0.0, 0.1), 0.1, [0.0])
+    int_infd = GeometricIntegrator(prob_infd, AVF4(2; α = 0.0, evalpoint = :initial))
+    b_infd = zeros(1)
+    GeometricIntegratorsBase.residual!(
+        b_infd, [0.0], (t = 0.1, q = [0.0]), nothing, int_infd)
+    @test all(isfinite, b_infd) && b_infd == [0.0]
+
+    # Overlapping views and cache aliasing in residual! (ODE and PODE)
+    prob_dw_ode = doublewell_ode(Float64; nsteps = 5)
+    ss_ode = (t = 0.1, q = [1.3, 0.4])
+    for m in (AverageVectorField(), AVF4())
+        int_o = GeometricIntegrator(prob_dw_ode, m)
+        b_ref = zeros(2)
+        GeometricIntegratorsBase.residual!(b_ref, [0.5, -0.3], ss_ode, nothing, int_o)
+
+        buf = [0.5, -0.3, 0.1]
+        bv = @view buf[2:3]
+        xv = @view buf[1:2]
+        GeometricIntegratorsBase.residual!(bv, xv, ss_ode, nothing, int_o)
+        @test bv == b_ref
+
+        C = GeometricIntegratorsBase.cache(int_o, Float64)
+        C.v̄ .= [0.5, -0.3]
+        b_al = zeros(2)
+        GeometricIntegratorsBase.residual!(b_al, C.v̄, ss_ode, nothing, int_o)
+        @test b_al == b_ref
+
+        # Wrong lengths throw DimensionMismatch without mutating b
+        b_short = [42.0]
+        @test_throws r"^DimensionMismatch: residual!: x has length 1, expected 2" GeometricIntegratorsBase.residual!(
+            b_short, [0.5], ss_ode, nothing, int_o)
+        @test b_short == [42.0]
+
+        b_long = [42.0, 43.0, 44.0]
+        @test_throws r"^DimensionMismatch: residual!: b has length 3, expected 2" GeometricIntegratorsBase.residual!(
+            b_long, [0.5, -0.3], ss_ode, nothing, int_o)
+        @test b_long == [42.0, 43.0, 44.0]
+
+        # Non-1-based axes refused before mutation
+        z_x = _AVFZeroBasedVec([0.5, -0.3])
+        z_b = _AVFZeroBasedVec([7.0, 8.0])
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.residual!(
+            z_b, z_x, ss_ode, nothing, int_o)
+        @test z_b.data == [7.0, 8.0]
+    end
+
+    prob_dw_p = PODEProblem(doublewell_v!, doublewell_f!, (0.0, 0.5), 0.1, [1.3], [0.4])
+    ss_p = (t = 0.1, q = [1.3], p = [0.4])
+    for m in (AverageVectorField(), AVF4())
+        int_p = GeometricIntegrator(prob_dw_p, m)
+        b_ref_p = zeros(2)
+        GeometricIntegratorsBase.residual!(b_ref_p, [0.5, -0.3], ss_p, nothing, int_p)
+
+        buf_p = [0.5, -0.3, 0.1]
+        bv_p = @view buf_p[2:3]
+        xv_p = @view buf_p[1:2]
+        GeometricIntegratorsBase.residual!(bv_p, xv_p, ss_p, nothing, int_p)
+        @test bv_p == b_ref_p
+
+        b_wrong_p = [9.0, 10.0, 11.0]
+        @test_throws r"^DimensionMismatch: residual!: x has length 3, expected 2" GeometricIntegratorsBase.residual!(
+            b_wrong_p, [0.5, -0.3, 0.1], ss_p, nothing, int_p)
+        @test b_wrong_p == [9.0, 10.0, 11.0]
+    end
+
+    # Non-vector (2D Matrix) initial conditions refused with ArgumentError at cache construction
+    prob_mat = ODEProblem((v, t, q, p) -> (v .= -q; nothing),
+        (0.0, 0.2), 0.1, [1.0 2.0; 3.0 4.0])
+    for m in (AverageVectorField(), AVF4())
+        @test_throws r"^ArgumentError: AVF integrators require a 1D vector for q" GeometricIntegrator(
+            prob_mat, m)
+    end
+    @test_throws r"^DimensionMismatch: AVF partitioned cache requires equal lengths" GeometricIntegrators.Integrators.AVFPODECache{Float64}(
+        (q = [1.0, 2.0], p = [1.0]))
+    @test_throws r"^DimensionMismatch: AVF partitioned cache requires equal lengths" GeometricIntegrators.Integrators.AVF4PODECache{Float64}(
+        (q = [1.0, 2.0], p = [1.0]))
 end

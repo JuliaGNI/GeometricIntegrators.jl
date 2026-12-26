@@ -1,3 +1,10 @@
+function _validate_avf_state_vector(v, name::AbstractString)
+    v isa AbstractVector || throw(ArgumentError(
+        "AVF integrators require a 1D vector for $(name), got $(typeof(v))"))
+    Base.require_one_based_indexing(v)
+    return length(v)
+end
+
 @doc raw"""
     AVFCache{DT} <: ODEIntegratorCache{DT}
 
@@ -17,12 +24,20 @@ struct AVFCache{DT} <: ODEIntegratorCache{DT}
     v̄::Vector{DT}
 
     function AVFCache{DT}(ics) where {DT}
-        x = zeros(DT, length(vec(ics.q)))
-        q = zeros(DT, axes(ics.q))
-        v = zeros(DT, axes(ics.q))
-        v̄ = zeros(DT, axes(ics.q))
+        n = _validate_avf_state_vector(ics.q, "q")
+        x = zeros(DT, n)
+        q = zeros(DT, n)
+        v = zeros(DT, n)
+        v̄ = zeros(DT, n)
         new{DT}(x, q, v, v̄)
     end
+end
+
+function _unalias_avf_cache(x::AbstractVector, C::AVFCache)
+    if Base.mightalias(x, C.q) || Base.mightalias(x, C.v) || Base.mightalias(x, C.v̄)
+        return copy(x)
+    end
+    return x
 end
 
 nlsolution(cache::AVFCache) = cache.x
@@ -56,15 +71,28 @@ struct AVFPODECache{DT} <: PODEIntegratorCache{DT}
     f̄::Vector{DT}
 
     function AVFPODECache{DT}(ics) where {DT}
-        x = zeros(DT, length(vec(ics.q)) + length(vec(ics.p)))
-        q = zeros(DT, axes(ics.q))
-        p = zeros(DT, axes(ics.p))
-        v = zeros(DT, axes(ics.q))
-        f = zeros(DT, axes(ics.p))
-        v̄ = zeros(DT, axes(ics.q))
-        f̄ = zeros(DT, axes(ics.p))
+        nq = _validate_avf_state_vector(ics.q, "q")
+        np = _validate_avf_state_vector(ics.p, "p")
+        nq == np || throw(DimensionMismatch(
+            "AVF partitioned cache requires equal lengths for q ($(nq)) and p ($(np))"))
+        x = zeros(DT, nq + np)
+        q = zeros(DT, nq)
+        p = zeros(DT, np)
+        v = zeros(DT, nq)
+        f = zeros(DT, np)
+        v̄ = zeros(DT, nq)
+        f̄ = zeros(DT, np)
         new{DT}(x, q, p, v, f, v̄, f̄)
     end
+end
+
+function _unalias_avf_cache(x::AbstractVector, C::AVFPODECache)
+    if Base.mightalias(x, C.q) || Base.mightalias(x, C.p) ||
+       Base.mightalias(x, C.v) || Base.mightalias(x, C.f) ||
+       Base.mightalias(x, C.v̄) || Base.mightalias(x, C.f̄)
+        return copy(x)
+    end
+    return x
 end
 
 nlsolution(cache::AVFPODECache) = cache.x
@@ -140,10 +168,17 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
 end
 
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
-        int::GeometricIntegrator{<:AverageVectorField, <:AVFProblemODE}) where {ST}
-    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
-    components!(x, sol, params, int)
-    residual!(b, x, int)
+        int::GeometricIntegrator{<:AVFMethod, <:Union{AVFProblemODE, AVFProblemPODE}}) where {ST}
+    Base.require_one_based_indexing(b, x)
+    C = cache(int, ST)
+    n = length(C.x)
+    length(x) == n || throw(DimensionMismatch(
+        "residual!: x has length $(length(x)), expected $(n)"))
+    length(b) == n || throw(DimensionMismatch(
+        "residual!: b has length $(length(b)), expected $(n)"))
+    x_in = _unalias_avf_cache(x, C)
+    components!(x_in, sol, params, int)
+    residual!(b, x_in, int)
 end
 
 function components!(x::AbstractVector{ST}, sol, params,
@@ -190,17 +225,11 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
     v̄ = C.v̄
     f̄ = C.f̄
     D = length(C.q)
+    x_u = Base.unalias(b, x)
     for k in 1:D
-        b[k] = v̄[k] - x[k]
-        b[D + k] = f̄[k] - x[D + k]
+        b[k] = v̄[k] - x_u[k]
+        b[D + k] = f̄[k] - x_u[D + k]
     end
-end
-
-function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
-        int::GeometricIntegrator{<:AverageVectorField, <:AVFProblemPODE}) where {ST}
-    axes(x) == axes(b) || throw(ArgumentError("x and b must have the same axes"))
-    components!(x, sol, params, int)
-    residual!(b, x, int)
 end
 
 function update!(sol, params::OptionalParameters, x::AbstractVector{DT},

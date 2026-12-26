@@ -24,6 +24,8 @@ end
 function _validate_avf_stages(s::Integer)
     !(s isa Bool) && s >= 1 || throw(ArgumentError(
         "number of quadrature nodes s must be an integer ≥ 1, got $(repr(s))"))
+    s <= typemax(Int) || throw(ArgumentError(
+        "number of quadrature nodes s must be ≤ $(typemax(Int)), got $(repr(s))"))
     return Int(s)
 end
 
@@ -69,6 +71,9 @@ exactly). On systems with a state-dependent Poisson structure ``S(z)`` it does n
 conserve ``H`` in general. With the one-point `MidpointQuadrature()` it reduces to
 `ImplicitMidpoint`.
 
+The traits `issymmetric` and `isenergypreserving` assume a symmetric quadrature rule on
+``[0, 1]`` of order at least 2; `order(method)` is capped by `QuadratureRules.order(quad)`.
+
 ### Reference
 
 G. R. W. Quispel and D. I. McLaren.
@@ -88,15 +93,18 @@ end
 AverageVectorField() = AverageVectorField(GaussLegendreQuadrature(2))
 
 function AverageVectorField(s::Integer, ::Type{T} = Float64) where {T}
-    _validate_avf_stages(s)
+    s_int = _validate_avf_stages(s)
     _validate_avf_float_type(T)
-    return AverageVectorField(GaussLegendreQuadrature(T, s))
+    return AverageVectorField(GaussLegendreQuadrature(T, s_int))
 end
 
 quadrature(method::AVFMethod) = method.quadrature
 nnodes(method::AVFMethod) = QuadratureRules.nnodes(method.quadrature)
 
-GeometricBase.order(::Union{AverageVectorField, Type{<:AverageVectorField}}) = 2
+GeometricBase.order(::Type{<:AverageVectorField}) = 2
+function GeometricBase.order(method::AverageVectorField)
+    min(2, QuadratureRules.order(method.quadrature))
+end
 
 isexplicit(::Union{AVFMethod, Type{<:AVFMethod}}) = false
 isimplicit(::Union{AVFMethod, Type{<:AVFMethod}}) = true

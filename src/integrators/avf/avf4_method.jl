@@ -1,3 +1,7 @@
+# Private sentinel for an omitted `α` keyword so explicit `α = nothing` is refused.
+struct _DefaultAVF4Alpha end
+const _DEFAULT_AVF4_ALPHA = _DefaultAVF4Alpha()
+
 @doc raw"""
     AVF4(quad::QuadratureRule = GaussLegendreQuadrature(3);
          α = -one(eltype(quad)) / 12, evalpoint = :midpoint)
@@ -27,6 +31,12 @@ are evaluated by directional automatic differentiation at the midpoint
 (non-symmetric, order 3 for ``\alpha = -1/12``). Any other finite ``\alpha`` yields a
 second-order energy-preserving method.
 
+Achieving order 4 (`evalpoint === :midpoint`) or order 3 (`evalpoint === :initial`)
+requires a quadrature rule of order at least 4 or 3 on ``[0, 1]``; `order(method)` is
+capped by `QuadratureRules.order(quad)`, and `isenergypreserving` assumes a quadrature
+rule that integrates the averaged vector field accurately. The trait `issymmetric(method)`
+is structural on `evalpoint` (`true` for `:midpoint`, `false` for `:initial`).
+
 For a Hamiltonian system ``\dot{z} = S \nabla H(z)`` with a **constant** skew-symmetric
 structure matrix ``S``, the operator ``S \nabla^2 H(\hat{z}) S \nabla^2 H(\hat{z}) S`` is
 skew-symmetric, so ``H`` is conserved to quadrature and solver tolerance for any finite
@@ -46,16 +56,19 @@ struct AVF4{QT <: QuadratureRule, T <: AbstractFloat} <: AVFMethod
     evalpoint::Symbol
 
     function AVF4(quad::QuadratureRule;
-            α = nothing,
+            α = _DEFAULT_AVF4_ALPHA,
             evalpoint = :midpoint)
         q = _validate_avf_quadrature(quad)
         T = eltype(q)
-        α_val = α === nothing ? -one(T) / 12 : α
+        α_val = α === _DEFAULT_AVF4_ALPHA ? -one(T) / 12 : α
         α_val isa Real && !(α_val isa Bool) && isfinite(α_val) || throw(ArgumentError(
             "α must be a finite real number, got $(repr(α_val))"))
         α_T = convert(T, α_val)
         isfinite(α_T) || throw(ArgumentError(
             "α = $(repr(α_val)) is not finite in $(T)"))
+        iszero(α_T) == iszero(α_val) || throw(ArgumentError(
+            "α = $(repr(α_val)) underflows to zero in $(T)"))
+        α_T = iszero(α_T) ? zero(T) : α_T
         evalpoint === :midpoint || evalpoint === :initial ||
             throw(ArgumentError(
                 "evalpoint must be :midpoint or :initial, got $(repr(evalpoint))"))
@@ -63,25 +76,27 @@ struct AVF4{QT <: QuadratureRule, T <: AbstractFloat} <: AVFMethod
     end
 end
 
-function AVF4(; α = nothing, evalpoint = :midpoint)
+function AVF4(; α = _DEFAULT_AVF4_ALPHA, evalpoint = :midpoint)
     AVF4(GaussLegendreQuadrature(3); α = α, evalpoint = evalpoint)
 end
 
 function AVF4(s::Integer, ::Type{T} = Float64;
-        α = nothing,
+        α = _DEFAULT_AVF4_ALPHA,
         evalpoint = :midpoint) where {T}
-    _validate_avf_stages(s)
+    s_int = _validate_avf_stages(s)
     _validate_avf_float_type(T)
-    return AVF4(GaussLegendreQuadrature(T, s); α = α, evalpoint = evalpoint)
+    return AVF4(GaussLegendreQuadrature(T, s_int); α = α, evalpoint = evalpoint)
 end
 
 GeometricBase.order(::Type{<:AVF4}) = 4
 
 function GeometricBase.order(method::AVF4{QT, T}) where {QT, T}
-    if isapprox(method.α, -one(T) / 12; atol = 8 * eps(T), rtol = 8 * eps(T))
-        return method.evalpoint === :midpoint ? 4 : 3
+    base = if isapprox(method.α, -one(T) / 12; atol = 8 * eps(T), rtol = 8 * eps(T))
+        method.evalpoint === :midpoint ? 4 : 3
+    else
+        2
     end
-    return 2
+    return min(base, QuadratureRules.order(method.quadrature))
 end
 
 issymmetric(::Type{<:AVF4}) = true
