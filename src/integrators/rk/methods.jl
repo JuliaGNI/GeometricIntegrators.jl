@@ -81,147 +81,147 @@ end
 # Explicit Runge-Kutta Methods
 
 """
-Explicit Runge-Kutta method with [`TableauForwardEuler`](@ref).
+Explicit Runge-Kutta method with [`TableauForwardEuler`](@extref RungeKutta.Tableaus.TableauForwardEuler).
 
 $(reference(Val(:ExplicitEuler)))
 """
 struct ForwardEuler <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauExplicitEuler`](@ref).
+Explicit Runge-Kutta method with [`TableauExplicitEuler`](@extref RungeKutta.Tableaus.TableauExplicitEuler).
 
 $(reference(Val(:ExplicitEuler)))
 """
 struct ExplicitEulerRK <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauExplicitMidpoint`](@ref).
+Explicit Runge-Kutta method with [`TableauExplicitMidpoint`](@extref RungeKutta.Tableaus.TableauExplicitMidpoint).
 
 $(reference(Val(:ExplicitMidpoint)))
 """
 struct ExplicitMidpoint <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauHeun2`](@ref).
+Explicit Runge-Kutta method with [`TableauHeun2`](@extref RungeKutta.Tableaus.TableauHeun2).
 
 $(reference(Val(:Heun2)))
 """
 struct Heun2 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauHeun3`](@ref).
+Explicit Runge-Kutta method with [`TableauHeun3`](@extref RungeKutta.Tableaus.TableauHeun3).
 
 $(reference(Val(:Heun3)))
 """
 struct Heun3 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauKutta3`](@ref).
+Explicit Runge-Kutta method with [`TableauKutta3`](@extref RungeKutta.Tableaus.TableauKutta3).
 
 $(reference(Val(:Kutta3)))
 """
 struct Kutta3 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRalston2`](@ref).
+Explicit Runge-Kutta method with [`TableauRalston2`](@extref RungeKutta.Tableaus.TableauRalston2).
 
 $(reference(Val(:Ralston2)))
 """
 struct Ralston2 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRalston3`](@ref).
+Explicit Runge-Kutta method with [`TableauRalston3`](@extref RungeKutta.Tableaus.TableauRalston3).
 
 $(reference(Val(:Ralston3)))
 """
 struct Ralston3 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK4`](@ref).
+Explicit Runge-Kutta method with [`TableauRK4`](@extref RungeKutta.Tableaus.TableauRK4).
 
 $(reference(Val(:RK4)))
 """
 struct RK4 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK21`](@ref).
+Explicit Runge-Kutta method with [`TableauRK21`](@extref RungeKutta.Tableaus.TableauRK21).
 
 $(reference(Val(:RK21)))
 """
 struct RK21 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK22`](@ref).
+Explicit Runge-Kutta method with [`TableauRK22`](@extref RungeKutta.Tableaus.TableauRK22).
 
 $(reference(Val(:RK22)))
 """
 struct RK22 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK31`](@ref).
+Explicit Runge-Kutta method with [`TableauRK31`](@extref RungeKutta.Tableaus.TableauRK31).
 
 $(reference(Val(:RK31)))
 """
 struct RK31 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK32`](@ref).
+Explicit Runge-Kutta method with [`TableauRK32`](@extref RungeKutta.Tableaus.TableauRK32).
 
 $(reference(Val(:RK32)))
 """
 struct RK32 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK41`](@ref).
+Explicit Runge-Kutta method with [`TableauRK41`](@extref RungeKutta.Tableaus.TableauRK41).
 
 $(reference(Val(:RK41)))
 """
 struct RK41 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK42`](@ref).
+Explicit Runge-Kutta method with [`TableauRK42`](@extref RungeKutta.Tableaus.TableauRK42).
 
 $(reference(Val(:RK42)))
 """
 struct RK42 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK416`](@ref).
+Explicit Runge-Kutta method with [`TableauRK416`](@extref RungeKutta.Tableaus.TableauRK416).
 
 $(reference(Val(:RK416)))
 """
 struct RK416 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK438`](@ref).
+Explicit Runge-Kutta method with [`TableauRK438`](@extref RungeKutta.Tableaus.TableauRK438).
 
 $(reference(Val(:RK438)))
 """
 struct RK438 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRK5`](@ref).
+Explicit Runge-Kutta method with [`TableauRK5`](@extref RungeKutta.Tableaus.TableauRK5).
 
 $(reference(Val(:RK5)))
 """
 struct RK5 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauRunge2`](@ref).
+Explicit Runge-Kutta method with [`TableauRunge2`](@extref RungeKutta.Tableaus.TableauRunge2).
 
 $(reference(Val(:Runge2)))
 """
 struct Runge2 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauSSPRK2`](@ref).
+Explicit Runge-Kutta method with [`TableauSSPRK2`](@extref RungeKutta.Tableaus.TableauSSPRK2).
 
 $(reference(Val(:SSPRK2)))
 """
 struct SSPRK2 <: ERKMethod end
 
 """
-Explicit Runge-Kutta method with [`TableauSSPRK3`](@ref).
+Explicit Runge-Kutta method with [`TableauSSPRK3`](@extref RungeKutta.Tableaus.TableauSSPRK3).
 
 $(reference(Val(:SSPRK3)))
 """
@@ -258,28 +258,28 @@ GeometricBase.tableau(::SSPRK3, ::Type{T} = Float64) where {T} = TableauSSPRK3(T
 # Diagonally Implicit Runge-Kutta Methods
 
 """
-Diagonally implicit Runge-Kutta method with [`TableauCrankNicolson`](@ref).
+Diagonally implicit Runge-Kutta method with [`TableauCrankNicolson`](@extref RungeKutta.Tableaus.TableauCrankNicolson).
 
 $(reference(Val(:CrankNicolson)))
 """
 struct CrankNicolsonRK <: DIRKMethod end
 
 """
-Diagonally implicit Runge-Kutta method with [`TableauCrouzeix`](@ref).
+Diagonally implicit Runge-Kutta method with [`TableauCrouzeix`](@extref RungeKutta.Tableaus.TableauCrouzeix).
 
 $(reference(Val(:Crouzeix)))
 """
 struct Crouzeix <: DIRKMethod end
 
 """
-Diagonally implicit Runge-Kutta method with [`TableauKraaijevangerSpijker`](@ref).
+Diagonally implicit Runge-Kutta method with [`TableauKraaijevangerSpijker`](@extref RungeKutta.Tableaus.TableauKraaijevangerSpijker).
 
 $(reference(Val(:KraaijevangerSpijker)))
 """
 struct KraaijevangerSpijker <: DIRKMethod end
 
 """
-Diagonally implicit Runge-Kutta method with [`TableauQinZhang`](@ref).
+Diagonally implicit Runge-Kutta method with [`TableauQinZhang`](@extref RungeKutta.Tableaus.TableauQinZhang).
 
 $(reference(Val(:QinZhang)))
 """
@@ -297,35 +297,35 @@ GeometricBase.tableau(::QinZhang, ::Type{T} = Float64) where {T} = TableauQinZha
 # Fully Implicit Runge-Kutta Methods
 
 """
-Fully implicit Runge-Kutta method with [`TableauBackwardEuler`](@ref).
+Fully implicit Runge-Kutta method with [`TableauBackwardEuler`](@extref RungeKutta.Tableaus.TableauBackwardEuler).
 
 $(reference(Val(:BackwardEuler)))
 """
 struct BackwardEuler <: IRKMethod end
 
 """
-Fully implicit Runge-Kutta method with [`TableauImplicitEuler`](@ref).
+Fully implicit Runge-Kutta method with [`TableauImplicitEuler`](@extref RungeKutta.Tableaus.TableauImplicitEuler).
 
 $(reference(Val(:ImplicitEuler)))
 """
 struct ImplicitEulerRK <: IRKMethod end
 
 """
-Fully implicit Runge-Kutta method with [`TableauImplicitMidpoint`](@ref).
+Fully implicit Runge-Kutta method with [`TableauImplicitMidpoint`](@extref RungeKutta.Tableaus.TableauImplicitMidpoint).
 
 $(reference(Val(:ImplicitMidpoint)))
 """
 struct ImplicitMidpointRK <: IRKMethod end
 
 """
-Fully implicit Runge-Kutta method with [`TableauIRK3`](@ref).
+Fully implicit Runge-Kutta method with [`TableauIRK3`](@extref RungeKutta.Tableaus.TableauIRK3).
 
 $(reference(Val(:IRK3)))
 """
 struct IRK3 <: IRKMethod end
 
 """
-Fully implicit Runge-Kutta method with [`TableauSRK3`](@ref).
+Fully implicit Runge-Kutta method with [`TableauSRK3`](@extref RungeKutta.Tableaus.TableauSRK3).
 
 $(reference(Val(:SRK3)))
 """
@@ -344,7 +344,7 @@ GeometricBase.tableau(::IRK3, ::Type{T} = Float64) where {T} = TableauIRK3(T)
 GeometricBase.tableau(::SRK3, ::Type{T} = Float64) where {T} = TableauSRK3(T)
 
 """
-Fully implicit Runge-Kutta method with [`TableauGauss`](@ref).
+Fully implicit Runge-Kutta method with [`TableauGauss`](@extref RungeKutta.Tableaus.TableauGauss).
 
 $(reference(Val(:Gauss)))
 """
@@ -353,7 +353,7 @@ struct Gauss <: IRKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIII`](@ref).
+Runge-Kutta method with [`TableauLobattoIII`](@extref RungeKutta.Tableaus.TableauLobattoIII).
 
 $(reference(Val(:LobattoIII)))
 """
@@ -362,7 +362,7 @@ struct LobattoIII <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIA`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA).
 
 $(reference(Val(:LobattoIIIA)))
 """
@@ -371,7 +371,7 @@ struct LobattoIIIA <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIB`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB).
 
 $(reference(Val(:LobattoIIIB)))
 """
@@ -380,7 +380,7 @@ struct LobattoIIIB <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIC`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC).
 
 $(reference(Val(:LobattoIIIC)))
 """
@@ -389,7 +389,7 @@ struct LobattoIIIC <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIID`](@ref).
+Runge-Kutta method with [`TableauLobattoIIID`](@extref RungeKutta.Tableaus.TableauLobattoIIID).
 
 $(reference(Val(:LobattoIIID)))
 """
@@ -398,7 +398,7 @@ struct LobattoIIID <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIE`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIE`](@extref RungeKutta.Tableaus.TableauLobattoIIIE).
 
 $(reference(Val(:LobattoIIIE)))
 """
@@ -407,7 +407,7 @@ struct LobattoIIIE <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIF`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIF`](@extref RungeKutta.Tableaus.TableauLobattoIIIF).
 
 $(reference(Val(:LobattoIIIF)))
 """
@@ -416,21 +416,21 @@ struct LobattoIIIF <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIF̄`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIF̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIF̄).
 """
 struct LobattoIIIF̄ <: RKMethod
     s::Int
 end
 
 """
-Runge-Kutta method with [`TableauLobattoIIIG`](@ref).
+Runge-Kutta method with [`TableauLobattoIIIG`](@extref RungeKutta.Tableaus.TableauLobattoIIIG).
 """
 struct LobattoIIIG <: RKMethod
     s::Int
 end
 
 """
-Runge-Kutta method with [`TableauRadauIA`](@ref).
+Runge-Kutta method with [`TableauRadauIA`](@extref RungeKutta.Tableaus.TableauRadauIA).
 
 $(reference(Val(:RadauIA)))
 """
@@ -439,7 +439,7 @@ struct RadauIA <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauRadauIB`](@ref).
+Runge-Kutta method with [`TableauRadauIB`](@extref RungeKutta.Tableaus.TableauRadauIB).
 
 $(reference(Val(:RadauIB)))
 """
@@ -448,7 +448,7 @@ struct RadauIB <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauRadauIIA`](@ref).
+Runge-Kutta method with [`TableauRadauIIA`](@extref RungeKutta.Tableaus.TableauRadauIIA).
 
 $(reference(Val(:RadauIIA)))
 """
@@ -457,7 +457,7 @@ struct RadauIIA <: RKMethod
 end
 
 """
-Runge-Kutta method with [`TableauRadauIIB`](@ref).
+Runge-Kutta method with [`TableauRadauIIB`](@extref RungeKutta.Tableaus.TableauRadauIIB).
 
 $(reference(Val(:RadauIIB)))
 """
@@ -619,7 +619,7 @@ issymplectic(::Type{SymplecticEulerARK}) = true
 issymplectic(::Type{SymplecticEulerBRK}) = true
 
 """
-Partitioned Runge-Kutta method [`TableauGauss`](@ref) for both ``q`` and ``p``.
+Partitioned Runge-Kutta method [`TableauGauss`](@extref RungeKutta.Tableaus.TableauGauss) for both ``q`` and ``p``.
 
 $(reference(Val(:Gauss)))
 """
@@ -627,57 +627,57 @@ struct PartitionedGauss <: IPRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIA`](@ref) for ``q`` and [`TableauLobattoIIIB`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for ``q`` and [`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for ``p``."
 struct LobattoIIIAIIIB <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIB`](@ref) for ``q`` and [`TableauLobattoIIIA`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for ``q`` and [`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for ``p``."
 struct LobattoIIIBIIIA <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIA`](@ref) for ``q`` and [`TableauLobattoIIIĀ`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for ``q`` and [`TableauLobattoIIIĀ`](@extref RungeKutta.Tableaus.TableauLobattoIIIĀ) for ``p``."
 struct LobattoIIIAIIIĀ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIB`](@ref) for ``q`` and [`TableauLobattoIIIB̄`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for ``q`` and [`TableauLobattoIIIB̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIB̄) for ``p``."
 struct LobattoIIIBIIIB̄ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIC`](@ref) for ``q`` and [`TableauLobattoIIIC̄`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC) for ``q`` and [`TableauLobattoIIIC̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIC̄) for ``p``."
 struct LobattoIIICIIIC̄ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIC̄`](@ref) for ``q`` and [`TableauLobattoIIIC`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIC̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIC̄) for ``q`` and [`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC) for ``p``."
 struct LobattoIIIC̄IIIC <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIID`](@ref) for ``q`` and [`TableauLobattoIIID̄`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIID`](@extref RungeKutta.Tableaus.TableauLobattoIIID) for ``q`` and [`TableauLobattoIIID̄`](@extref RungeKutta.Tableaus.TableauLobattoIIID̄) for ``p``."
 struct LobattoIIIDIIID̄ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIE`](@ref) for ``q`` and [`TableauLobattoIIIĒ`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIE`](@extref RungeKutta.Tableaus.TableauLobattoIIIE) for ``q`` and [`TableauLobattoIIIĒ`](@extref RungeKutta.Tableaus.TableauLobattoIIIĒ) for ``p``."
 struct LobattoIIIEIIIĒ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIF`](@ref) for ``q`` and [`TableauLobattoIIIF̄`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIF`](@extref RungeKutta.Tableaus.TableauLobattoIIIF) for ``q`` and [`TableauLobattoIIIF̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIF̄) for ``p``."
 struct LobattoIIIFIIIF̄ <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIF̄`](@ref) for ``q`` and [`TableauLobattoIIIF`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIF̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIF̄) for ``q`` and [`TableauLobattoIIIF`](@extref RungeKutta.Tableaus.TableauLobattoIIIF) for ``p``."
 struct LobattoIIIF̄IIIF <: PRKMethod
     s::Int
 end
 
-"Partitioned Runge-Kutta method with [`TableauLobattoIIIG`](@ref) for ``q`` and [`TableauLobattoIIIḠ`](@ref) for ``p``."
+"Partitioned Runge-Kutta method with [`TableauLobattoIIIG`](@extref RungeKutta.Tableaus.TableauLobattoIIIG) for ``q`` and [`TableauLobattoIIIḠ`](@extref RungeKutta.Tableaus.TableauLobattoIIIḠ) for ``p``."
 struct LobattoIIIGIIIḠ <: PRKMethod
     s::Int
 end

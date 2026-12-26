@@ -70,7 +70,7 @@ For many methods, tabulated coefficients are included, namely
 | Function and Aliases                             | Stages | Order |
 |:-------------------------------------------------|:-------|:------|
 | **Explicit Methods**                             |        |       |
-| [`ExplicitEuler`](@ref), [`ForwardEuler`](@ref)  | 1      | 1     |
+| [`ExplicitEuler`](@extref GeometricIntegratorsBase.ExplicitEuler), [`ForwardEuler`](@ref)  | 1      | 1     |
 | [`ExplicitMidpoint`](@ref)                       | 2      | 2     |
 | [`Heun2`](@ref)                                  | 2      | 2     |
 | [`Heun3`](@ref)                                  | 3      | 3     |
@@ -87,7 +87,7 @@ For many methods, tabulated coefficients are included, namely
 | [`KraaijevangerSpijker`](@ref)                   | 2      | 1     |
 | [`QinZhang`](@ref)                               | 2      | 2     |
 | **Fully Implicit Methods**                       |        |       |
-| [`ImplicitEuler`](@ref), [`BackwardEuler`](@ref) | 1      | 1     |
+| [`ImplicitEuler`](@extref GeometricIntegratorsBase.ImplicitEuler), [`BackwardEuler`](@ref) | 1      | 1     |
 | [`ImplicitMidpointRK`](@ref)                       | 2      | 2     |
 | [`IRK3`](@ref)                                   | 2      | 3     |
 | [`SRK3`](@ref)                                   | 3      | 4     |
@@ -214,7 +214,7 @@ p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i}   \, f(t_{n} + c_i \Delt
 \end{aligned}
 ```
 
-The [`PartitionedTableau`](@ref) data structure can be used to compose any two Runge-Kutta tableaus
+The [`PartitionedTableau`](@extref RungeKutta.PartitionedTableau) data structure can be used to compose any two Runge-Kutta tableaus
 into a partitioned Runge-Kutta tableau.
 A particular interesting family of partitioned Runge-Kutta methods are symplectic Lobatto methods,
 specifically

@@ -347,7 +347,7 @@ where `tableau` is any tableau from [RungeKutta.Tableaus](@ref RungeKuttaTableau
 
 | Function                        | Order | Method                           |
 |:--------------------------------|:------|:---------------------------------|
-| [`ExplicitEuler`](@ref)         | 1     | Explicit / Forward Euler         |
+| [`ExplicitEuler`](@extref GeometricIntegratorsBase.ExplicitEuler)         | 1     | Explicit / Forward Euler         |
 | [`ExplicitMidpoint`](@ref)      | 2     | Explicit Midpoint                |
 | [`Heun2`](@ref)                 | 2     | Heun's Method of order two       |
 | [`Heun3`](@ref)                 | 3     | Heun's Method of order three     |
@@ -373,7 +373,7 @@ where `tableau` is any tableau from [RungeKutta.Tableaus](@ref RungeKuttaTableau
 
 | Function                        | Order | Method                      |
 |:--------------------------------|:------|:----------------------------|
-| [`ImplicitEuler`](@ref)         | 1     | Implicit / Backward Euler   |
+| [`ImplicitEuler`](@extref GeometricIntegratorsBase.ImplicitEuler)         | 1     | Implicit / Backward Euler   |
 | [`ImplicitMidpointRK`](@ref)      | 2     | Implicit Midpoint           |
 | [`IRK3`](@ref)                  | 3     | Implicit Runge-Kutta s=2    |
 | [`SRK3`](@ref)                  | 4     | Symmetric Runge-Kutta s=3   |
@@ -449,7 +449,7 @@ All implicit Runge-Kutta and partitioned Runge-Kutta methods can also be applied
 
 | Function                        | Order | Method                      |
 |:--------------------------------|:------|:----------------------------|
-| [`ImplicitEuler`](@ref)         | 1     | Implicit / Backward Euler   |
+| [`ImplicitEuler`](@extref GeometricIntegratorsBase.ImplicitEuler)         | 1     | Implicit / Backward Euler   |
 | [`ImplicitMidpointRK`](@ref)      | 2     | Implicit Midpoint           |
 | [`IRK3`](@ref)                  | 3     | Implicit Runge-Kutta s=2    |
 | [`SRK3`](@ref)                  | 4     | Symmetric Runge-Kutta s=3   |

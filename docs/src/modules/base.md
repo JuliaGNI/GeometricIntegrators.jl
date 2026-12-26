@@ -1,28 +1,23 @@
-
 # Base
 
-The following data structures are all implemented in [GeometricIntegratorsBase.jl](https://github.com/JuliaGNI/GeometricIntegratorsBase.jl).
+The core integrator interface and basic integrators are implemented and documented in [GeometricIntegratorsBase.jl](https://JuliaGNI.github.io/GeometricIntegratorsBase.jl/stable/):
 
-```@autodocs
-Modules = [GeometricIntegratorsBase]
-Order   = [:constant, :type, :macro, :function]
-```
+* [`GeometricMethod`](@extref GeometricIntegratorsBase.GeometricMethod) and [`ProjectionMethod`](@extref GeometricIntegratorsBase.ProjectionMethod)
+* [`AbstractGeometricIntegrator`](@extref GeometricIntegratorsBase.AbstractGeometricIntegrator), [`GeometricIntegrator`](@extref GeometricIntegratorsBase.GeometricIntegrator), and [`IntegratorRun`](@extref GeometricIntegratorsBase.IntegratorRun)
+* [`CacheDict`](@extref GeometricIntegratorsBase.CacheDict) and [`SolutionStep`](@extref GeometricIntegratorsBase.SolutionStep)
+* [`ExplicitEuler`](@extref GeometricIntegratorsBase.ExplicitEuler) and [`ImplicitEuler`](@extref GeometricIntegratorsBase.ImplicitEuler)
 
-The state variables and the states below are implemented in [GeometricBase.jl](https://github.com/JuliaGNI/GeometricBase.jl).
+The state variables and states below are implemented and documented in [GeometricBase.jl](https://JuliaGNI.github.io/GeometricBase.jl/stable/).
 
 ## State Variables
 
-```@docs
-GeometricBase.AbstractVariable
-GeometricBase.AbstractScalarVariable
-GeometricBase.AbstractStateVariable
-GeometricBase.StateVariable
-GeometricBase.StateVector
-```
+* [`AbstractVariable`](@extref GeometricBase.AbstractVariable)
+* [`AbstractScalarVariable`](@extref GeometricBase.AbstractScalarVariable)
+* [`AbstractStateVariable`](@extref GeometricBase.AbstractStateVariable)
+* [`StateVariable`](@extref GeometricBase.StateVariable)
+* [`StateVector`](@extref GeometricBase.StateVector)
 
 ## State
 
-```@docs
-GeometricBase.State
-GeometricBase.HistoryState
-```
+* [`State`](@extref GeometricBase.State)
+* [`HistoryState`](@extref GeometricBase.HistoryState)

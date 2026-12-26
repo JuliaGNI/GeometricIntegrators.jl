@@ -2,7 +2,6 @@ using Documenter
 using DocumenterCitations
 using DocumenterInterLinks
 using GeometricIntegrators
-using RungeKutta
 
 ENV["GKSwstype"] = "100"
 
@@ -12,33 +11,33 @@ cp(normpath(@__FILE__, "../../CHANGELOG.md"), normpath(@__FILE__, "../src/releas
 bib = CitationBibliography(joinpath(@__DIR__, "src", "GeometricIntegrators.bib"))
 
 links = InterLinks(
+    "GeometricBase" => "https://JuliaGNI.github.io/GeometricBase.jl/stable/",
     "GeometricEquations" => "https://JuliaGNI.github.io/GeometricEquations.jl/stable/",
+    "GeometricIntegratorsBase" => "https://JuliaGNI.github.io/GeometricIntegratorsBase.jl/stable/",
     "GeometricSolutions" => "https://JuliaGNI.github.io/GeometricSolutions.jl/stable/",
     "RungeKutta" => "https://juliagni.github.io/RungeKutta.jl/stable/"
 )
 
-# Upstream docstrings rendered in this manual carry plain `@ref` links to symbols documented
-# in their own manuals: `RungeKutta.Tableau` links `stability_at_infinity`, and
-# `GeometricIntegratorsBase` docstrings link these `GeometricEquations` types.
-fallbacks = ExternalFallbacks(
-    "stability_at_infinity" => "@extref RungeKutta.stability_at_infinity",
-    "EquationProblem" => "@extref GeometricEquations.EquationProblem",
-    "IODE" => "@extref GeometricEquations.IODE",
-    "ODEProblem" => "@extref GeometricEquations.ODEProblem",
-    "PODEProblem" => "@extref GeometricEquations.PODEProblem",
-    "HODEProblem" => "@extref GeometricEquations.HODEProblem",
-    "IODEProblem" => "@extref GeometricEquations.IODEProblem",
-    "LODEProblem" => "@extref GeometricEquations.LODEProblem";
-    automatic = false
-)
-
 DocMeta.setdocmeta!(GeometricIntegrators, :DocTestSetup, :(using GeometricIntegrators); recursive = true)
+
+function write_method_list(io, ml)
+    buf = IOBuffer()
+    show(buf, "text/markdown", ml)
+    md = String(take!(buf))
+    for m in GeometricIntegrators.Integrators.method_list
+        parentmodule(m) === GeometricIntegrators.GeometricIntegratorsBase || continue
+        name = nameof(m)
+        md = replace(
+            md, "[`$(name)`](@ref)" => "[`$(name)`](@extref GeometricIntegratorsBase.$(name))")
+    end
+    print(io, md)
+end
 
 # The Methods page: the list of all methods, then one list per problem type with more than one
 # method, as `MethodList` writes them in Markdown.
 open(joinpath(@__DIR__, "src", "methods.md"), "w") do io
     print(io, "# List of all Methods\n\n")
-    show(io, "text/markdown", GeometricIntegrators.Integrators.MethodList(refs = true))
+    write_method_list(io, GeometricIntegrators.Integrators.MethodList(refs = true))
     for (prob, selector) in (
         ("ODE", GeometricIntegrators.Integrators.isodemethod),
         ("PODE", GeometricIntegrators.Integrators.ispodemethod),
@@ -55,14 +54,14 @@ open(joinpath(@__DIR__, "src", "methods.md"), "w") do io
         methods = GeometricIntegrators.Integrators.MethodList(selector = selector, refs = true)
         if length(methods) > 1
             print(io, "\n## $(prob) Methods\n\n")
-            show(io, "text/markdown", methods)
+            write_method_list(io, methods)
         end
     end
 end
 
 makedocs(
     sitename = "GeometricIntegrators.jl",
-    plugins = [bib, links, fallbacks],
+    plugins = [bib, links],
     warnonly = [:missing_docs],
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
@@ -137,10 +136,7 @@ makedocs(
         "License" => "LICENSE.md"
     ],
     modules = [
-        GeometricIntegrators,
-        GeometricIntegratorsBase,
-        GeometricBase,
-        RungeKutta
+        GeometricIntegrators
     ]
 )
 

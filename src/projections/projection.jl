@@ -1,5 +1,5 @@
 """
-A `ProjectedMethod` consists of a [`ProjectionMethod`](@ref) and a [`GeometricMethod`](@ref).
+A `ProjectedMethod` consists of a [`ProjectionMethod`](@extref GeometricIntegratorsBase.ProjectionMethod) and a [`GeometricMethod`](@extref GeometricIntegratorsBase.GeometricMethod).
 """
 struct ProjectedMethod{PT <: ProjectionMethod, MT <: GeometricMethod} <: ProjectionMethod
     projection::PT
@@ -33,7 +33,7 @@ end
 resolve_projection(::AbstractProblem, method::ProjectionMethod) = method
 
 @doc raw"""
-The `ProjectionIntegrator` is the counterpart to the `GeometricIntegrator` for [`ProjectionMethod`](@ref)s.
+The `ProjectionIntegrator` is the counterpart to the `GeometricIntegrator` for [`ProjectionMethod`](@extref GeometricIntegratorsBase.ProjectionMethod)s.
 """
 struct ProjectionIntegrator{
     MT <: ProjectionMethod,

@@ -124,7 +124,7 @@ hasnullvector(method::VPRK{DT, <:AbstractVector}) where {DT} = true
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-the symmetric [`TableauSRK3`](@ref) coefficients with 3 stages
+the symmetric [`TableauSRK3`](@extref RungeKutta.Tableaus.TableauSRK3) coefficients with 3 stages
 for both $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPSRK3 <: VPRKMethod end
@@ -143,7 +143,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIII`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIII`](@extref RungeKutta.Tableaus.TableauLobattoIII) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
 It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
 including velocity-independent $\vartheta$), the stage system is singular, because the first row and
@@ -156,7 +156,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIA`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
 It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
 including velocity-independent $\vartheta$), the stage system is singular, because the first row of
@@ -169,7 +169,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIB`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 
 It needs a regular Lagrangian. For a degenerate Lagrangian (singular $\partial \vartheta / \partial v$,
 including velocity-independent $\vartheta$), the stage system is singular, because the last column of
@@ -182,7 +182,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIC`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIC <: VPRKMethod
     s::Int
@@ -190,7 +190,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIID`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIID`](@extref RungeKutta.Tableaus.TableauLobattoIIID) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIID <: VPRKMethod
     s::Int
@@ -198,7 +198,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIE`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIE`](@extref RungeKutta.Tableaus.TableauLobattoIIIE) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIE <: VPRKMethod
     s::Int
@@ -206,7 +206,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIF`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIF`](@extref RungeKutta.Tableaus.TableauLobattoIIIF) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIF <: VPRKMethod
     s::Int
@@ -214,7 +214,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIF̄`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIF̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIF̄) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIF̄ <: VPRKMethod
     s::Int
@@ -222,7 +222,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIG`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauLobattoIIIG`](@extref RungeKutta.Tableaus.TableauLobattoIIIG) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIG <: VPRKMethod
     s::Int
@@ -230,7 +230,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauRadauIIA`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauRadauIIA`](@extref RungeKutta.Tableaus.TableauRadauIIA) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKRadauIIA <: VPRKMethod
     s::Int
@@ -238,7 +238,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauRadauIIB`](@ref) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
+[`TableauRadauIIB`](@extref RungeKutta.Tableaus.TableauRadauIIB) for both coefficients $a_{ij}$ and $\bar{a}_{ij}$.
 """
 struct VPRKRadauIIB <: VPRKMethod
     s::Int
@@ -246,7 +246,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIA`](@ref) for the coefficients $a_{ij}$ and [`TableauLobattoIIIB`](@ref) for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for the coefficients $a_{ij}$ and [`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIAIIIB <: VPRKMethod
     s::Int
@@ -254,7 +254,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIB`](@ref) for the coefficients $a_{ij}$ and [`TableauLobattoIIIA`](@ref) for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for the coefficients $a_{ij}$ and [`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIBIIIA <: VPRKMethod
     s::Int
@@ -262,7 +262,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIA`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIA`](@extref RungeKutta.Tableaus.TableauLobattoIIIA) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIAIIIĀ <: VPRKMethod
     s::Int
@@ -270,7 +270,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIB`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIB`](@extref RungeKutta.Tableaus.TableauLobattoIIIB) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIBIIIB̄ <: VPRKMethod
     s::Int
@@ -278,7 +278,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIC`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIICIIIC̄ <: VPRKMethod
     s::Int
@@ -286,7 +286,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIC̄`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIC̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIC̄) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIC̄IIIC <: VPRKMethod
     s::Int
@@ -294,7 +294,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIID`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIID`](@extref RungeKutta.Tableaus.TableauLobattoIIID) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIDIIID̄ <: VPRKMethod
     s::Int
@@ -302,7 +302,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIE`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIE`](@extref RungeKutta.Tableaus.TableauLobattoIIIE) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIEIIIĒ <: VPRKMethod
     s::Int
@@ -310,7 +310,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIF`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIF`](@extref RungeKutta.Tableaus.TableauLobattoIIIF) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIFIIIF̄ <: VPRKMethod
     s::Int
@@ -318,7 +318,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIF̄`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIF̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIF̄) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIF̄IIIF <: VPRKMethod
     s::Int
@@ -326,7 +326,7 @@ end
 
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
-[`TableauLobattoIIIG`](@ref) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+[`TableauLobattoIIIG`](@extref RungeKutta.Tableaus.TableauLobattoIIIG) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
 """
 struct VPRKLobattoIIIGIIIḠ <: VPRKMethod
     s::Int
