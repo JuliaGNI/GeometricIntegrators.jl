@@ -227,6 +227,8 @@ end
     @test order(AVF4(3, Float32; evalpoint = :initial)) == 3
     @test order(AVF4(3, BigFloat; evalpoint = :midpoint)) == 4
     @test order(AVF4(MidpointQuadrature())) == 2
+    @test order(AVF4(QuadratureRule(3, [0.0, 1.0], [0.5, 0.5]))) == 3
+    @test order(AVF4(QuadratureRule(3, [0.0, 1.0], [0.5, 0.5]); evalpoint = :initial)) == 3
     @test order(AVF4(QuadratureRule(1, [0.0], [1.0]))) == 1
     @test order(AverageVectorField(QuadratureRule(1, [0.0], [1.0]))) == 1
 
@@ -622,6 +624,9 @@ Base.axes(v::_AVFZeroBasedVec) = (0:(length(v.data) - 1),)
 Base.getindex(v::_AVFZeroBasedVec, i::Int) = v.data[i + 1]
 Base.setindex!(v::_AVFZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
 
+struct _AVF4FreshODEOuterTag end
+struct _AVF4FreshPODEOuterTag end
+
 @testset "$(rpad("AVF4 nested AD callbacks, α = 0 fast path, aliasing, and shape guards",80))" begin
     FD = GeometricIntegrators.Integrators.ForwardDiff
 
@@ -648,6 +653,40 @@ Base.setindex!(v::_AVFZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
     @test sol_fd_h_avf4.retcode === ReturnCode.Success
     @test isapprox(sol_fd_h_avf4.q[end][1], sol_fd_h_ref.q[end][1]; atol = 1e-2)
     @test isapprox(sol_fd_h_avf4.p[end][1], sol_fd_h_ref.p[end][1]; atol = 1e-2)
+
+    # Fresh module-local outer Dual types exercise inner tag registration independently
+    # for ODE and PODE components!, preventing an earlier ODE call from masking an
+    # unregistered PODE tag in ForwardDiff's global tagcount table.
+    TagO = typeof(FD.Tag(_AVF4FreshODEOuterTag(), Float64))
+    STO = FD.Dual{TagO, Float64, 1}
+    int_o_fd = GeometricIntegrator(prob_fd_ode, AVF4())
+    ss_o_fd = (t = 0.1, q = [1.2])
+    GeometricIntegratorsBase.components!([0.5], ss_o_fd, nothing, int_o_fd)
+    w2_o_ref = copy(GeometricIntegratorsBase.cache(int_o_fd, Float64).w₂)
+    x_ode_d = STO[FD.Dual{TagO}(0.5, 1.0)]
+    GeometricIntegratorsBase.components!(x_ode_d, ss_o_fd, nothing, int_o_fd)
+    w2_o_d = GeometricIntegratorsBase.cache(int_o_fd, STO).w₂
+    @test all(isfinite, FD.value.(w2_o_d))
+    @test all(isfinite, FD.partials.(w2_o_d, 1))
+    @test isapprox(FD.value.(w2_o_d), w2_o_ref; rtol = 8 * eps(Float64))
+
+    TagP = typeof(FD.Tag(_AVF4FreshPODEOuterTag(), Float64))
+    STP = FD.Dual{TagP, Float64, 1}
+    int_p_fd = GeometricIntegrator(prob_fd_hode, AVF4())
+    ss_p_fd = (t = 0.1, q = [1.3], p = [0.4])
+    GeometricIntegratorsBase.components!([0.5, -0.3], ss_p_fd, nothing, int_p_fd)
+    C_p_ref = GeometricIntegratorsBase.cache(int_p_fd, Float64)
+    w2q_p_ref = copy(C_p_ref.w₂q)
+    w2p_p_ref = copy(C_p_ref.w₂p)
+    x_pode_d = STP[FD.Dual{TagP}(0.5, 1.0), FD.Dual{TagP}(-0.3, 0.0)]
+    GeometricIntegratorsBase.components!(x_pode_d, ss_p_fd, nothing, int_p_fd)
+    C_p_d = GeometricIntegratorsBase.cache(int_p_fd, STP)
+    @test all(isfinite, FD.value.(C_p_d.w₂q))
+    @test all(isfinite, FD.partials.(C_p_d.w₂q, 1))
+    @test all(isfinite, FD.value.(C_p_d.w₂p))
+    @test all(isfinite, FD.partials.(C_p_d.w₂p, 1))
+    @test isapprox(FD.value.(C_p_d.w₂q), w2q_p_ref; rtol = 8 * eps(Float64))
+    @test isapprox(FD.value.(C_p_d.w₂p), w2p_p_ref; rtol = 8 * eps(Float64))
 
     # α == 0 skips both ForwardDiff JVP evaluations (ODE and PODE) and avoids 0 * Inf = NaN
     v_calls = Ref(0)
@@ -698,10 +737,13 @@ Base.setindex!(v::_AVFZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
         @test bv == b_ref
 
         C = GeometricIntegratorsBase.cache(int_o, Float64)
-        C.v̄ .= [0.5, -0.3]
-        b_al = zeros(2)
-        GeometricIntegratorsBase.residual!(b_al, C.v̄, ss_ode, nothing, int_o)
-        @test b_al == b_ref
+        cache_fields = m isa AVF4 ? (C.q, C.v, C.v̄, C.q̂, C.w₁, C.w₂) : (C.q, C.v, C.v̄)
+        for cf in cache_fields
+            cf .= [0.5, -0.3]
+            b_al = zeros(2)
+            GeometricIntegratorsBase.residual!(b_al, cf, ss_ode, nothing, int_o)
+            @test b_al == b_ref
+        end
 
         # Wrong lengths throw DimensionMismatch without mutating b
         b_short = [42.0]
@@ -738,6 +780,10 @@ Base.setindex!(v::_AVFZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
         b_wrong_p = [9.0, 10.0, 11.0]
         @test_throws r"^DimensionMismatch: residual!: x has length 3, expected 2" GeometricIntegratorsBase.residual!(
             b_wrong_p, [0.5, -0.3, 0.1], ss_p, nothing, int_p)
+        @test b_wrong_p == [9.0, 10.0, 11.0]
+
+        @test_throws r"^DimensionMismatch: residual!: b has length 3, expected 2" GeometricIntegratorsBase.residual!(
+            b_wrong_p, [0.5, -0.3], ss_p, nothing, int_p)
         @test b_wrong_p == [9.0, 10.0, 11.0]
     end
 
