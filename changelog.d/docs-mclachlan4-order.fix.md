@@ -1,0 +1,1 @@
+- **The documentation lists `McLachlan4` with order 4.** The method tables of the splitting page and the tutorial gave order 2. `order(McLachlan4())` returns 4, and the convergence test expects 4. No code changes.

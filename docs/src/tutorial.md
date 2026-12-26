@@ -412,7 +412,7 @@ All of these tableaus are generated on the fly and take the number of stages `s`
 | [`StrangA`](@ref)               | 2     | Strang / Marchuk Splitting A |
 | [`StrangB`](@ref)               | 2     | Strang / Marchuk Splitting B |
 | [`McLachlan2`](@ref)            | 2     | McLachlan's 2nd order symmetric, minimum error composition method |
-| [`McLachlan4`](@ref)            | 2     | McLachlan's 4th order symmetric, minimum error composition method |
+| [`McLachlan4`](@ref)            | 4     | McLachlan's 4th order symmetric, minimum error composition method |
 | [`TripleJump`](@ref)            | 4     | 4th order "Triple Jump" composition method                        |
 | [`SuzukiFractal`](@ref)         | 4     | Suzuki's 4th order "fractal" composition method                   |
 
