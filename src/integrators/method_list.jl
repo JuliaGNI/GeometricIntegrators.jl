@@ -182,6 +182,10 @@ avf_methods = (
     AVF4
 )
 
+dg_methods = (
+    DiscreteGradientMethod,
+)
+
 method_groups = (
     meta_methods,
     euler_methods,
@@ -194,7 +198,8 @@ method_groups = (
     degenerate_variational_integrators,
     discontinuous_galerkin_integrators,
     splitting_methods,
-    avf_methods
+    avf_methods,
+    dg_methods
 )
 
 @inline tuplejoin(x) = x

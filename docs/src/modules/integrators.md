@@ -119,6 +119,16 @@ Pages   = [
         ]
 ```
 
+## Discrete-Gradient Integrators
+
+```@autodocs
+Modules = [GeometricIntegrators.Integrators]
+Pages   = [
+            "integrators/dg/dg_method.jl",
+            "integrators/dg/dg_integrator.jl",
+        ]
+```
+
 ## Splitting and Composition Methods
 
 ```@autodocs
