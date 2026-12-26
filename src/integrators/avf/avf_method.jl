@@ -54,6 +54,30 @@ function _validate_avf_quadrature(quad::QuadratureRule{T, N}) where {T, N}
     return QuadratureRule{T, N}(qorder, cs_norm, bs_norm)
 end
 
+function _is_symmetric_quadrature(quad::QuadratureRule{T}) where {T <: AbstractFloat}
+    cs = QuadratureRules.nodes(quad)
+    bs = QuadratureRules.weights(quad)
+    tol = 8 * eps(T)
+    for i in eachindex(cs, bs)
+        c = cs[i]
+        c_mirror = one(T) - c
+        w_here = zero(T)
+        w_mirror = zero(T)
+        for j in eachindex(cs, bs)
+            if abs(cs[j] - c) <= tol
+                w_here += bs[j]
+            end
+            if abs(cs[j] - c_mirror) <= tol
+                w_mirror += bs[j]
+            end
+        end
+        if abs(w_here - w_mirror) > tol * max(one(T), abs(w_here), abs(w_mirror))
+            return false
+        end
+    end
+    return true
+end
+
 @doc raw"""
     AverageVectorField(quad::QuadratureRule = GaussLegendreQuadrature(2))
     AverageVectorField(s::Integer, T = Float64)
@@ -77,8 +101,10 @@ exactly). On systems with a state-dependent Poisson structure ``S(z)`` it does n
 conserve ``H`` in general. With the one-point `MidpointQuadrature()` it reduces to
 `ImplicitMidpoint`.
 
-The traits `issymmetric` and `isenergypreserving` assume a symmetric quadrature rule on
-``[0, 1]`` of order at least 2; `order(method)` is capped by `QuadratureRules.order(quad)`.
+`issymmetric(method)` checks whether `quad` is symmetric about ``1/2`` (the type-level
+trait `issymmetric(AverageVectorField)` returns `true`), `isenergypreserving` assumes a
+quadrature rule on ``[0, 1]`` of order at least 2, and `order(method)` is capped by
+`QuadratureRules.order(quad)`.
 
 ### Reference
 
@@ -114,7 +140,8 @@ end
 
 isexplicit(::Union{AVFMethod, Type{<:AVFMethod}}) = false
 isimplicit(::Union{AVFMethod, Type{<:AVFMethod}}) = true
-issymmetric(::Union{AverageVectorField, Type{<:AverageVectorField}}) = true
+issymmetric(::Type{<:AverageVectorField}) = true
+issymmetric(method::AverageVectorField) = _is_symmetric_quadrature(method.quadrature)
 issymplectic(::Union{AVFMethod, Type{<:AVFMethod}}) = false
 isenergypreserving(::Union{AVFMethod, Type{<:AVFMethod}}) = true
 

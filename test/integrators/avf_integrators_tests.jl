@@ -269,12 +269,57 @@ end
     @test order(AVF4(QuadratureRule(1, [0.0], [1.0]))) == 1
     @test order(AverageVectorField(QuadratureRule(1, [0.0], [1.0]))) == 1
 
-    # issymmetric
+    # issymmetric (type-level and instance-level, including custom symmetric/asymmetric rules)
     @test issymmetric(AverageVectorField) === true
     @test issymmetric(avf) === true
     @test issymmetric(AVF4) === true
     @test issymmetric(avf4_mid) === true
     @test issymmetric(avf4_init) === false
+
+    for T in (Float32, Float64, BigFloat)
+        for q_sym in (
+            GaussLegendreQuadrature(T, 2),
+            GaussLegendreQuadrature(T, 3),
+            LobattoLegendreQuadrature(T, 4),
+            ClenshawCurtisQuadrature(T, 6),
+            MidpointQuadrature(T),
+            TrapezoidalQuadrature(T),
+            QuadratureRule(2, T[T(3) / 4, T(1) / 4], T[T(1) / 2, T(1) / 2]),
+            QuadratureRule(2, T[T(1) / 2, one(T), zero(T)],
+            T[T(1) / 2, T(1) / 4, T(1) / 4]),
+            QuadratureRule(2, T[T(1) / 4, T(1) / 4, T(3) / 4],
+            T[T(1) / 4, T(1) / 4, T(1) / 2]),
+            QuadratureRule(2, T[zero(T), T(1) / 2], T[zero(T), one(T)])
+        )
+            @test @inferred(issymmetric(AverageVectorField(q_sym))) === true
+            @test @inferred(issymmetric(AVF4(q_sym; evalpoint = :midpoint))) === true
+            @test @inferred(issymmetric(AVF4(q_sym; evalpoint = :initial))) === false
+        end
+
+        for q_asym in (
+            QuadratureRule(2, T[zero(T), T(1) / 2, T(3) / 4],
+            T[T(1) / 8, T(5) / 8, T(1) / 4]),
+            QuadratureRule(2, T[zero(T), one(T)], T[T(1) / 4, T(3) / 4]),
+            QuadratureRule(1, T[zero(T)], T[one(T)]),
+            RadauLegendreQuadrature(T, 2, Val(:left)),
+            RadauLegendreQuadrature(T, 2, Val(:right)),
+            RiemannQuadratureLeft(T),
+            RiemannQuadratureRight(T)
+        )
+            @test @inferred(issymmetric(AverageVectorField(q_asym))) === false
+            @test @inferred(issymmetric(AVF4(q_asym; evalpoint = :midpoint))) === false
+            @test @inferred(issymmetric(AVF4(q_asym; evalpoint = :initial))) === false
+        end
+    end
+
+    if Base.JLOptions().check_bounds == 0
+        @test min_allocated(collect, 1:4) > 0
+        @test min_allocated(issymmetric, avf) == 0
+        @test min_allocated(issymmetric, avf4_mid) == 0
+        @test min_allocated(
+            issymmetric, AverageVectorField(QuadratureRule(
+                2, [0.0, 0.5, 0.75], [0.125, 0.625, 0.25]))) == 0
+    end
 
     # shared traits on both types and instances
     for m in (AverageVectorField, avf, AVF4, avf4_mid, avf4_init, avf4_zero)
@@ -554,13 +599,44 @@ end
     @test abs(Float64(sol_mix_pode.q[end][1]) - exact_mix_pode_q(t0_big + 1.6)) < 5e-5
     @test abs(Float64(sol_mix_pode.p[end][1]) - exact_mix_pode_p(t0_big + 1.6)) < 5e-5
 
-    # Reverse mixed precision (Float64 state + Float32 time) succeeds and preserves state eltype.
+    # Reverse mixed precision (Float64 state + Float32 time) preserves state precision in
+    # the time dual so `inv(t)` differentiation (-1 / t^2 ≈ -1e40) does not overflow Float32.
     prob_rev_mix = ODEProblem(
         (v, t, q, params) -> (v[1] = cos(t) - q[1]; nothing),
         (0.0f0, 0.5f0), 0.1f0, Float64[1.3])
     sol_rev_mix = integrate(prob_rev_mix, AVF4(3, Float64; evalpoint = :midpoint))
     @test sol_rev_mix.retcode === ReturnCode.Success
     @test eltype(sol_rev_mix.q[end]) === Float64
+
+    t0_tiny = 1.0f-20
+    h_tiny = 1.0f-21
+    prob_rev_inv_ode = ODEProblem(
+        (v, t, q, params) -> (v[1] = inv(t) - q[1]; nothing),
+        (t0_tiny, t0_tiny + h_tiny), h_tiny, Float64[1.0])
+    for ep in (:midpoint, :initial)
+        sol_rev_inv = integrate(prob_rev_inv_ode, AVF4(3, Float64; evalpoint = ep);
+            initialguess = NoInitialGuess(), f_reltol = 1e-12)
+        @test sol_rev_inv.retcode === ReturnCode.Success
+        @test eltype(sol_rev_inv.q[end]) === Float64
+        @test isfinite(sol_rev_inv.q[end][1])
+        @test isapprox(sol_rev_inv.q[end][1],
+            1.0 + log(Float64(t0_tiny + h_tiny) / Float64(t0_tiny)); rtol = 1e-5)
+    end
+
+    prob_rev_inv_pode = PODEProblem(
+        (v, t, q, p, params) -> (v[1] = inv(t) - q[1] + p[1]; nothing),
+        (f, t, q, p, params) -> (f[1] = inv(t) - p[1]; nothing),
+        (t0_tiny, t0_tiny + h_tiny), h_tiny, Float64[1.0], Float64[0.5])
+    for ep in (:midpoint, :initial)
+        sol_rev_inv_p = integrate(prob_rev_inv_pode, AVF4(3, Float64; evalpoint = ep);
+            initialguess = NoInitialGuess(), f_reltol = 1e-12)
+        @test sol_rev_inv_p.retcode === ReturnCode.Success
+        @test eltype(sol_rev_inv_p.q[end]) === Float64
+        @test eltype(sol_rev_inv_p.p[end]) === Float64
+        @test isfinite(sol_rev_inv_p.q[end][1]) && isfinite(sol_rev_inv_p.p[end][1])
+        @test isapprox(sol_rev_inv_p.p[end][1],
+            0.5 + log(Float64(t0_tiny + h_tiny) / Float64(t0_tiny)); rtol = 1e-5)
+    end
 
     # Allocation-free mixed-precision residual! (primal and nested outer Dual);
     # skipped where a run forces --check-bounds=yes.
@@ -600,6 +676,45 @@ end
         @test min_allocated(
             GeometricIntegratorsBase.residual!, b_mix_pd, x_mix_pd, ss_mix_p, ps_mix, int_mix_p) ==
               0
+
+        # Float64 state + Float32 time allocation-free residual! (primal and nested outer Dual)
+        int_rev_o = GeometricIntegrator(
+            prob_rev_inv_ode, AVF4(3, Float64; evalpoint = :midpoint))
+        b_rev_o = zeros(Float64, 1)
+        x_rev_o = Float64[1.0e20]
+        ss_rev_o = (t = t0_tiny + h_tiny, q = Float64[1.0])
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_rev_o, x_rev_o, ss_rev_o, nothing, int_rev_o) ==
+              0
+        @test isfinite(b_rev_o[1])
+
+        TagR = typeof(FD.Tag(int_rev_o, Float64))
+        DR1 = FD.Dual{TagR, Float64, 1}
+        b_rev_od = zeros(DR1, 1)
+        x_rev_od = DR1[FD.Dual{TagR}(1.0e20, 1.0)]
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_rev_od, x_rev_od, ss_rev_o, nothing, int_rev_o) ==
+              0
+        @test isfinite(FD.value(b_rev_od[1])) && isfinite(FD.partials(b_rev_od[1], 1))
+
+        int_rev_p = GeometricIntegrator(
+            prob_rev_inv_pode, AVF4(3, Float64; evalpoint = :midpoint))
+        b_rev_p = zeros(Float64, 2)
+        x_rev_p = Float64[1.0e20, 1.0e20]
+        ss_rev_p = (t = t0_tiny + h_tiny, q = Float64[1.0], p = Float64[0.5])
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_rev_p, x_rev_p, ss_rev_p, nothing, int_rev_p) ==
+              0
+        @test all(isfinite, b_rev_p)
+
+        DR2 = FD.Dual{TagR, Float64, 2}
+        b_rev_pd = zeros(DR2, 2)
+        x_rev_pd = DR2[FD.Dual{TagR}(1.0e20, 1.0, 0.0), FD.Dual{TagR}(1.0e20, 0.0, 1.0)]
+        @test min_allocated(
+            GeometricIntegratorsBase.residual!, b_rev_pd, x_rev_pd, ss_rev_p, nothing, int_rev_p) ==
+              0
+        @test all(isfinite ∘ FD.value, b_rev_pd)
+        @test all(d -> isfinite(FD.partials(d, 1)) && isfinite(FD.partials(d, 2)), b_rev_pd)
     end
 end
 

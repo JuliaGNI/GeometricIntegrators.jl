@@ -2,6 +2,12 @@
 # the inner tag before callbacks run and nests cleanly inside outer Jacobian AD.
 struct _AVF4Tag end
 
+# Unwrap any nested `ForwardDiff.Dual` layers to recover the underlying primal scalar type.
+_avf_primal_type(::Type{T}) where {T} = T
+function _avf_primal_type(::Type{ForwardDiff.Dual{Tag, V, N}}) where {Tag, V, N}
+    _avf_primal_type(V)
+end
+
 @doc raw"""
     AVF4Cache{DT} <: ODEIntegratorCache{DT}
 
@@ -183,9 +189,13 @@ function components!(x::AbstractVector{ST}, sol, params,
     v_dual = C_dual.v
 
     # First scaled directional derivative on the augmented system (t, q) ↦ (1, v(t, q)):
-    # w₁ = h (∂_t v(t̂, q̂) + J_q(t̂, q̂) v̄). Keep time in `RT` so mixed-precision runs
-    # (e.g. `Float32` state with `Float64` time) evaluate `∂_t v` and `J_q` at the exact `t̂`.
-    t_dual = ForwardDiff.Dual{TagT}(t̂, h_t)
+    # w₁ = h (∂_t v(t̂, q̂) + J_q(t̂, q̂) v̄). Promote time with the primal state type so
+    # mixed-precision runs keep both high-precision `t̂` (e.g. `Float32` state, `Float64`
+    # time) and high-precision time derivatives (e.g. `Float64` state, `Float32` time).
+    TT = promote_type(RT, _avf_primal_type(ST))
+    t̂_d = convert(TT, t̂)
+    h_d = convert(TT, h_t)
+    t_dual = ForwardDiff.Dual{TagT}(t̂_d, h_d)
     for k in eachindex(q_dual)
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
     end
@@ -195,7 +205,7 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     # Second scaled directional derivative: w₂ = h J_q(t̂, q̂) w₁.
-    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(t̂))
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂_d, zero(TT))
     for k in eachindex(q_dual)
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁[k])
     end
@@ -297,7 +307,10 @@ function components!(x::AbstractVector{ST}, sol, params,
     f_dual = C_dual.f
 
     # First scaled directional derivative on the augmented partitioned system.
-    t_dual = ForwardDiff.Dual{TagT}(t̂, h_t)
+    TT = promote_type(RT, _avf_primal_type(ST))
+    t̂_d = convert(TT, t̂)
+    h_d = convert(TT, h_t)
+    t_dual = ForwardDiff.Dual{TagT}(t̂_d, h_d)
     for k in 1:D
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * v̄[k])
         p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * f̄[k])
@@ -310,7 +323,7 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     # Second scaled directional derivative: (w₂q, w₂p) = h J(t̂, q̂, p̂) (w₁q, w₁p).
-    t_dual_0 = ForwardDiff.Dual{TagT}(t̂, zero(t̂))
+    t_dual_0 = ForwardDiff.Dual{TagT}(t̂_d, zero(TT))
     for k in 1:D
         q_dual[k] = ForwardDiff.Dual{TagT}(q̂[k], h * w₁q[k])
         p_dual[k] = ForwardDiff.Dual{TagT}(p̂[k], h * w₁p[k])

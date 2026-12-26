@@ -34,8 +34,9 @@ second-order energy-preserving method.
 Achieving order 4 (`evalpoint === :midpoint`) or order 3 (`evalpoint === :initial`)
 requires a quadrature rule of order at least 4 or 3 on ``[0, 1]``; `order(method)` is
 capped by `QuadratureRules.order(quad)`, and `isenergypreserving` assumes a quadrature
-rule that integrates the averaged vector field accurately. The trait `issymmetric(method)`
-is structural on `evalpoint` (`true` for `:midpoint`, `false` for `:initial`).
+rule that integrates the averaged vector field accurately. `issymmetric(method)` returns
+`true` when `evalpoint === :midpoint` and `quad` is symmetric about ``1/2``, and `false`
+otherwise (the type-level trait `issymmetric(AVF4)` returns `true`).
 
 For a Hamiltonian system ``\dot{z} = S \nabla H(z)`` with a **constant** skew-symmetric
 structure matrix ``S``, the operator ``S \nabla^2 H(\hat{z}) S \nabla^2 H(\hat{z}) S`` is
@@ -100,7 +101,9 @@ function GeometricBase.order(method::AVF4{QT, T}) where {QT, T}
 end
 
 issymmetric(::Type{<:AVF4}) = true
-issymmetric(method::AVF4) = method.evalpoint === :midpoint
+function issymmetric(method::AVF4)
+    method.evalpoint === :midpoint && _is_symmetric_quadrature(method.quadrature)
+end
 
 function Base.:(==)(m1::AVF4, m2::AVF4)
     m1.quadrature == m2.quadrature && m1.α == m2.α && m1.evalpoint === m2.evalpoint
