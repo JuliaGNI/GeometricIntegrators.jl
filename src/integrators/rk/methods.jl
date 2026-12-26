@@ -27,6 +27,9 @@ function ERK(method::RKMethod, ::Type{T} = Float64, args...; kwargs...) where {T
     ERK(tableau(method, T), args...; kwargs...)
 end
 function IRK(method::RKMethod, ::Type{T} = Float64, args...; kwargs...) where {T}
+    if method isa IRK
+        return IRK(tableau(method, T); implicit_update = get(kwargs, :implicit_update, implicit_update(method)))
+    end
     IRK(tableau(method, T), args...; kwargs...)
 end
 function DIRK(method::RKMethod, ::Type{T} = Float64, args...; kwargs...) where {T}
