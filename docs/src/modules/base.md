@@ -5,6 +5,7 @@ The core integrator interface and basic integrators are implemented and document
 * [`GeometricMethod`](@extref GeometricIntegratorsBase.GeometricMethod) and [`ProjectionMethod`](@extref GeometricIntegratorsBase.ProjectionMethod)
 * [`AbstractGeometricIntegrator`](@extref GeometricIntegratorsBase.AbstractGeometricIntegrator), [`GeometricIntegrator`](@extref GeometricIntegratorsBase.GeometricIntegrator), and [`IntegratorRun`](@extref GeometricIntegratorsBase.IntegratorRun)
 * [`CacheDict`](@extref GeometricIntegratorsBase.CacheDict) and [`SolutionStep`](@extref GeometricIntegratorsBase.SolutionStep)
+* [`ExplicitEuler`](@extref GeometricIntegratorsBase.ExplicitEuler) and [`ImplicitEuler`](@extref GeometricIntegratorsBase.ImplicitEuler)
 
 The state variables and states below are implemented and documented in [GeometricBase.jl](https://JuliaGNI.github.io/GeometricBase.jl/stable/).
 
