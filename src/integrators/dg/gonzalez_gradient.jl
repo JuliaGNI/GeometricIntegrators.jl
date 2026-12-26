@@ -59,6 +59,50 @@ function _validate_dg_cache_rule(dg::GonzalezGradient, n::Int)
     return nothing
 end
 
+@inline _dg_all_finite(x) = isfinite(x)
+@inline function _dg_all_finite(x::ForwardDiff.Dual)
+    return _dg_all_finite(ForwardDiff.value(x)) &&
+           all(_dg_all_finite, ForwardDiff.partials(x))
+end
+
+@inline _dg_is_subnormal(x) = false
+@inline _dg_is_subnormal(x::Union{Float16, Float32, Float64}) = issubnormal(x)
+@inline function _dg_is_subnormal(x::BigFloat)
+    return isfinite(x) && !iszero(x) && abs(x) <= floatmin(BigFloat)
+end
+
+@inline _dg_dual_value(::Val{Tag}, x::ForwardDiff.Dual{Tag}) where {Tag} = ForwardDiff.value(x)
+@inline _dg_dual_value(::Val, x) = x
+
+@inline _dg_dual_partial(::Val{Tag}, x::ForwardDiff.Dual{Tag}, k::Int) where {Tag} = ForwardDiff.partials(x, k)
+@inline _dg_dual_partial(::Val, x, ::Int) = zero(x)
+
+@inline function _dg_safe_alpha(α, r, denom)
+    isfinite(α) || return false
+    _dg_is_subnormal(α) && return false
+    return !(iszero(α) && !iszero(r))
+end
+
+@inline function _dg_safe_alpha(
+        α::ForwardDiff.Dual{Tag, V, N}, r, denom) where {Tag, V, N}
+    tag = Val(Tag)
+    α_v = ForwardDiff.value(α)
+    r_v = _dg_dual_value(tag, r)
+    d_v = _dg_dual_value(tag, denom)
+    _dg_safe_alpha(α_v, r_v, d_v) || return false
+    α_p = ForwardDiff.partials(α)
+    @inbounds for k in 1:N
+        α_k = α_p[k]
+        r_k = _dg_dual_partial(tag, r, k)
+        d_k = _dg_dual_partial(tag, denom, k)
+        _dg_safe_alpha(α_k, r_k, d_v) || return false
+        if !iszero(d_k) && !iszero(r_v)
+            _dg_safe_alpha(α_k, r_v, d_v) || return false
+        end
+    end
+    return true
+end
+
 @inline function _dg_scaled_entry(x, m_scale, ::Type{PT}, ::Type{MT}) where {PT, MT}
     return convert(PT, convert(MT, x) / m_scale)
 end
@@ -228,11 +272,10 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
         mul!(cs, dg.metric, Δs)
         denom = dot(Δs, cs)
         denom_val = _dg_primal_value(denom)
-        cs_finite = all(x -> isfinite(_dg_primal_value(x)), cs)
-        subnormal_denom = (PT <: Union{Float16, Float32, Float64}) &&
-                          isfinite(denom_val) && !iszero(denom_val) &&
-                          abs(denom_val) < floatmin(PT)
-        need_scale = !cs_finite || !isfinite(denom_val) || iszero(denom_val) ||
+        cs_finite = all(_dg_all_finite, cs)
+        denom_finite = _dg_all_finite(denom)
+        subnormal_denom = _dg_is_subnormal(denom_val)
+        need_scale = !cs_finite || !denom_finite || iszero(denom_val) ||
                      subnormal_denom
         if need_scale
             m_active = _dg_active_matrix_maxabs(dg.metric, Δs, PT)
@@ -240,10 +283,10 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
                 throw(ArgumentError(
                     "GonzalezGradient: metric inner product Δ' * M * Δ must be positive for z₁ ≠ z₀, got $(zero(PT))"))
             end
-            if subnormal_denom && cs_finite && denom_val > zero(PT)
+            if subnormal_denom && cs_finite && denom_finite && denom_val > zero(PT)
                 denom_fb = _dg_scaled_quadform(dg.metric, Δs, m_active, PT)
                 denom_fb_val = _dg_primal_value(denom_fb)
-                if isfinite(denom_fb_val) && !iszero(denom_fb_val)
+                if _dg_all_finite(denom_fb) && !iszero(denom_fb_val)
                     _dg_scaled_mul!(cs, dg.metric, Δs, m_active, PT)
                     denom = dot(Δs, cs)
                     denom_val = _dg_primal_value(denom)
@@ -270,10 +313,9 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
                 _dg_safe_diff_div(H_z1, H_z0, scale)
     r = ΔH_scaled - g_dot_Δs
     α = r / denom
-    α_val = _dg_primal_value(α)
 
     dir = dg.metric === nothing ? Δs : cs
-    if isfinite(α_val) && !(iszero(α_val) && !iszero(_dg_primal_value(r)))
+    if _dg_safe_alpha(α, r, denom)
         @inbounds for i in 1:n
             ∇̄[i] += α * dir[i]
         end
