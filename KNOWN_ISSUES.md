@@ -989,3 +989,31 @@ merges, and the CHANGELOG entry of the fix names its ID. IDs are never reused.
   2d problem, also with a degenerate Lagrangian, both complete 10 steps with Δt = 0.01.
 - kind: docs
 - found: 2026-12-25
+
+### K78 · `MidpointExtrapolation` underflows `σ²` at tiny `Float32` timesteps and loops indefinitely at large timesteps
+
+- location: GeometricIntegratorsBase 0.8.4 `src/extrapolation/midpoint.jl:103` and
+  `src/extrapolation/midpoint.jl:315`
+- evidence: `default_extrapolation(::GeometricMethod)` returns `MidpointExtrapolation` with
+  `Δt = 1.0`. At `h = 1.0f-26` (`Float32`), `σ² = σ .^ 2` at line 103 underflows to `0.0f0`, so
+  `aitken_neville!` produces `NaN` in the initial history and `integrate` with `AVF4(3, Float32)`
+  and default `HermiteExtrapolation()` returns `ReturnCode.Unstable` (`NONFINITE` after 0
+  iterations, residual norm `NaN`). At `h = 1.0f25`, the sub-stepping loop
+  `while abs(t + Δt - oldsol.t) < abs(newsol.t - oldsol.t)` at line 315 steps by `1.0` across
+  `1.0f25`, hanging `integrate` before the first step (while `AVF4`'s own `residual!` returns
+  finite `Float32[-5.471251f-28, -2.0933395f-28]`).
+- kind: upstream
+- found: 2026-12-26
+
+### K79 · Calling `integrate` directly on a `SubstepProblem` throws a `MethodError` in `GeometricSolutions`
+
+- location: GeometricSolutions 0.7.4 `src/geometric_solution.jl:57`, reached from
+  GeometricIntegratorsBase 0.8.4 `src/integrator.jl:196`
+- evidence: With `sode = GeometricProblems.HarmonicOscillator.sodeproblem(; timespan = (0.0, 0.5),
+  timestep = 0.1)` and `sub = SubstepProblem(sode, 1.0, 1)`, `integrate(sub, AverageVectorField())`
+  throws `MethodError: no method matching initialstate(::SubstepProblem{...})` when constructing
+  the `GeometricSolution`. Running the same method through
+  `integrate(sode, Composition((AverageVectorField(), AverageVectorField()), Strang()))` succeeds
+  with `ReturnCode.Success`.
+- kind: upstream
+- found: 2026-12-26

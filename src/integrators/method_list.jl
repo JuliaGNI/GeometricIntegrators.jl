@@ -177,6 +177,11 @@ splitting_methods = (
     Yoshida8
 )
 
+avf_methods = (
+    AverageVectorField,
+    AVF4
+)
+
 method_groups = (
     meta_methods,
     euler_methods,
@@ -188,7 +193,8 @@ method_groups = (
     variational_integrators,
     degenerate_variational_integrators,
     discontinuous_galerkin_integrators,
-    splitting_methods
+    splitting_methods,
+    avf_methods
 )
 
 @inline tuplejoin(x) = x
