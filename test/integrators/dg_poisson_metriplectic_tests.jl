@@ -296,14 +296,14 @@ end
         @test isenergypreserving(m, prob_hode) === true
         @test isenergypreserving(m, prob_p_const) === true
         @test isenergypreserving(m, prob_p_sd) === true
-        @test isenergypreserving(m, prob_m_coupled) === true
+        @test isenergypreserving(m, prob_m_coupled) === missing
         @test isenergypreserving(m, prob_m_diss) === false
     end
 
     @test isenergypreserving(DiscreteGradientMethod, prob_hode) === true
     @test isenergypreserving(DiscreteGradientMethod, prob_p_const) === true
     @test isenergypreserving(DiscreteGradientMethod, prob_p_sd) === true
-    @test isenergypreserving(DiscreteGradientMethod, prob_m_coupled) === true
+    @test isenergypreserving(DiscreteGradientMethod, prob_m_coupled) === missing
     @test isenergypreserving(DiscreteGradientMethod, prob_m_diss) === false
 
     # Zero method ambiguities involving DGMethod / AVFMethod / initsolver.
@@ -952,6 +952,32 @@ end
     reset!(int_m)
     @test C_m.H0 == 0.0 && !C_m.has_H0
     @test C_m.S0 == 0.0 && !C_m.has_S0
+
+    # 3. MeanValueGradient skips scalar H0/S0 pre-evaluation when ∇H / ∇S are supplied.
+    h_total[] = 0
+    s_total[] = 0
+    sol_p_mv = integrate(prob_p, DiscreteGradientMethod(MeanValueGradient(2)))
+    @test sol_p_mv.retcode === ReturnCode.Success
+    @test h_total[] == 0
+
+    h_total[] = 0
+    s_total[] = 0
+    sol_m_mv = integrate(prob_m, DiscreteGradientMethod(MeanValueGradient(2)))
+    @test sol_m_mv.retcode === ReturnCode.Success
+    @test h_total[] == 0
+    @test s_total[] == 0
+
+    prob_md = MetriplecticODEProblem(
+        _rb_metric!, s_counted, (0.0, 0.1), 0.1, q0;
+        ∇S = _rb_∇S_nl!, parameters = ps)
+    s_total[] = 0
+    sol_md_mv = integrate(prob_md, DiscreteGradientMethod(MeanValueGradient(2)))
+    @test sol_md_mv.retcode === ReturnCode.Success
+    @test s_total[] == 0
+
+    @test C_p isa GeometricIntegrators.Integrators.DiscreteGradientPoissonCache{Float64}
+    @test C_m isa
+          GeometricIntegrators.Integrators.DiscreteGradientMetriplecticCache{Float64}
 end
 
 @testset "$(rpad("DG Poisson and Metriplectic edges, guards, aliasing, and allocations",80))" begin

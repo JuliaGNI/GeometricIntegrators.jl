@@ -1,5 +1,5 @@
 @doc raw"""
-    DiscreteGradientMetriplecticCache{DT, DGC <: DiscreteGradientCache{DT}} <: ODEIntegratorCache{DT}
+    DiscreteGradientMetriplecticCache{DT} <: ODEIntegratorCache{DT}
 
 Integrator cache for [`DiscreteGradientMethod`](@ref) on metriplectic ordinary
 differential equations (`MetriplecticODEProblem`), covering both coupled
@@ -17,8 +17,7 @@ differential equations (`MetriplecticODEProblem`), covering both coupled
 * `H0`, `has_H0`: per-step cached ``H(\tilde{t}_n, z_0)`` and validity flag
 * `S0`, `has_S0`: per-step cached ``S(\tilde{t}_n, z_0)`` and validity flag
 """
-mutable struct DiscreteGradientMetriplecticCache{DT, DGC <: DiscreteGradientCache{DT}} <:
-               ODEIntegratorCache{DT}
+mutable struct DiscreteGradientMetriplecticCache{DT} <: ODEIntegratorCache{DT}
     const x::Vector{DT}
     const z₀::Vector{DT}
     const z₁::Vector{DT}
@@ -26,7 +25,7 @@ mutable struct DiscreteGradientMetriplecticCache{DT, DGC <: DiscreteGradientCach
     const ∇̄::Vector{DT}
     const p∇̄::Vector{DT}
     const g∇̄::Vector{DT}
-    const dg_cache::DGC
+    const dg_cache::DiscreteGradientCache{DT}
     H0::DT
     has_H0::Bool
     S0::DT
@@ -43,7 +42,7 @@ mutable struct DiscreteGradientMetriplecticCache{DT, DGC <: DiscreteGradientCach
         ∇̄ = zeros(DT, n)
         p∇̄ = zeros(DT, n)
         g∇̄ = zeros(DT, n)
-        return new{DT, typeof(dg_cache)}(
+        return new{DT}(
             x, z₀, z₁, z̄, ∇̄, p∇̄, g∇̄, dg_cache,
             zero(DT), false, zero(DT), false)
     end
@@ -76,7 +75,7 @@ function Cache{ST}(problem::MetriplecticODEProblem, method::DiscreteGradientMeth
 end
 
 @inline function CacheType(ST, ::MetriplecticODEProblem, ::DiscreteGradientMethod)
-    DiscreteGradientMetriplecticCache{ST, DiscreteGradientCache{ST}}
+    DiscreteGradientMetriplecticCache{ST}
 end
 
 function components!(x::AbstractVector{ST}, sol, params,
@@ -158,21 +157,16 @@ function integrate_step!(sol, history, params,
     C = cache(int)
     n = length(C.x)
     status = try
-        if n > 0
+        if n > 0 && !(discrete_gradient(method(int)) isa MeanValueGradient)
             RT = typeof(sol.t)
             t̃ = sol.t - convert(RT, timestep(int)) / 2
             eqs = equations(int)
             if haspoisson(problem(int))
-                H0 = convert(eltype(C.x), eqs.h(t̃, sol.q, params))
-                S0 = convert(eltype(C.x), eqs.s(t̃, sol.q, params))
-                C.H0 = H0
-                C.S0 = S0
+                C.H0 = convert(eltype(C.x), eqs.h(t̃, sol.q, params))
                 C.has_H0 = true
-                C.has_S0 = true
-            else
-                C.S0 = convert(eltype(C.x), eqs.s(t̃, sol.q, params))
-                C.has_S0 = true
             end
+            C.S0 = convert(eltype(C.x), eqs.s(t̃, sol.q, params))
+            C.has_S0 = true
         end
         solve_step!(int, sol, params)
     finally

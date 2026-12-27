@@ -63,7 +63,10 @@ x = P(\tilde{t}_n, \bar{z}) \, \bar{\nabla} H(\tilde{t}_n; z_0, z_1)
 ```
 conserving ``H`` under degeneracy ``G \bar{\nabla} H = 0`` and ensuring discrete entropy
 production ``S(z_1) - S(z_0) \ge 0`` (up to solver tolerance) for symmetric positive
-semidefinite ``G`` when ``P \bar{\nabla} S = 0``.
+semidefinite ``G`` when ``P \bar{\nabla} S = 0``. Because discrete degeneracy
+``G(\tilde{t}_n, \bar{z}) \bar{\nabla} H = 0`` depends on both the problem and the
+discrete-gradient rule, `isenergypreserving(method, prob)` returns `missing` on coupled
+`MetriplecticODEProblem`s and `false` on purely dissipative ones (`!hashamiltonian(prob)`).
 
 Both gradient-supplied (`∇H`, `∇S`) and gradient-free (`∇H === nothing`, `∇S === nothing`)
 problems are supported, as well as problems without an initial-guess vector field
@@ -125,7 +128,7 @@ function isenergypreserving(
 end
 function isenergypreserving(
         ::Union{DGMethod, Type{<:DGMethod}}, problem::MetriplecticODEProblem)
-    return hashamiltonian(problem)
+    return hashamiltonian(problem) ? missing : false
 end
 
 default_solver(::DGMethod) = GeometricSolvers.Newton()

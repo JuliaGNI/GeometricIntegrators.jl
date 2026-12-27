@@ -1,5 +1,5 @@
 @doc raw"""
-    DiscreteGradientPoissonCache{DT, DGC <: DiscreteGradientCache{DT}} <: ODEIntegratorCache{DT}
+    DiscreteGradientPoissonCache{DT} <: ODEIntegratorCache{DT}
 
 Integrator cache for [`DiscreteGradientMethod`](@ref) on non-canonical Poisson ordinary
 differential equations (`PoissonODEProblem`).
@@ -14,15 +14,14 @@ differential equations (`PoissonODEProblem`).
 * `dg_cache`: [`DiscreteGradientCache`](@ref) scratch workspace for `discrete_gradient!`
 * `H0`, `has_H0`: per-step cached ``H(\tilde{t}_n, z_0)`` and validity flag
 """
-mutable struct DiscreteGradientPoissonCache{DT, DGC <: DiscreteGradientCache{DT}} <:
-               ODEIntegratorCache{DT}
+mutable struct DiscreteGradientPoissonCache{DT} <: ODEIntegratorCache{DT}
     const x::Vector{DT}
     const z₀::Vector{DT}
     const z₁::Vector{DT}
     const z̄::Vector{DT}
     const ∇̄::Vector{DT}
     const p∇̄::Vector{DT}
-    const dg_cache::DGC
+    const dg_cache::DiscreteGradientCache{DT}
     H0::DT
     has_H0::Bool
 
@@ -35,8 +34,7 @@ mutable struct DiscreteGradientPoissonCache{DT, DGC <: DiscreteGradientCache{DT}
         z̄ = zeros(DT, n)
         ∇̄ = zeros(DT, n)
         p∇̄ = zeros(DT, n)
-        return new{DT, typeof(dg_cache)}(
-            x, z₀, z₁, z̄, ∇̄, p∇̄, dg_cache, zero(DT), false)
+        return new{DT}(x, z₀, z₁, z̄, ∇̄, p∇̄, dg_cache, zero(DT), false)
     end
 end
 
@@ -64,7 +62,7 @@ function Cache{ST}(problem::PoissonODEProblem, method::DiscreteGradientMethod) w
 end
 
 @inline function CacheType(ST, ::PoissonODEProblem, ::DiscreteGradientMethod)
-    DiscreteGradientPoissonCache{ST, DiscreteGradientCache{ST}}
+    DiscreteGradientPoissonCache{ST}
 end
 
 function components!(x::AbstractVector{ST}, sol, params,
@@ -131,7 +129,7 @@ function integrate_step!(sol, history, params,
     C = cache(int)
     n = length(C.x)
     status = try
-        if n > 0
+        if n > 0 && !(discrete_gradient(method(int)) isa MeanValueGradient)
             RT = typeof(sol.t)
             t̃ = sol.t - convert(RT, timestep(int)) / 2
             H0 = equations(int).h(t̃, sol.q, params)
