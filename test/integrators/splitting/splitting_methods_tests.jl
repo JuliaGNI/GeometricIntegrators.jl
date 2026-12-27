@@ -20,6 +20,21 @@ using Test
     @test typeof(coefficients(Yoshida6())) <: SplittingCoefficientsSS{Float64}
     @test typeof(coefficients(Yoshida8())) <: SplittingCoefficientsSS{Float64}
 
-    @test order(Yoshida6()) == 6
-    @test order(Yoshida8()) == 8
+    for (M, p) in (
+        (LieA, 1),
+        (LieB, 1),
+        (Strang, 2),
+        (Marchuk, 2),
+        (StrangA, 2),
+        (StrangB, 2),
+        (McLachlan2, 2),
+        (McLachlan4, 4),
+        (TripleJump, 4),
+        (SuzukiFractal, 4),
+        (Yoshida6, 6),
+        (Yoshida8, 8)
+    )
+        @test order(M()) == p
+        @test order(M) == p
+    end
 end

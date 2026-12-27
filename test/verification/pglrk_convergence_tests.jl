@@ -159,7 +159,7 @@ end
         # roughly doubles the achieved order.
         #
         # Every assertion here depends on the Newton solve of `VPRKpTableau` converging, whose
-        # outcome on x86_64 changes from runner to runner, so each is skipped there (K55).
+        # outcome on x86_64 changes from runner to runner, so each is skipped there (issue #299).
         x86 = Sys.ARCH === :x86_64
         st = T ./ (2 .* 2 .^ (0:3))
         for s in 3:5
@@ -169,12 +169,12 @@ end
                 lbuild, VPRK(Gauss(s)), st; reference = ref, errormetric = emq)
             if s == 3
                 if x86
-                    @test_skip rp.order > rv.order + 1  # issue #299, K47, K55
+                    @test_skip rp.order > rv.order + 1  # issue #299
                 else
-                    @test_broken rp.order > rv.order + 1  # issue #299, K47
+                    @test_broken rp.order > rv.order + 1  # issue #299
                 end
             else
-                @test rp.order > rv.order + 1 skip = x86  # issue #299, K47, K55
+                @test rp.order > rv.order + 1 skip = x86  # issue #299
             end
         end
 
@@ -194,7 +194,7 @@ end
         for s in 4:5
         )
         if x86
-            @test_skip clean_order()  # issue #251, #299, K47, K55
+            @test_skip clean_order()  # issue #251, #299
         else
             @test_broken clean_order()  # issue #251
         end

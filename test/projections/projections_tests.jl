@@ -61,13 +61,13 @@ ref = exact_solution(odeproblem())
                       "(the tableaus q and p of |tableau )$(tab.name) .*; " *
                       "pass the projection parameter as the keyword R∞ of " *
                       "SymmetricProjection, MidpointProjection, SymplecticProjection, " *
-                      "VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic\$")
+                      "VPRKpSymmetric, VPRKpMidpoint, VPRKpSymplectic or VPRKpInternal\$")
         @test_throws guard projection_parameter(tab)
     end
 
     # a pair whose two tableaus give finite values that differ, 1 and 0
     mixed = PartitionedTableau(:GaussLobattoIIIC, TableauGauss(2), TableauLobattoIIIC(2))
-    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic$" projection_parameter(mixed)
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p of GaussLobattoIIIC are .* which differ; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint, VPRKpSymplectic or VPRKpInternal$" projection_parameter(mixed)
 
     # the bound 32 * eps(T) on the difference of a pair: a midpoint rule with the coefficient
     # 1/2 + δ has R(∞) = -1 + 4δ + O(δ²), so δ = 6 eps(T) gives a difference of 24 eps(T), inside
@@ -110,7 +110,7 @@ end
 @testset "$(rpad("Projection parameter as a keyword",80))" begin
     onestep = daeproblem(; timespan = (0.0, 0.1), timestep = 0.1)
 
-    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint or VPRKpSymplectic$"
+    infinite = r"^ArgumentError: the projection parameter R\(∞\) of tableau LobattoIII is Inf, which is not finite; pass the projection parameter as the keyword R∞ of SymmetricProjection, MidpointProjection, SymplecticProjection, VPRKpSymmetric, VPRKpMidpoint, VPRKpSymplectic or VPRKpInternal$"
     @test_throws infinite SymmetricProjection(IRK(TableauLobattoIII(2)))
     @test_throws infinite SymmetricProjection(LobattoIII(2))
     @test_throws infinite MidpointProjection(LobattoIII(2))
@@ -146,7 +146,7 @@ end
 
     # the parameter reaches the integration: R(∞) of Lobatto IIIC(2) is 0, and the midpoint
     # projection with it is accurate to 1E-3 on the harmonic oscillator, with R∞ = -1 it is not;
-    # the run with R∞ = -1 solves with a line search, without which it diverges (K54)
+    # the run with R∞ = -1 solves with a line search, without which it diverges (issue #367)
     sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2))))
     @test relative_maximum_error(sol.q, ref.q) < 1E-3
     sol = integrate(dae, MidpointProjection(IRK(TableauLobattoIIIC(2)); R∞ = -1);
@@ -381,7 +381,7 @@ end
 
     # The Lotka–Volterra 2d IODE of `projections_vprk_tests.jl`, on which both variational
     # projections end with `Success`. On the harmonic oscillator, whose `∇ϑ` is singular, the
-    # projection on `p` fails, and the projection on `q` ends wrong with `Success` (K57).
+    # projection on `p` fails, and the projection on `q` ends wrong with `Success` (issue #368).
     Δt = 0.01
     nt = 10
     q₀ = [1.0, 1.0]

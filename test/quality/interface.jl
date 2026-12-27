@@ -159,3 +159,8 @@ const METHOD_INSTANCES = [
         end
     end
 end
+
+@testset "Exports" begin
+    @test :Solution ∉ names(GeometricIntegrators)
+    @test :Solution ∉ names(GeometricIntegrators.Integrators)
+end

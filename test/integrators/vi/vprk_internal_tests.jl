@@ -129,7 +129,7 @@ end
 
     # R(∞) of the pair is no single value, so the constructor needs the parameter
     pair = VPRK(PartitionedTableau(TableauGauss(3), TableauRadauIIA(3)))
-    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p" VPRKpInternal(pair)
+    @test_throws r"^ArgumentError: the projection parameters R\(∞\) of the tableaus q and p .* VPRKpInternal$" VPRKpInternal(pair)
     @test VPRKpInternal(pair; R∞ = 1).R∞ == 1
 
     # the default is computed from the tableau in the time type, not converted from Float64,
@@ -223,11 +223,15 @@ end
 
     # The working type, and another type, for which the solver evaluates the Jacobian on a cache
     # of its own: the extrapolated velocity comes from the cache of the working type.
+    @test length(methods(GeometricIntegrators.Integrators.residual_correction!)) == 1
     for T in (Float64, BigFloat)
         r = zeros(T, length(x))
         residual!(r, T.(x), sol, NamedTuple(), int)
         # round-off of sums of about ten terms of size up to 100
         @test maxdiff(r, expected) < 256eps()
+        if !isnothing(d)
+            @test maxdiff(cache(int, T).μ, μ) < 256eps()
+        end
     end
 
     # vectors of unequal lengths are refused, whichever of the two is too long
