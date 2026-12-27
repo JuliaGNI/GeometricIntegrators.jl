@@ -57,6 +57,11 @@ function Cache{ST}(problem::AVFProblemODE, ::AVF4) where {ST}
     AVF4Cache{ST}(initial_conditions(problem))
 end
 
+function Cache{ST}(problem::PoissonODEProblem, method::AVF4) where {ST}
+    _require_avf_vectorfield(method, problem)
+    AVF4Cache{ST}(initial_conditions(problem))
+end
+
 @inline CacheType(ST, ::AVFProblemODE, ::AVF4) = AVF4Cache{ST}
 
 @doc raw"""

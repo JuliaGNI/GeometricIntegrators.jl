@@ -3,18 +3,32 @@
 
 Abstract supertype for averaged vector field (AVF) integration methods.
 
-Subtypes solve ordinary differential equations (`ODEProblem`, and `SubstepProblem` inside
-`Composition`) and partitioned / Hamiltonian ordinary differential equations (`PODEProblem`,
-`HODEProblem`) by approximating the averaged vector field over each step with a quadrature
-rule on ``[0, 1]``. Constrained problems (`DAEProblem`, `PDAEProblem`, `HDAEProblem`) are
-refused.
+Subtypes solve ordinary differential equations (`ODEProblem`, `SubstepProblem` inside
+`Composition`, and `PoissonODEProblem` with `hasvectorfield(prob) == true`) and
+partitioned / Hamiltonian ordinary differential equations (`PODEProblem`, `HODEProblem`)
+by approximating the averaged vector field over each step with a quadrature rule on
+``[0, 1]``. Constrained problems (`DAEProblem`, `PDAEProblem`, `HDAEProblem`),
+vector-field-free `PoissonODEProblem`s, and `MetriplecticODEProblem`s are refused.
 """
 abstract type AVFMethod <: ODEMethod end
 
 # Local unconstrained problem unions built from exported GeometricEquations types,
-# leaving constrained DAE/PDAE/HDAE problems to fall through to `NoCache`.
-const AVFProblemODE{DT, TT} = Union{ODEProblem{DT, TT}, SubstepProblem{<:Any, DT, TT}}
+# leaving constrained DAE/PDAE/HDAE and MetriplecticODE problems to fall through to `NoCache`.
+const AVFProblemODE{DT, TT} = Union{
+    ODEProblem{DT, TT}, SubstepProblem{<:Any, DT, TT}, PoissonODEProblem{DT, TT}}
 const AVFProblemPODE{DT, TT} = Union{PODEProblem{DT, TT}, HODEProblem{DT, TT}}
+
+function _require_avf_vectorfield(method::AVFMethod, problem::PoissonODEProblem)
+    hasvectorfield(problem) || throw(ArgumentError(
+        "$(nameof(typeof(method))) requires a vector field (hasvectorfield(problem) == true) " *
+        "on PoissonODE; supply `v` or `∇H`, or use DiscreteGradientMethod"))
+    return nothing
+end
+
+function initmethod(method::AVFMethod, problem::PoissonODEProblem)
+    _require_avf_vectorfield(method, problem)
+    return method
+end
 
 function _validate_avf_float_type(::Type{T}) where {T}
     isconcretetype(T) && T <: AbstractFloat || throw(ArgumentError(
@@ -95,10 +109,14 @@ z_{n+1} = z_n + h X ,
 where ``(c_i, b_i)`` are the nodes and weights of `quad` on ``[0, 1]``.
 
 For a Hamiltonian system ``\dot{z} = S \nabla H(z)`` with a **constant** skew-symmetric
-structure matrix ``S``, the method conserves ``H`` up to quadrature error (and to
-nonlinear-solver tolerance whenever `quad` integrates ``\nabla H`` along the segment
-exactly). On systems with a state-dependent Poisson structure ``S(z)`` it does not
-conserve ``H`` in general. With the one-point `MidpointQuadrature()` it reduces to
+structure matrix ``S`` (including `PoissonODEProblem` with `isconstantbracket(prob) == true`),
+the method conserves ``H`` up to quadrature error (and to nonlinear-solver tolerance whenever
+`quad` integrates ``\nabla H`` along the segment exactly). On `PoissonODEProblem` with a
+state-dependent Poisson structure (`isconstantbracket(prob) == false`), it does not conserve
+``H`` in general, and `isenergypreserving(method, prob)` returns `isconstantbracket(prob)`.
+When `functions(prob).jacobian !== nothing` on a `PoissonODEProblem`, `initsolver` wires
+the analytic step Jacobian ``\sum_i b_i c_i h J_v(t_i, q_i) - I`` automatically, falling
+back to `ForwardDiff` otherwise. With the one-point `MidpointQuadrature()` it reduces to
 `ImplicitMidpoint`.
 
 `issymmetric(method)` checks whether `quad` is symmetric about ``1/2`` (the type-level
@@ -147,6 +165,13 @@ isenergypreserving(::Union{AVFMethod, Type{<:AVFMethod}}) = true
 
 ispodemethod(::Union{AVFMethod, Type{<:AVFMethod}}) = true
 ishodemethod(::Union{AVFMethod, Type{<:AVFMethod}}) = true
+ispoissonmethod(::Union{AVFMethod, Type{<:AVFMethod}}) = true
+ismetriplecticmethod(::Union{AVFMethod, Type{<:AVFMethod}}) = false
+
+function isenergypreserving(
+        ::Union{AVFMethod, Type{<:AVFMethod}}, problem::PoissonODEProblem)
+    return isconstantbracket(problem)
+end
 
 default_solver(::AVFMethod) = GeometricSolvers.Newton()
 default_iguess(::AVFMethod) = HermiteExtrapolation()

@@ -46,6 +46,11 @@ function Cache{ST}(problem::AVFProblemODE, ::AverageVectorField) where {ST}
     AVFCache{ST}(initial_conditions(problem))
 end
 
+function Cache{ST}(problem::PoissonODEProblem, method::AverageVectorField) where {ST}
+    _require_avf_vectorfield(method, problem)
+    AVFCache{ST}(initial_conditions(problem))
+end
+
 @inline CacheType(ST, ::AVFProblemODE, ::AverageVectorField) = AVFCache{ST}
 
 @doc raw"""
@@ -113,7 +118,9 @@ end
 
 function initial_guess!(sol, history, params,
         int::GeometricIntegrator{<:AVFMethod, <:AVFProblemODE})
-    ig = (t = sol.t - timestep(int) / 2, q = cache(int).q, q̇ = cache(int).v)
+    isempty(cache(int).x) && return nothing
+    RT = typeof(sol.t)
+    ig = (t = sol.t - convert(RT, timestep(int)) / 2, q = cache(int).q, q̇ = cache(int).v)
     solutionstep!(ig, history, problem(int), iguess(int))
     nlsolution(int) .= ig.q̇
 end
@@ -246,4 +253,77 @@ function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
         sol.q[k] += h * x[k]
         sol.p[k] += h * x[D + k]
     end
+end
+
+# Analytic step Jacobian for `AverageVectorField` on `PoissonODEProblem` when
+# `functions(problem).jacobian !== nothing`.
+
+struct _AVFPoissonJacobian!{DT}
+    q::Vector{DT}
+    J_stage::Matrix{DT}
+
+    function _AVFPoissonJacobian!(::Type{DT}, n::Int) where {DT}
+        new{DT}(zeros(DT, n), zeros(DT, n, n))
+    end
+end
+
+function (jac!::_AVFPoissonJacobian!{DT})(J::AbstractMatrix, x::AbstractVector, p) where {DT}
+    sol, params, int = p
+    q = jac!.q
+    J_stage = jac!.J_stage
+    n = length(q)
+    Base.require_one_based_indexing(J, x, sol.q)
+    length(x) == n || throw(DimensionMismatch(
+        "jacobian!: x has length $(length(x)), expected $(n)"))
+    size(J) == (n, n) || throw(DimensionMismatch(
+        "jacobian!: J has size $(size(J)), expected ($(n), $(n))"))
+    n == 0 && return J
+
+    quad = quadrature(method(int))
+    cs = QuadratureRules.nodes(quad)
+    bs = QuadratureRules.weights(quad)
+    RT = typeof(sol.t)
+    h_t = convert(RT, timestep(int))
+    h = convert(DT, timestep(int))
+    eqs = equations(int)
+
+    fill!(J, zero(DT))
+    for i in eachindex(cs, bs)
+        ξ_t = convert(RT, cs[i])
+        tᵢ = sol.t - (one(RT) - ξ_t) * h_t
+        cᵢ = convert(DT, cs[i])
+        bᵢ = convert(DT, bs[i])
+        ξh = cᵢ * h
+        @inbounds for k in 1:n
+            q[k] = convert(DT, sol.q[k]) + ξh * convert(DT, x[k])
+        end
+        eqs.jacobian(J_stage, tᵢ, q, params)
+        w = bᵢ * ξh
+        @inbounds for k in eachindex(J)
+            J[k] += w * J_stage[k]
+        end
+    end
+    @inbounds for j in 1:n
+        J[j, j] -= one(DT)
+    end
+    return J
+end
+
+function initsolver(
+        solvermethod::GeometricSolvers.NonlinearMethod,
+        method::AverageVectorField,
+        caches::CacheDict{<:PoissonODEProblem}, p; options...)
+    x = nlsolution(caches)
+    ismissing(x) && throw(ArgumentError(string(
+        nameof(typeof(method)), " does not support problems of type ",
+        nameof(typeof(equation(caches.problem))), ".")))
+    prob = caches.problem
+    if functions(prob).jacobian !== nothing
+        nlprob = GeometricSolvers.NonlinearProblem(
+            residual!, _AVFPoissonJacobian!(eltype(x), length(x)))
+    else
+        nlprob = GeometricSolvers.NonlinearProblem(residual!)
+    end
+    return GeometricSolvers.init(nlprob, x, solvermethod, p;
+        options = GeometricIntegratorsBase.solver_options(real(eltype(x)); options...))
 end
