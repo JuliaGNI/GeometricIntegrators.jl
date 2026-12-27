@@ -38,9 +38,10 @@ X_p = -\bar{\nabla}_q H(\tilde{t}_n; z_0, z_1) ,
 where ``\bar{\nabla} H`` is evaluated by `dg` via `discrete_gradient!`. Whenever
 ``\bar{\nabla} H`` obeys the discrete chain rule
 ``\bar{\nabla} H(z_0, z_1) \cdot (z_1 - z_0) = H(z_1) - H(z_0)``, autonomous canonical
-Hamiltonians are conserved to nonlinear-solver tolerance on every step (up to quadrature
-error for [`MeanValueGradient`](@ref) on non-polynomial Hamiltonians), and non-autonomous
-Hamiltonians satisfy ``H(\tilde{t}_n, z_1) = H(\tilde{t}_n, z_0)``.
+Hamiltonians are conserved to nonlinear-solver tolerance on every step, and non-autonomous
+Hamiltonians satisfy ``H(\tilde{t}_n, z_1) = H(\tilde{t}_n, z_0)`` (both up to quadrature
+error for [`MeanValueGradient`](@ref) unless the quadrature integrates the segment gradient
+exactly).
 
 Any `AbstractDiscreteGradient` rule is accepted, including
 [`GonzalezGradient`](@ref), [`MeanValueGradient`](@ref) (aliased as [`AVFGradient`](@ref)),
