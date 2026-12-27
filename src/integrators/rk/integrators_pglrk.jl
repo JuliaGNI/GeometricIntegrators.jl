@@ -28,7 +28,7 @@ Because ``B A`` is skew for ``B = \mathrm{diag}(b)``, the perturbed *tableau* sa
 the symplecticity condition ``b_{i} a_{ij} + b_{j} a_{ji} = b_{i} b_{j}`` for every
 *fixed* ``\lambda``, and because ``b^{T} A = 0`` and ``A \mathbb{1} = 0`` it also retains
 the quadrature and row-sum conditions, hence the order ``2s``. Both identities are
-asserted in `test/methods/pglrk_coefficients_tests.jl`.
+asserted in `test/integrators/rk/pglrk_coefficients_tests.jl`.
 
 That does **not** make the method symplectic. ``\lambda`` is determined from ``q_{n}`` at
 every step, so the step map is a member of the ``\lambda``-family composed with a

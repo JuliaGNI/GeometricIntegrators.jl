@@ -67,7 +67,7 @@ For testing purposes [`VPRKpStandard`](@ref) provides some additional constructo
 | [`VPRKpSymplectic`](@ref)   | VPRK integrator with [symplectic projection](@ref sec:symplectic-projection)                         |
 
 The variational projections, [`VPRKpVariational`](@ref), [`VPRKpVariationalP`](@ref) and [`VPRKpVariationalQ`](@ref), can be solved only where the Jacobian $\nabla \vartheta$ of the one-form is invertible.
-On a degenerate Lagrangian with a component of $\vartheta$ that is zero everywhere, such as the guiding-centre problem of GeometricProblems, the Jacobian of the projection is singular, the first step fails with the solver status `SINGULAR`, and the run ends with `retcode` `InternalLinearSolveFailed` (known issue K57).
+On a degenerate Lagrangian with a component of $\vartheta$ that is zero everywhere, such as the guiding-centre problem of GeometricProblems, the Jacobian of the projection is singular, the first step fails with the solver status `SINGULAR`, and the run ends with `retcode` `InternalLinearSolveFailed` (issue #368).
 
 All of the above integrators that are available are applied to either an [`IODEProblem`](@extref GeometricEquations.IODEProblem) or [`LODEProblem`](@extref GeometricEquations.LODEProblem) and instantiated as follows:
 ```julia
@@ -211,9 +211,9 @@ For discretizations of Lobatto-IIIA type, where the first internal stage coincid
 \mathcal{A}_{d} =
 \sum \limits_{n=0}^{N-1} \Bigg\lgroup
 h \sum \limits_{i=1}^{s} b_{i} \, \bigg[ L \big( Q_{n,i}, V_{n,i} \big)
-+ F_{n,i} \cdot \bigg( Q_{n,i} - q_{n} - h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} \bigg) \bigg] \\
-- p_{n+1} \cdot \bigg( q_{n+1} - q_{n} - h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} \bigg)
-+ \mu_{n} \cdot \bigg( \sum \limits_{i=1}^{s} d_{i} V_{n,i} \bigg)
+- F_{n,i} \cdot \bigg( Q_{n,i} - q_{n} - h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} \bigg) \bigg] \\
++ p_{n+1} \cdot \bigg( q_{n+1} - q_{n} - h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} \bigg)
++ h \, \mu_{n} \cdot \bigg( \sum \limits_{i=1}^{s} d_{i} V_{n,i} \bigg)
 \Bigg\rgroup .
 \end{aligned}
 \end{equation}
@@ -346,7 +346,7 @@ While such projection methods, both standard and symmetric ones, are standard pr
 Some authors consider general differential algebraic systems of index two [[HairerLubichRoche:1989](@cite), [AscherPetzold:1991](@cite), [ChanChartierMurua:2002](@cite), [ChanChartierMurua:2004](@cite), [Jay:2003](@cite), [Jay:2006](@cite)], the class to which the systems considered here belong, but a discussion of symplecticity seems to be mostly lacking from the literature, aside from some remarks on the conservation of quadratic invariants by the post-projection method of [[ChanChartierMurua:2002](@cite)].
 
 In the following, we apply several projection methods (standard, variational, symmetric, symplectic, midpoint, internal-stage, Legendre) to variational integrators in position-momentum form.
-As it turns out, the standard, the symmetric, the midpoint (known issue K4), the internal-stage and the Legendre projection (known issue K71) are not symplectic. The symmetric projection nevertheless shows very good long-time stability, as it can be shown to be pseudo-symplectic. The symplectic projection method of the literature, as the name suggests, is indeed symplectic, although in a generalized sense; [`VPRKpSymplectic`](@ref) is a different scheme and is not symplectic, see [its section](@ref sec:symplectic-projection).
+As it turns out, the standard, the symmetric, the midpoint (issue #343), the internal-stage and the Legendre projection (issue #374) are not symplectic. The symmetric projection nevertheless shows very good long-time stability, as it can be shown to be pseudo-symplectic. The symplectic projection method of the literature, as the name suggests, is indeed symplectic, although in a generalized sense; [`VPRKpSymplectic`](@ref) is a different scheme and is not symplectic, see [its section](@ref sec:symplectic-projection).
 Each of the following sections ends with a paragraph that states the scheme that the package computes for an `IODEProblem` or an `LODEProblem`. There, $g (t, q, v, \lambda) = \nabla \vartheta (q)^{T} \lambda$ is the function `g` of the problem, with the components $g_{i} = \lambda^{k} \vartheta_{k,i}$, and a velocity argument that has no effect for $\vartheta = \vartheta (q)$ is written only where the code passes a value other than zero.
 
 The general procedure of the standard, the symmetric, the symplectic and the midpoint projection is as follows.
@@ -536,7 +536,7 @@ The initial guess of the first system is that of `VPRK` (controlled by `parent_i
 The tableau needs only what `VPRK` needs, and the method does not use $R(\infty)$.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 4.2 and 4.3 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
-The Lotka-Volterra models do not show the defect (known issue K4).
+The Lotka-Volterra models do not show the defect (issue #343).
 
 
 ### [Variational Projection](@id sec:variational-projection)
@@ -590,9 +590,9 @@ r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, g (t_{n+1}, q_{n+1}
 ```
 The update is the last line of the respective scheme, and the step stores $g (t_{n+1}, q_{n+1}, \lambda_{n+1})$ on P and $\lambda_{n+1}$ on Q, which the next step multiplies by $h$ and adds.
 The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
-The tableau needs only what `VPRK` needs, and the methods do not use $R(\infty)$; the problem needs an invertible $\nabla \vartheta$ (known issue K57).
+The tableau needs only what `VPRK` needs, and the methods do not use $R(\infty)$; the problem needs an invertible $\nabla \vartheta$ (issue #368).
 The tests of the package measure no order of the methods, and they state that a mode grows by a factor of about 2 per step on the Lotka-Volterra model.
-No symplecticity verdict is measured: the step takes the multiplier of the step before, so that one step is no map of $q_{n}$ alone, and the Lotka-Volterra models cannot test the symplecticity of a projection (known issue K4).
+No symplecticity verdict is measured: the step takes the multiplier of the step before, so that one step is no map of $q_{n}$ alone, and the Lotka-Volterra models cannot test the symplecticity of a projection (issue #343).
 
 
 ### [Symmetric Projection](@id sec:symmetric-projection)
@@ -677,7 +677,7 @@ By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `par
 The tableau must give a parameter $R_{\infty}$, as described at the end of the *Geometric Aside*, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic: on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 5.0 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
-The Lotka-Volterra models do not show the defect (known issue K4).
+The Lotka-Volterra models do not show the defect (issue #343).
 
 
 ### [Symplectic Projection](@id sec:symplectic-projection)
@@ -781,7 +781,7 @@ r_{2} &= \vartheta (t_{n+1}, q_{n+1}) - \bar{p}_{n+1} - h \, R_{\infty} \, g (t_
 ```
 The update is $q_{n+1} = \bar{q}_{n+1} + h R_{\infty} \lambda_{n+1}$ and $p_{n+1} = \bar{p}_{n+1} + h R_{\infty} \, g (t_{n+1}, q_{n+1}, \lambda_{n+1})$.
 The initial guess of the first system is that of `VPRK` (controlled by `parent_initialguess`); the initial guess of the second is $q_{n+1} = \bar{q}_{n+1}$ and $\lambda_{n+1} = 0$.
-Since $g$ is linear in the multiplier, $R_{\infty} \lambda_{n+1}$ is the multiplier of [`VPRKpStandard`](@ref), and the two methods are the same map (known issue K4).
+Since $g$ is linear in the multiplier, $R_{\infty} \lambda_{n+1}$ is the multiplier of [`VPRKpStandard`](@ref), and the two methods are the same map (issue #343).
 The tableau must give a parameter $R_{\infty} \ne 0$, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
 The method is not symplectic: it does not preserve $\ext \vartheta$ and has the defect of `VPRKpStandard` (`scripts/package_projection_symplecticity.jl`).
@@ -829,7 +829,7 @@ in order to force the solution to satisfy the constraint,
 \end{equation}
 ```
 The construction aims at a map that is symplectic with respect to the original noncanonical symplectic form on $\mf{M}$ if the integrator $\Psi_{h}$ is a symmetric, symplectic Runge-Kutta method with an odd number of stages $s$, for which the central stage with index $m = (s+1)/2$ corresponds to $\bar{z}_{n+1/2}$.
-The method is nevertheless not symplectic (known issue K4), because two hypotheses of the proof exclude each other.
+The method is nevertheless not symplectic (issue #343), because two hypotheses of the proof exclude each other.
 The proof needs $R(\infty) = +1$, while a central stage at the midpoint means $a_{mj} = b_{j} / 2$ for all $j$, hence $b^{T} A^{-1} e = 2$ and $R(\infty) = 1 - b^{T} A^{-1} e = -1$.
 With $R(\infty) = -1$, the method is solvable, and its symplecticity defect in one step is $\mathcal{O} (h^{3})$; with the factor $+1$ in its place, the multiplier drops out of the relation between the central stage and the endpoints, leaving the step singular (underdetermined for affine $\vartheta$, and in general unsolvable for nonlinear $\vartheta$).
 For a tableau without a stage at the midpoint, the equations are solvable, and the method is not symplectic either.
@@ -860,7 +860,7 @@ The update evaluates the equations of the step at the solution of the system.
 By default, the initial guess of $V_{n,i}$ is that of `VPRK` (controlled by `parent_initialguess`), that of $\hat{q}$ is the value at $t_{n} + h/2$, not at $t_{n+1}$, of the same Hermite polynomial (controlled by `initialguess`), and that of $\lambda$ is zero.
 The tableau must give a parameter $R_{\infty}$, as for the symmetric projection, or the keyword `R∞` sets it.
 The tests of the package measure no order of the method on an `IODEProblem`.
-The method is not symplectic (known issue K4): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+The method is not symplectic (issue #343): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
 
 
 ### [Internal Stage Projection](@id sec:internal-stage-projection)
@@ -912,7 +912,7 @@ The update is \eqref{eq:internal-stage-projection-update} with $R_{\infty}$ in p
 By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess of $V_{n,i}$ is the derivative at $t_{n} + c_{i} h$, and $\tilde{v}_{n+1}$ the derivative at $t_{n+1}$, of the Hermite polynomial of `VPRK`; the initial guess of $\lambda_{n}$ is zero.
 The tableau must give a finite parameter $R(\infty)$ that agrees for $q$ and $p$, or the keyword `R∞` sets $R_{\infty}$; a tableau with $R(\infty) = 0$, such as `VPRKRadauIIA`, gives a singular step unless `R∞` is set to another value.
 The tests of the package measure the order $2s$ of `VPRKpInternal(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
-The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+The method is not symplectic (issue #374): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with the observed order 3.1 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
 
 
 ### [Legendre Projection](@id sec:legendre-projection)
@@ -967,4 +967,4 @@ The update computes $q_{n+1}$ and $p_{n+1}$ from the two sums of \eqref{eq:legen
 By default (`HermiteExtrapolation`, overridable via `initialguess`), the initial guess comes from the Hermite polynomial of [`VPRK`](@ref): its values $\tilde{Q}_{i}$, $\tilde{P}_{i}$ and its derivative $V_{n,i}$ at $t_{n} + c_{i} h$ give $Y_{n,i} = ( \tilde{Q}_{i} - q_{n} ) / h$ and $Z_{n,i} = ( \tilde{P}_{i} - p_{n} ) / h$, and its values at $t_{n+1}$ give $\hat{q}$ and $\hat{p}$.
 The tableau needs only what `VPRK` needs; the method uses no $R(\infty)$ and ignores a null vector.
 The tests of the package measure the order $2s$ of `VPRKpLegendre(VPRKGauss(s))` on the Lotka-Volterra model for $s = 1$ and $s = 2$.
-The method is not symplectic (known issue K71): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 3.3 and 3.5 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).
+The method is not symplectic (issue #374): on the massless charged particle, where $d = 2$, one step with `VPRKGauss(1)` has a relative defect of $\ext \vartheta$ that falls with an observed order between 3.3 and 3.5 for $h$ from 0.4 to 0.1 (`scripts/package_projection_symplecticity.jl`).

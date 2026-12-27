@@ -265,8 +265,8 @@ function _row(m, refs, selector)
 end
 
 struct MethodList{MD}
-    header::Any
-    data::Any
+    header::Vector{String}
+    data::Matrix{Union{String, Missing}}
 
     function MethodList(list::Tuple = method_list; markdown::Bool = false, selector = _true, refs = false)
         header = [
@@ -278,30 +278,36 @@ struct MethodList{MD}
         ]
 
         if selector == _true
-            header = [header...,
-                "ODE",
-                "PODE",
-                "HODE",
-                "IODE",
-                "LODE",
-                "SODE",
-                "DAE",
-                "PDAE",
-                "HDAE",
-                "IDAE",
-                "LDAE"
-            ]
+            append!(header,
+                [
+                    "ODE",
+                    "PODE",
+                    "HODE",
+                    "IODE",
+                    "LODE",
+                    "SODE",
+                    "DAE",
+                    "PDAE",
+                    "HDAE",
+                    "IDAE",
+                    "LDAE"
+                ])
         end
 
-        data = []
+        rows = Vector{Union{String, Missing}}[]
 
         for m in list
             if selector(m)
-                data = [data..., _row(m, refs, selector)]
+                push!(rows, _row(m, refs, selector))
             end
         end
 
-        new{markdown}(header, permutedims(hcat(data...)))
+        data = Matrix{Union{String, Missing}}(undef, length(rows), length(header))
+        for (i, row) in enumerate(rows)
+            data[i, :] = row
+        end
+
+        new{markdown}(header, data)
     end
 end
 

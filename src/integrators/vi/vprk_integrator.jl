@@ -108,7 +108,10 @@ function residual_solution!(b::AbstractVector{ST}, sol, params, int::GeometricIn
     end
 end
 
-function residual_correction!(b::AbstractVector{ST}, sol, params, int::GeometricIntegrator{<:VPRK}) where {ST}
+function residual_correction!(
+        b::AbstractVector{ST}, sol, params, int::GeometricIntegrator{<:VIMethod}) where {ST}
+    hasnullvector(int) || return b
+
     # get cache for internal stages
     local V = cache(int, ST).V
     local μ = cache(int, ST).μ
@@ -116,30 +119,30 @@ function residual_correction!(b::AbstractVector{ST}, sol, params, int::Geometric
 
     local sl::Int = div(nstages(int) + 1, 2)
 
-    if hasnullvector(int)
-        # compute μ
-        for k in eachindex(μ)
-            μ[k] = tableau(int).p.b[sl] / nullvector(int)[sl] * b[D * (sl - 1) + k]
-        end
+    # compute μ
+    for k in eachindex(μ)
+        μ[k] = tableau(int).p.b[sl] / nullvector(int)[sl] * b[D * (sl - 1) + k]
+    end
 
-        # replace equation for Pₗ with constraint on V
-        for k in eachindex(μ)
-            b[D * (sl - 1) + k] = 0
-            for i in eachindex(nullvector(int))
-                b[D * (sl - 1) + k] += V[i][k] * nullvector(int)[i]
-            end
-        end
-
-        # modify P₁, ..., Pₛ except for Pₗ
+    # replace equation for Pₗ with constraint on V
+    for k in eachindex(μ)
+        b[D * (sl - 1) + k] = 0
         for i in eachindex(nullvector(int))
-            if i ≠ sl
-                z = nullvector(int)[i] / tableau(int).p.b[i]
-                for k in eachindex(μ)
-                    b[D * (i - 1) + k] -= z * μ[k]
-                end
+            b[D * (sl - 1) + k] += V[i][k] * nullvector(int)[i]
+        end
+    end
+
+    # modify P₁, ..., Pₛ except for Pₗ
+    for i in eachindex(nullvector(int))
+        if i ≠ sl
+            z = nullvector(int)[i] / tableau(int).p.b[i]
+            for k in eachindex(μ)
+                b[D * (i - 1) + k] -= z * μ[k]
             end
         end
     end
+
+    return b
 end
 
 # Compute stages of variational partitioned Runge-Kutta methods.

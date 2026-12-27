@@ -109,6 +109,7 @@ Cache of [`VPRKpInternal`](@ref).
 
 * `x`: nonlinear solver solution vector, holding `(V₁, …, V_S, λ)`
 * `λ`: multiplier of the projection
+* `μ`: multiplier of the null-vector constraint
 * `q`: solution at the end of the step
 * `ϕ`: one-form at the end of the step
 * `g`: `∇ϑ(Qᵢ)ᵀλ` at one stage
@@ -120,6 +121,7 @@ struct VPRKpInternalCache{ST, S} <: IODEIntegratorCache{ST}
     x::Vector{ST}
 
     λ::Vector{ST}
+    μ::Vector{ST}
     q::Vector{ST}
     ϕ::Vector{ST}
     g::Vector{ST}
@@ -139,7 +141,8 @@ struct VPRKpInternalCache{ST, S} <: IODEIntegratorCache{ST}
         vector() = zeros(ST, D)
         stages() = create_internal_stage_vector(ST, D, S)
         new(zeros(ST, D * (S + 1)), vector(), vector(), vector(), vector(), vector(),
-            vector(), vector(), vector(), vector(), stages(), stages(), stages(), stages())
+            vector(), vector(), vector(), vector(), vector(), stages(), stages(), stages(),
+            stages())
     end
 end
 
@@ -234,31 +237,6 @@ function components!(x::AbstractVector{ST}, sol, params, int::GeometricIntegrato
     # the cache of any other type, such as the dual numbers of the Jacobian, takes it from there.
     C.ṽ .= cache(int).ṽ
     equations(int).ϑ(C.ϕ, sol.t, C.q, C.ṽ, params)
-end
-
-# Replace the equation of one stage by the condition ∑ dᵢ Vᵢ = 0 of the null vector d, and
-# eliminate its multiplier μ from the equations of the other stages, as for `VPRK`.
-function residual_correction!(b::AbstractVector{ST}, sol, params,
-        int::GeometricIntegrator{<:VPRKpInternal}) where {ST}
-    hasnullvector(int) || return b
-
-    local V = cache(int, ST).V
-    local D = length(V[1])
-    local d = nullvector(int)
-    local b̄ = tableau(int).p.b
-    local l = div(nstages(int) + 1, 2)
-
-    for k in 1:D
-        μ = b̄[l] / d[l] * b[D * (l - 1) + k]
-        z = zero(ST)
-        for i in eachindex(d)
-            z += d[i] * V[i][k]
-            b[D * (i - 1) + k] -= d[i] / b̄[i] * μ
-        end
-        b[D * (l - 1) + k] = z
-    end
-
-    return b
 end
 
 function residual!(b::AbstractVector{ST}, sol, params, int::GeometricIntegrator{<:VPRKpInternal}) where {ST}

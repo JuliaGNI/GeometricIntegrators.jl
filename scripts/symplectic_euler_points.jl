@@ -10,7 +10,7 @@
 # nonzero when `IPRK` with a tableau misses its letter or reaches the other one, on a separable
 # Hamiltonian when the explicit integrator does, and when `DVIA` or `DVIB` leaves the staggered form
 # of its letter. On a non-separable Hamiltonian the explicit integrator computes neither formula:
-# see `KNOWN_ISSUES.md`. The one-step map of `DVIA` and `DVIB` on (xₙ, yₙ) is no formula there
+# see issue #351. The one-step map of `DVIA` and `DVIB` on (xₙ, yₙ) is no formula there
 # either, and on a separable Hamiltonian it is the adjoint letter, which the script also checks.
 using GeometricIntegrators
 using Printf

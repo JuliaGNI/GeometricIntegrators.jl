@@ -31,12 +31,12 @@ vref(prob) = integrate(prob, VPRKGauss(8); f_abstol = 4e-15)
     @testset "Position-momentum and discrete Euler-Lagrange" begin
         # PMVI relaxes the solver residual tolerance to f_abstol = 8e-15. PMVI has no
         # solversize method, so GeometricIntegratorsBase's default f_abstol is 8eps ≈ 1.78e-15
-        # (KNOWN_ISSUES K48). Under GeometricSolvers 0.1.6, at f_abstol = 4e-15 the residual
+        # (issue #362). Under GeometricSolvers 0.1.6, at f_abstol = 4e-15 the residual
         # settles above the tolerance: the first STALLED step is at n = 26 (residual norm
         # 4.37e-15) for the midpoint and at n = 14 (4.15e-15) for the trapezoidal method; at
         # 6e-15 or 8e-15, no step warns, and the order stays 2.0. DEL relaxes it to 8e-15 too:
         # its solversize is the dimension, so its default f_abstol is the same floor 8eps
-        # (KNOWN_ISSUES K49). The residual floor of a DEL step grows like 1/Δt, 2.5e-16 at
+        # (issue #363). The residual floor of a DEL step grows like 1/Δt, 2.5e-16 at
         # Δt = 1/10 and 4.4e-15 at 1/160; at the default, Δt = 1/80 gives 15 (midpoint) and 12
         # (trapezoidal) STALLED steps, and 1/160 gives 94 and 102; at 8e-15, no step warns, and
         # the order stays 2.0. @test_nowarn is the tripwire: a converged solve must not warn.

@@ -71,8 +71,7 @@ end
             expected = 3, label = "Crouzeix")
         test_convergence_order(build, QinZhang(), steps(10, 5); reference = exact_solution,
             expected = 2, label = "QinZhang")
-        # KraaijevangerSpijker is a first-order method (its order attribute was
-        # corrected to 1 in RungeKutta.jl v0.5.22).
+        # KraaijevangerSpijker is a first-order method (∑ bᵢ cᵢ = 2 ≠ 1/2).
         test_convergence_order(
             build, KraaijevangerSpijker(), steps(10, 5); reference = exact_solution,
             expected = 1, label = "KraaijevangerSpijker")

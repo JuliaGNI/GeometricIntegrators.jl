@@ -20,7 +20,7 @@ function getTableauVSPARK(s, σ, o, tsym, g::Tableau{T}, h, lq, lp, ω, d = noth
     # α_p_1 is free, but determines a_q_1 and a_q_2
     α_p_1 = h.a
 
-    # a_p_1, a_p_2 and a_p_3 are free (they are not used in VSPARKpSecondary integrators anymore)
+    # a_p_1, a_p_2 and a_p_3 are free (`VSPARKsecondary` integrators do not read them)
     a_p_1 = g.a
     b_p_1 = g.b
 

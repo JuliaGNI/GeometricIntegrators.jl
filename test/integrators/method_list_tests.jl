@@ -16,8 +16,24 @@ using Test
 
     # every registered method must survive the full trait sweep
     ml = MethodList()
+    @test fieldtype(MethodList, :header) == Vector{String}
+    @test fieldtype(MethodList, :data) == Matrix{Union{String, Missing}}
+    @test ml.header isa Vector{String}
+    @test ml.data isa Matrix{Union{String, Missing}}
     @test length(ml) == length(method_list)
     @test length(ml) > 0
+
+    # lists without `missing` traits and empty lists keep the concrete field types
+    ml_single = MethodList((RK4,))
+    @test ml_single.header isa Vector{String}
+    @test ml_single.data isa Matrix{Union{String, Missing}}
+    @test length(ml_single) == 1
+
+    ml_empty = MethodList(())
+    @test ml_empty.header isa Vector{String}
+    @test ml_empty.data isa Matrix{Union{String, Missing}}
+    @test length(ml_empty) == 0
+    @test size(ml_empty.data) == (0, length(ml_empty.header))
 
     # the `refs = true` variant is the one the docs use; it must not throw
     @test length(MethodList(refs = true)) == length(method_list)

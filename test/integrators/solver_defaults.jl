@@ -51,7 +51,7 @@ end
     @test isnewtonlu(solver(GeometricIntegrator(idae, SPARKGLRK(2))))
     @test isnewtonlu(solver(GeometricIntegrator(hdae, TableauHSPARKLobattoIIIAB(2))))
 
-    # VSPARK's stage Jacobian can be rank-deficient (KNOWN_ISSUES K45), so its Newton solves
+    # VSPARK's stage Jacobian can be rank-deficient (issue #360), so its Newton solves
     # the linear systems by SVD
     for method in (VSPARK(SPARKLobattoIIIAIIIB(3)), VSPARK(SPARKGLRK(2)))
         s = solver(GeometricIntegrator(idae, method))

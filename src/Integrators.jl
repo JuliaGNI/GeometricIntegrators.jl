@@ -103,7 +103,7 @@ export isdaemethod, ispdaemethod, ishdaemethod, isidaemethod, isldaemethod
 
 # include("integrators/methods.jl")
 
-export DataSeries, TimeSeries, Solution, AbstractSolution, DeterministicSolution
+export DataSeries, TimeSeries, AbstractSolution, DeterministicSolution
 export current, previous, history
 
 export SolutionODE, SolutionPODE
