@@ -28,7 +28,6 @@ Base.getindex(v::_DGPMZeroBasedVec, i::Int) = v.data[i + 1]
 Base.setindex!(v::_DGPMZeroBasedVec, val, i::Int) = (v.data[i + 1] = val; v)
 
 # Rigid-body Poisson and double-bracket metriplectic fixtures (distinct moments of inertia).
-const _RB_INV_I = (1 / 1.3, 1 / 2.1, 1 / 3.7)
 
 function _rb_poisson!(out, t, q, g, params)
     out[1] = q[2] * g[3] - q[3] * g[2]

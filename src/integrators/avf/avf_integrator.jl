@@ -123,6 +123,7 @@ function initial_guess!(sol, history, params,
     ig = (t = sol.t - convert(RT, timestep(int)) / 2, q = cache(int).q, q̇ = cache(int).v)
     solutionstep!(ig, history, problem(int), iguess(int))
     nlsolution(int) .= ig.q̇
+    return nothing
 end
 
 function initial_guess!(sol, history, params,

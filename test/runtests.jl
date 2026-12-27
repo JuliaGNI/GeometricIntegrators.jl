@@ -39,7 +39,6 @@ if "core" in GROUPS
     @safetestset "Convergence: Hamilton-Pontryagin integrators" include("verification/hpi_convergence_tests.jl")
     @safetestset "Convergence: averaged vector field integrators" include("verification/avf_convergence_tests.jl")
     @safetestset "Convergence: discrete-gradient integrators" include("verification/dg_convergence_tests.jl")
-    @safetestset "Convergence: discrete-gradient Poisson and metriplectic integrators" include("verification/dg_poisson_metriplectic_convergence_tests.jl")
     @safetestset "Legacy VPRK trajectories of v0.11.4" include("verification/legacy_vprk_reference_tests.jl")
     @safetestset "Convergence: VPRK with projection on internal stages" include("verification/vprk_internal_convergence_tests.jl")
     @safetestset "Convergence: VPRK with Legendre projection" include("verification/vprk_legendre_convergence_tests.jl")
@@ -58,6 +57,7 @@ if "slow" in GROUPS
     @safetestset "Convergence: SPARK integrators" include("verification/spark_convergence_tests.jl")
     @safetestset "Convergence: discontinuous Galerkin variational integrators" include("verification/dgvi_convergence_tests.jl")
     @safetestset "Convergence: projected integrators" include("verification/projection_convergence_tests.jl")
+    @safetestset "Convergence: discrete-gradient Poisson and metriplectic integrators" include("verification/dg_poisson_metriplectic_convergence_tests.jl")
 end
 if "broken" in GROUPS
     @safetestset "Solution steps" include("integration/solution_step_tests.jl")  # issue #248
