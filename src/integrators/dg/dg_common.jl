@@ -34,8 +34,26 @@ end
     return _dg_all_finite(s) ? s / 2 : fa / 2 + fb / 2
 end
 
+@inline function _dg_exact_diff(::Type{T}, a, b) where {T}
+    pa, pb = promote(a, b)
+    if pa isa Unsigned
+        return pa >= pb ? convert(T, pa - pb) : -convert(T, pb - pa)
+    elseif pa isa BigInt
+        return convert(T, pa - pb)
+    elseif pa isa Signed
+        return (pa >= 0) == (pb >= 0) ? convert(T, pa - pb) :
+               (convert(T, pa) - convert(T, pb))
+    else
+        return convert(T, Rational{BigInt}(pa) - Rational{BigInt}(pb))
+    end
+end
+
 @inline function _dg_safe_diff_div(a, b, d)
     T = float(promote_type(typeof(a), typeof(b), typeof(d)))
+    if a isa Union{Integer, Rational} && b isa Union{Integer, Rational}
+        Δ = _dg_exact_diff(T, a, b)
+        return _dg_all_finite(Δ) ? (Δ / d) : (convert(T, a) / d - convert(T, b) / d)
+    end
     fa = convert(T, a)
     fb = convert(T, b)
     Δ = fa - fb

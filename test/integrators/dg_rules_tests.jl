@@ -1499,4 +1499,23 @@ end
     ∇̄_sub_dd = discrete_gradient!(
         zeros(1), [0.0], [2.0], H_sub_diff, ∇H_quad1!, ItohAbeGradient())
     @test ∇̄_sub_dd[1] == nextfloat(0.0)
+
+    # 5. Exact Rational/Integer Hamiltonian energies preserve small differences before Float64 rounding
+    H_rat_big(z) = 10^16 + Rational{Int64}(z[1])
+    H_int_big(z) = Int64(10)^16 + round(Int64, z[1])
+    H_uint_big(z) = UInt64(10)^16 + round(UInt64, z[1])
+    for H_exact in (H_rat_big, H_int_big, H_uint_big)
+        ∇̄_fwd = discrete_gradient!(
+            zeros(1), [0.0], [1.0], H_exact, ∇H_lin1!, GonzalezGradient())
+        @test ∇̄_fwd == [1.0]
+        ∇̄_rev = discrete_gradient!(
+            zeros(1), [1.0], [0.0], H_exact, ∇H_lin1!, GonzalezGradient())
+        @test ∇̄_rev == [1.0]
+    end
+
+    # Signed Int8 energy difference that overflows Int8 still avoids wrap-around
+    H_i8_ov(z) = z[1] < 0.5 ? Int8(100) : Int8(-100)
+    ∇̄_i8_ov = discrete_gradient!(
+        zeros(1), [0.0], [1.0], H_i8_ov, (g, z) -> (g[1] = -200.0; g), GonzalezGradient())
+    @test ∇̄_i8_ov == [-200.0]
 end
