@@ -6,7 +6,7 @@ function _validate_dg_state_vector(v, name::AbstractString)
 end
 
 @doc raw"""
-    DiscreteGradientPODECache{DT, DGC <: DiscreteGradientCache{DT}} <: PODEIntegratorCache{DT}
+    DiscreteGradientPODECache{DT} <: PODEIntegratorCache{DT}
 
 Integrator cache for [`DiscreteGradientMethod`](@ref) on canonical Hamiltonian ordinary
 differential equations (`HODEProblem`).
@@ -20,8 +20,7 @@ differential equations (`HODEProblem`).
 * `dg_cache`: [`DiscreteGradientCache`](@ref) scratch workspace for `discrete_gradient!`
 * `H0`, `has_H0`: per-step cached ``H(\tilde{t}_n, q_n, p_n)`` and validity flag
 """
-mutable struct DiscreteGradientPODECache{DT, DGC <: DiscreteGradientCache{DT}} <:
-               PODEIntegratorCache{DT}
+mutable struct DiscreteGradientPODECache{DT} <: PODEIntegratorCache{DT}
     const x::Vector{DT}
     const z₀::Vector{DT}
     const z₁::Vector{DT}
@@ -30,7 +29,7 @@ mutable struct DiscreteGradientPODECache{DT, DGC <: DiscreteGradientCache{DT}} <
     const p::Vector{DT}
     const v::Vector{DT}
     const f::Vector{DT}
-    const dg_cache::DGC
+    const dg_cache::DiscreteGradientCache{DT}
     H0::DT
     has_H0::Bool
 
@@ -49,8 +48,7 @@ mutable struct DiscreteGradientPODECache{DT, DGC <: DiscreteGradientCache{DT}} <
         p = zeros(DT, np)
         v = zeros(DT, nq)
         f = zeros(DT, np)
-        return new{DT, typeof(dg_cache)}(
-            x, z₀, z₁, ∇̄, q, p, v, f, dg_cache, zero(DT), false)
+        return new{DT}(x, z₀, z₁, ∇̄, q, p, v, f, dg_cache, zero(DT), false)
     end
 end
 
@@ -79,7 +77,7 @@ function Cache{ST}(problem::HODEProblem, method::DiscreteGradientMethod) where {
 end
 
 @inline function CacheType(ST, ::HODEProblem, ::DiscreteGradientMethod)
-    DiscreteGradientPODECache{ST, DiscreteGradientCache{ST}}
+    DiscreteGradientPODECache{ST}
 end
 
 function solversize(::DGMethod, problem::HODEProblem)
@@ -271,7 +269,7 @@ function integrate_step!(sol, history, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:HODEProblem})
     C = cache(int)
     D = length(C.q)
-    if D > 0
+    if D > 0 && !(discrete_gradient(method(int)) isa MeanValueGradient)
         RT = typeof(sol.t)
         t̃ = sol.t - convert(RT, timestep(int)) / 2
         H0 = equations(int).h(t̃, sol.q, sol.p, params)
