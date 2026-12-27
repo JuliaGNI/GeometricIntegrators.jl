@@ -95,8 +95,8 @@ function default_options(method::DiscreteGradientMethod, problem::HODEProblem)
     end
     # Divided-difference discrete gradients divide ΔH by O(h), scaling the residual
     # round-off floor by ~1 / |h| while keeping state and energy errors O(eps(T)).
-    h_scale = min(one(T), abs(convert(T, timestep(problem))))
-    f_tol = iszero(h_scale) ? base_tol : base_tol / h_scale
+    h_abs = abs(convert(T, timestep(problem)))
+    f_tol = h_abs >= base_tol ? base_tol / min(one(T), h_abs) : base_tol
     return (min_iterations = 1, f_abstol = f_tol, f_reltol = zero(T))
 end
 
@@ -168,6 +168,16 @@ function (fg::_DGGradient!)(g::AbstractVector, z::AbstractVector)
     return g
 end
 
+@inline function _check_dg_residual_vectors(
+        b::AbstractVector, x::AbstractVector, n::Int)
+    Base.require_one_based_indexing(b, x)
+    length(x) == n || throw(DimensionMismatch(
+        "residual!: x has length $(length(x)), expected $(n)"))
+    length(b) == n || throw(DimensionMismatch(
+        "residual!: b has length $(length(b)), expected $(n)"))
+    return nothing
+end
+
 function components!(x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:HODEProblem}) where {ST}
     C = cache(int, ST)
@@ -179,6 +189,13 @@ function components!(x::AbstractVector{ST}, sol, params,
     v = C.v
     f = C.f
     D = length(q)
+    Base.require_one_based_indexing(x, sol.q, sol.p)
+    length(x) == 2 * D || throw(DimensionMismatch(
+        "components!: x has length $(length(x)), expected $(2 * D)"))
+    length(sol.q) == D || throw(DimensionMismatch(
+        "components!: sol.q has length $(length(sol.q)), expected $(D)"))
+    length(sol.p) == D || throw(DimensionMismatch(
+        "components!: sol.p has length $(length(sol.p)), expected $(D)"))
     D == 0 && return nothing
 
     RT = typeof(sol.t)
@@ -212,6 +229,7 @@ end
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:HODEProblem}) where {ST}
     C = cache(int, ST)
+    _check_dg_residual_vectors(b, x, length(C.x))
     ∇̄_u = Base.unalias(b, C.∇̄)
     x_u = Base.unalias(b, x)
     D = length(C.q)
@@ -224,13 +242,8 @@ end
 
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:HODEProblem}) where {ST}
-    Base.require_one_based_indexing(b, x)
     C = cache(int, ST)
-    n = length(C.x)
-    length(x) == n || throw(DimensionMismatch(
-        "residual!: x has length $(length(x)), expected $(n)"))
-    length(b) == n || throw(DimensionMismatch(
-        "residual!: b has length $(length(b)), expected $(n)"))
+    _check_dg_residual_vectors(b, x, length(C.x))
     x_in = _unalias_dg_cache(x, C)
     components!(x_in, sol, params, int)
     return residual!(b, x_in, int)
@@ -238,7 +251,14 @@ end
 
 function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
         int::GeometricIntegrator{<:DGMethod, <:HODEProblem}) where {DT}
-    D = length(sol.q)
+    Base.require_one_based_indexing(sol.q, sol.p, x)
+    D = length(cache(int).q)
+    length(sol.q) == D || throw(DimensionMismatch(
+        "update!: sol.q has length $(length(sol.q)), expected $(D)"))
+    length(sol.p) == D || throw(DimensionMismatch(
+        "update!: sol.p has length $(length(sol.p)), expected $(D)"))
+    length(x) == 2 * D || throw(DimensionMismatch(
+        "update!: x has length $(length(x)), expected $(2 * D)"))
     h = convert(DT, timestep(int))
     @inbounds for k in 1:D
         sol.q[k] += h * x[k]

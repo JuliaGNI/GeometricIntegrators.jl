@@ -47,6 +47,16 @@ Any `AbstractDiscreteGradient` rule is accepted, including
 and [`ItohAbeGradient`](@ref). The method is symmetric (`issymmetric(method) == true`)
 whenever `dg` is symmetric, and achieves order 2 for symmetric rules (capped by the
 quadrature order for `MeanValueGradient`) and order 1 otherwise.
+
+Default solver options (`default_options`) keep strict residual-only stopping
+(`f_reltol = 0`, `min_iterations = 1`) and scale `f_abstol` by `1 / min(1, |h|)` (when
+`|h| >= base_tol`) for divided-difference rules (`GonzalezGradient`, `ItohAbeGradient`) to
+match the ``O(\varepsilon / |h|)`` residual round-off floor of ``(H(z_1) - H(z_0)) / h``.
+For [`ItohAbeGradient`](@ref), an individual coordinate increment
+``\Delta_i = z_{1,i} - z_{0,i}`` can become much smaller than ``h`` near a coordinate
+turning point, raising the irreducible divided-difference residual floor to
+``O(\varepsilon |H| / |\Delta_i|)``; isolated steps at turning points may therefore
+terminate with `ReturnCode.MaxIters` while still conserving ``H`` to machine precision.
 """
 struct DiscreteGradientMethod{DGT <: AbstractDiscreteGradient} <: DGMethod
     dg::DGT
