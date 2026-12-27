@@ -217,6 +217,21 @@ end
             prob_met, m)
     end
 
+    # Auto-derived v (v === nothing, ∇H !== nothing) matches explicit-v integration.
+    S_auto = [0.0 1.3; -1.3 0.0]
+    ps_auto = (ω = 1.3, α = 0.4)
+    prob_auto = PoissonODEProblem(
+        S_auto, _cb_h, (0.0, 0.5), 0.1, [1.1, 0.4];
+        ∇H = _cb_∇H!, parameters = ps_auto)
+    @test hasvectorfield(prob_auto)
+    prob_exp = _cb_poisson_prob(Float64; tspan = (0.0, 0.5), dt = 0.1)
+    for m in (AverageVectorField(2), AVF4(3))
+        sol_auto = integrate(prob_auto, m)
+        sol_exp = integrate(prob_exp, m)
+        @test sol_auto.retcode === ReturnCode.Success
+        @test isapprox(sol_auto.q[end], sol_exp.q[end]; atol = 1e-13, rtol = 1e-13)
+    end
+
     # Conformance check with PoissonODEProblem supported and MetriplecticODEProblem refused.
     for m in (AverageVectorField(), AVF4())
         viols = conformance_violations(
@@ -267,6 +282,20 @@ end
         @test isapprox(loglog_slope(dts, errs), expected_order; atol = 0.25)
     end
 
+    # Non-autonomous AVF4 across Float32 and BigFloat (asserting eltype and convergence).
+    for T in (Float32, BigFloat)
+        S_na_T = T[0 1; -1 0]
+        prob_na_T = PoissonODEProblem(
+            S_na_T, _na_h, (zero(T), T(4) / 10), T(1) / 10, T[T(11) / 10, T(3) / 10];
+            v = _na_v!, jacobian = _na_jac!, parameters = (c = T(3) / 10,))
+        for m in (AVF4(3, T; evalpoint = :midpoint), AVF4(3, T; evalpoint = :initial))
+            sol_na = integrate(prob_na_T, m)
+            @test sol_na.retcode === ReturnCode.Success
+            @test eltype(sol_na.q[end]) === T
+            @test all(isfinite, sol_na.q[end])
+        end
+    end
+
     # Exact energy conservation across Float32, Float64, BigFloat (asserting eltype).
     for T in (Float32, Float64, BigFloat)
         drift_tol = T === Float32 ? 1.0f-5 : (T === Float64 ? 1e-13 : BigFloat(1e-50))
@@ -285,8 +314,8 @@ end
 end
 
 @testset "$(rpad("AverageVectorField Poisson analytic Jacobian parity and fallback",80))" begin
-    for T in (Float64, Float32)
-        tol = T === Float64 ? 1e-12 : 1.0f-5
+    for T in (Float64, Float32, BigFloat)
+        tol = T === Float64 ? 1e-12 : (T === Float32 ? 1.0f-5 : BigFloat(1e-50))
         dt = T(1) / 10
 
         # Autonomous and non-autonomous constant-bracket + state-dependent PoissonODEProblem.
@@ -303,10 +332,11 @@ end
             ps = parameters(prob)
             q0 = copy(initial_conditions(prob).q)
             ss = (t = dt, q = q0)
-            for m in (
-                AverageVectorField(2, T),
-                AverageVectorField(QuadratureRule(2, T[0, 0.5, 0.75], T[0.125, 0.625, 0.25]))
-            )
+            methods_T = T === BigFloat ? (AverageVectorField(2, T),) :
+                        (AverageVectorField(2, T),
+                AverageVectorField(
+                    QuadratureRule(2, T[0, T(1) / 2, T(3) / 4], T[T(1) / 8, T(5) / 8, T(1) / 4])))
+            for m in methods_T
                 int = GeometricIntegrator(prob, m)
                 J_cb = int.solver.prob.J
                 @test J_cb !== nothing
@@ -371,10 +401,6 @@ end
 
     ss = (t = 0.1, q = [1.1, 0.3])
     x0 = [0.3, -0.4]
-    int_avf4 = GeometricIntegrator(prob_fd, AVF4(3; evalpoint = :midpoint))
-    b_ref = zeros(2)
-    GeometricIntegratorsBase.residual!(b_ref, x0, ss, ps_fd, int_avf4)
-
     # Fresh module-local outer Dual type independent of any ODEProblem/PODEProblem run.
     TagP = typeof(FD.Tag(_AVF4FreshPoissonOuterTag(), Float64))
     STP = FD.Dual{TagP, Float64, 2}
@@ -382,30 +408,37 @@ end
         FD.Dual{TagP}(x0[1], 1.0, 0.0),
         FD.Dual{TagP}(x0[2], 0.0, 1.0)
     ]
-    bd = zeros(STP, 2)
-    GeometricIntegratorsBase.residual!(bd, xd, ss, ps_fd, int_avf4)
 
-    @test all(isfinite, FD.value.(bd))
-    @test isapprox(FD.value.(bd), b_ref; rtol = 8 * eps(Float64))
+    for ep in (:midpoint, :initial)
+        int_avf4 = GeometricIntegrator(prob_fd, AVF4(3; evalpoint = ep))
+        b_ref = zeros(2)
+        GeometricIntegratorsBase.residual!(b_ref, x0, ss, ps_fd, int_avf4)
 
-    J_dual = [FD.partials(bd[i], j) for i in 1:2, j in 1:2]
-    @test all(isfinite, J_dual)
+        bd = zeros(STP, 2)
+        GeometricIntegratorsBase.residual!(bd, xd, ss, ps_fd, int_avf4)
 
-    # Compare against central finite differences.
-    δ = 1e-6
-    J_fd = zeros(2, 2)
-    for j in 1:2
-        xp = copy(x0)
-        xp[j] += δ
-        xm = copy(x0)
-        xm[j] -= δ
-        bp = zeros(2)
-        bm = zeros(2)
-        GeometricIntegratorsBase.residual!(bp, xp, ss, ps_fd, int_avf4)
-        GeometricIntegratorsBase.residual!(bm, xm, ss, ps_fd, int_avf4)
-        J_fd[:, j] .= (bp .- bm) ./ (2 * δ)
+        @test all(isfinite, FD.value.(bd))
+        @test isapprox(FD.value.(bd), b_ref; rtol = 8 * eps(Float64))
+
+        J_dual = [FD.partials(bd[i], j) for i in 1:2, j in 1:2]
+        @test all(isfinite, J_dual)
+
+        # Compare against central finite differences.
+        δ = 1e-6
+        J_fd = zeros(2, 2)
+        for j in 1:2
+            xp = copy(x0)
+            xp[j] += δ
+            xm = copy(x0)
+            xm[j] -= δ
+            bp = zeros(2)
+            bm = zeros(2)
+            GeometricIntegratorsBase.residual!(bp, xp, ss, ps_fd, int_avf4)
+            GeometricIntegratorsBase.residual!(bm, xm, ss, ps_fd, int_avf4)
+            J_fd[:, j] .= (bp .- bm) ./ (2 * δ)
+        end
+        @test norm(J_dual - J_fd) < 1e-7 * max(1.0, norm(J_fd))
     end
-    @test norm(J_dual - J_fd) < 1e-7 * max(1.0, norm(J_fd))
 end
 
 @testset "$(rpad("Must-fail energy-drift control on state-dependent PoissonODEProblem",80))" begin
@@ -435,10 +468,18 @@ end
         (out, t, q, g, p) -> nothing, (t, q, p) -> 0.0,
         (0.0, 0.2), 0.1, Float64[];
         v = (v, t, q, p) -> nothing, jacobian = (J, t, q, p) -> nothing)
-    for m in (AverageVectorField(2), AVF4(3))
-        sol0 = integrate(prob_0, m)
+    for m in (AverageVectorField(2), AVF4(3; evalpoint = :midpoint), AVF4(3;
+        evalpoint = :initial))
+        int0 = GeometricIntegrator(prob_0, m)
+        sol0 = integrate(int0)
         @test sol0.retcode === ReturnCode.Success
         @test isempty(sol0.q[end])
+        if m isa AverageVectorField
+            J0 = zeros(0, 0)
+            p0 = ((t = 0.1, q = Float64[]), NullParameters(),
+                GeometricIntegratorsBase.withoutsolver(int0))
+            @test int0.solver.prob.J(J0, Float64[], p0) === J0
+        end
     end
 
     # 2. Non-finite IC -> ReturnCode.Unstable (NONFINITE)
@@ -523,18 +564,119 @@ end
             @test b_al == b_ref
         end
 
+        # Output buffer aliasing cache fields via reversed views (v̄ and w₂).
+        bv_vbar = @view C.v̄[2:-1:1]
+        GeometricIntegratorsBase.residual!(bv_vbar, x_val, ss, ps, int)
+        @test collect(bv_vbar) == b_ref
+        if m isa AVF4
+            bv_w2 = @view C.w₂[2:-1:1]
+            GeometricIntegratorsBase.residual!(bv_w2, x_val, ss, ps, int)
+            @test collect(bv_w2) == b_ref
+
+            # Also verify α == 0 branch reversed-view aliasing against C.v̄.
+            int_a0 = GeometricIntegrator(prob_p, AVF4(3; α = 0.0))
+            b_ref0 = zeros(2)
+            GeometricIntegratorsBase.residual!(b_ref0, x_val, ss, ps, int_a0)
+            C0 = GeometricIntegratorsBase.cache(int_a0, Float64)
+            bv0 = @view C0.v̄[2:-1:1]
+            GeometricIntegratorsBase.residual!(bv0, x_val, ss, ps, int_a0)
+            @test collect(bv0) == b_ref0
+        end
+
+        # Length guards in residual! (5-arg and 3-arg), components!, and update!
         b_bad = [42.0]
         @test_throws r"^DimensionMismatch: residual!: x has length 1, expected 2" GeometricIntegratorsBase.residual!(
             zeros(2), [0.5], ss, ps, int)
         @test_throws r"^DimensionMismatch: residual!: b has length 1, expected 2" GeometricIntegratorsBase.residual!(
             b_bad, x_val, ss, ps, int)
         @test b_bad == [42.0]
+        @test_throws r"^DimensionMismatch: components!: sol\.q has length 3, expected 2" GeometricIntegratorsBase.residual!(
+            zeros(2), x_val, (t = 0.1, q = [1.1, 0.4, 9.0]), ps, int)
 
+        @test_throws r"^DimensionMismatch: residual!: x has length 1, expected 2" GeometricIntegratorsBase.residual!(
+            zeros(2), [0.5], int)
+        @test_throws r"^DimensionMismatch: residual!: b has length 1, expected 2" GeometricIntegratorsBase.residual!(
+            b_bad, x_val, int)
+        @test b_bad == [42.0]
+
+        @test_throws r"^DimensionMismatch: components!: x has length 1, expected 2" GeometricIntegratorsBase.components!(
+            [0.5], ss, ps, int)
+        @test_throws r"^DimensionMismatch: components!: x has length 3, expected 2" GeometricIntegratorsBase.components!(
+            [0.5, -0.3, 9.0], ss, ps, int)
+        @test_throws r"^DimensionMismatch: components!: sol\.q has length 1, expected 2" GeometricIntegratorsBase.components!(
+            x_val, (t = 0.1, q = [1.1]), ps, int)
+        @test_throws r"^DimensionMismatch: components!: sol\.q has length 3, expected 2" GeometricIntegratorsBase.components!(
+            x_val, (t = 0.1, q = [1.1, 0.4, 9.0]), ps, int)
+
+        q_orig = collect(ss.q)
+        sol_u = (t = 0.1, q = copy(q_orig))
+        @test_throws r"^DimensionMismatch: update!: x has length 1, expected 2" GeometricIntegratorsBase.update!(
+            sol_u, ps, [0.5], int)
+        @test_throws r"^DimensionMismatch: update!: x has length 3, expected 2" GeometricIntegratorsBase.update!(
+            sol_u, ps, [0.5, -0.3, 9.0], int)
+        @test sol_u.q == q_orig
+        sol_short = (t = 0.1, q = [1.1])
+        @test_throws r"^DimensionMismatch: update!: sol\.q has length 1, expected 2" GeometricIntegratorsBase.update!(
+            sol_short, ps, x_val, int)
+        @test sol_short.q == [1.1]
+
+        # Non-1-based indexing refused before mutation in residual!, components!, and update!.
         zx = _AVFPZeroBasedVec(copy(x_val))
         zb = _AVFPZeroBasedVec([7.0, 8.0])
+        zq = _AVFPZeroBasedVec(copy(q_orig))
         @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.residual!(
             zb, zx, ss, ps, int)
         @test zb.data == [7.0, 8.0]
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.residual!(
+            zb, zx, int)
+        @test zb.data == [7.0, 8.0]
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.components!(
+            zx, ss, ps, int)
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.components!(
+            x_val, (t = 0.1, q = zq), ps, int)
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.update!(
+            sol_u, ps, zx, int)
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.update!(
+            (t = 0.1, q = zq), ps, x_val, int)
+        @test sol_u.q == q_orig
+        @test zq.data == q_orig
+
+        # Analytic Jacobian guards and J-aliasing-x / J-aliasing-sol.q for AverageVectorField.
+        if m isa AverageVectorField
+            J_cb = int.solver.prob.J
+            p_ok = (ss, ps, GeometricIntegratorsBase.withoutsolver(int))
+            J_ref = zeros(2, 2)
+            J_cb(J_ref, x_val, p_ok)
+
+            buf_x = [x_val[1], x_val[2], 0.0, 0.0]
+            J_ax = reshape(buf_x, 2, 2)
+            J_cb(J_ax, @view(buf_x[1:2]), p_ok)
+            @test J_ax == J_ref
+
+            buf_q = [q_orig[1], q_orig[2], 0.0, 0.0]
+            J_aq = reshape(buf_q, 2, 2)
+            p_aq = ((t = 0.1, q = @view(buf_q[1:2])), ps,
+                GeometricIntegratorsBase.withoutsolver(int))
+            J_cb(J_aq, x_val, p_aq)
+            @test J_aq == J_ref
+
+            @test_throws r"^DimensionMismatch: jacobian!: x has length 1, expected 2" J_cb(
+                zeros(2, 2), [0.5], p_ok)
+            @test_throws r"^DimensionMismatch: jacobian!: sol\.q has length 3, expected 2" J_cb(
+                zeros(2, 2), x_val,
+                ((t = 0.1, q = [1.1, 0.4, 9.0]), ps,
+                    GeometricIntegratorsBase.withoutsolver(int)))
+            @test_throws r"^DimensionMismatch: jacobian!: sol\.q has length 1, expected 2" J_cb(
+                zeros(2, 2), x_val,
+                ((t = 0.1, q = [1.1]), ps, GeometricIntegratorsBase.withoutsolver(int)))
+            @test_throws r"^DimensionMismatch: jacobian!: J has size \(2, 3\), expected \(2, 2\)" J_cb(
+                zeros(2, 3), x_val, p_ok)
+            @test_throws r"^ArgumentError: offset arrays are not supported" J_cb(
+                zeros(2, 2), zx, p_ok)
+            @test_throws r"^ArgumentError: offset arrays are not supported" J_cb(
+                zeros(2, 2), x_val,
+                ((t = 0.1, q = zq), ps, GeometricIntegratorsBase.withoutsolver(int)))
+        end
     end
 
     # 6. Allocation-free warm residual! (primal and ForwardDiff.Dual) and analytic J!

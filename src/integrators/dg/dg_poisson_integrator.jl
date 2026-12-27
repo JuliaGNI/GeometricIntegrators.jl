@@ -67,22 +67,6 @@ end
     DiscreteGradientPoissonCache{ST, DiscreteGradientCache{ST}}
 end
 
-function solversize(::DGMethod, problem::PoissonODEProblem)
-    length(vec(initial_conditions(problem).q))
-end
-
-function initial_guess!(sol, history, params,
-        int::GeometricIntegrator{<:DGMethod, <:PoissonODEProblem})
-    C = cache(int)
-    isempty(C.x) && return nothing
-    RT = typeof(sol.t)
-    t̃ = sol.t - convert(RT, timestep(int)) / 2
-    ig = (t = t̃, q = C.z̄, q̇ = C.p∇̄)
-    solutionstep!(ig, history, problem(int), iguess(int))
-    nlsolution(int) .= ig.q̇
-    return nothing
-end
-
 function components!(x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:PoissonODEProblem}) where {ST}
     C = cache(int, ST)
@@ -111,17 +95,11 @@ function components!(x::AbstractVector{ST}, sol, params,
     end
 
     eqs = equations(int)
-    H_cb = _DGScalar(eqs.h, t̃, params)
     dg = discrete_gradient(method(int))
     C_primal = cache(int)
     H0_val = C_primal.has_H0 ? convert(ST, C_primal.H0) : nothing
 
-    if eqs.∇H !== nothing
-        ∇H_cb! = _DGGrad!(eqs.∇H, t̃, params)
-        discrete_gradient!(∇̄, z₀, z₁, H_cb, ∇H_cb!, dg; H0 = H0_val, cache = C.dg_cache)
-    else
-        discrete_gradient!(∇̄, z₀, z₁, H_cb, dg; H0 = H0_val, cache = C.dg_cache)
-    end
+    _eval_discrete_gradient!(∇̄, z₀, z₁, eqs.h, eqs.∇H, t̃, params, dg, H0_val, C.dg_cache)
 
     eqs.poisson(p∇̄, t̃, z̄, ∇̄, params)
     return nothing
@@ -148,33 +126,18 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
     return residual!(b, x_in, int)
 end
 
-function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
-        int::GeometricIntegrator{<:DGMethod, <:PoissonODEProblem}) where {DT}
-    Base.require_one_based_indexing(sol.q, x)
-    n = length(cache(int).x)
-    length(sol.q) == n || throw(DimensionMismatch(
-        "update!: sol.q has length $(length(sol.q)), expected $(n)"))
-    length(x) == n || throw(DimensionMismatch(
-        "update!: x has length $(length(x)), expected $(n)"))
-    h = convert(DT, timestep(int))
-    @inbounds for k in 1:n
-        sol.q[k] += h * x[k]
-    end
-    return nothing
-end
-
 function integrate_step!(sol, history, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:PoissonODEProblem})
     C = cache(int)
     n = length(C.x)
-    if n > 0
-        RT = typeof(sol.t)
-        t̃ = sol.t - convert(RT, timestep(int)) / 2
-        H0 = equations(int).h(t̃, sol.q, params)
-        C.H0 = convert(eltype(C.x), H0)
-        C.has_H0 = true
-    end
     status = try
+        if n > 0
+            RT = typeof(sol.t)
+            t̃ = sol.t - convert(RT, timestep(int)) / 2
+            H0 = equations(int).h(t̃, sol.q, params)
+            C.H0 = convert(eltype(C.x), H0)
+            C.has_H0 = true
+        end
         solve_step!(int, sol, params)
     finally
         C.has_H0 = false
@@ -218,6 +181,8 @@ function (jac!::_DGPoissonJacobian!{DT})(J::AbstractMatrix, x::AbstractVector, p
     Base.require_one_based_indexing(J, x, sol.q)
     length(x) == n || throw(DimensionMismatch(
         "jacobian!: x has length $(length(x)), expected $(n)"))
+    length(sol.q) == n || throw(DimensionMismatch(
+        "jacobian!: sol.q has length $(length(sol.q)), expected $(n)"))
     size(J) == (n, n) || throw(DimensionMismatch(
         "jacobian!: J has size $(size(J)), expected ($(n), $(n))"))
     n == 0 && return J
@@ -247,32 +212,12 @@ function (jac!::_DGPoissonJacobian!{DT})(J::AbstractMatrix, x::AbstractVector, p
 
     _dg_value_and_jacobian!(ws.∇̄, ws.D_mat, z₀, z₁, H_cb, ∇H_cb!, hessH_cb!, dg, H0_val, ws)
 
-    const_P = isconstantbracket(problem(int))
-    col_in = ws.col_in
-    col_out = ws.col_out
-    ej = ws.ej
-    dir_out = ws.dir_out
-    D_mat = ws.D_mat
-    ∇̄ = ws.∇̄
-
-    fill!(ej, zero(DT))
-    for j in 1:n
-        @inbounds for i in 1:n
-            col_in[i] = D_mat[i, j]
-        end
-        eqs.poisson(col_out, t̃, z̄, col_in, params)
-        @inbounds for i in 1:n
-            J[i, j] = h * col_out[i]
-        end
-        if !const_P
-            @inbounds ej[j] = one(DT)
-            eqs.poisson_directional(dir_out, t̃, z̄, ∇̄, ej, params)
-            @inbounds ej[j] = zero(DT)
-            @inbounds for i in 1:n
-                J[i, j] += half_h * dir_out[i]
-            end
-        end
-        @inbounds J[j, j] -= one(DT)
+    fill!(J, zero(DT))
+    _accumulate_bracket_jacobian!(
+        J, eqs.poisson, eqs.poisson_directional, isconstantbracket(problem(int)),
+        t̃, z̄, ws.∇̄, ws.D_mat, h, half_h, params, ws)
+    @inbounds for j in 1:n
+        J[j, j] -= one(DT)
     end
     return J
 end
@@ -282,9 +227,6 @@ function initsolver(
         method::DiscreteGradientMethod,
         caches::CacheDict{<:PoissonODEProblem}, p; options...)
     x = nlsolution(caches)
-    ismissing(x) && throw(ArgumentError(string(
-        nameof(typeof(method)), " does not support problems of type ",
-        nameof(typeof(equation(caches.problem))), ".")))
     prob = caches.problem
     if _has_analytic_dg_poisson_jacobian(method, prob)
         ws = _DGJacobianWorkspace(eltype(x), length(x), discrete_gradient(method))

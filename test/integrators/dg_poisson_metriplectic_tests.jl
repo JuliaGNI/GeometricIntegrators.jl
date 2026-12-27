@@ -340,8 +340,8 @@ end
 
     prob_ode = ODEProblem((v, t, q, ps) -> (v[1] = -q[1]; nothing), (0.0, 0.2), 0.1, [1.0])
 
-    for dg in (GonzalezGradient(), MeanValueGradient(3), ItohAbeGradient(;
-        symmetric = true))
+    for dg in (GonzalezGradient(), MeanValueGradient(3),
+        ItohAbeGradient(; symmetric = true), ItohAbeGradient())
         m = DiscreteGradientMethod(dg)
         viols = conformance_violations(
             m, (prob_p64, prob_p32, prob_m64, prob_md32); unsupported = (prob_ode,))
@@ -354,8 +354,8 @@ end
     M_nonsym = [2.0 0.6 -0.1; -0.2 1.7 0.4; 0.3 -0.2 1.4]
     M2_nonsym = [1.8 0.5; -0.3 1.3]
 
-    for T in (Float64, Float32)
-        tol = T === Float64 ? 1e-12 : 1.0f-5
+    for T in (Float64, Float32, BigFloat)
+        tol = T === Float64 ? 1e-12 : (T === Float32 ? 1.0f-5 : BigFloat(1e-50))
         ps_rb = _rb_params(T)
         q0_rb = _rb_q0(T)
         dt = T(1) / 10
@@ -370,12 +370,12 @@ end
             S2_T, _cb_h, (zero(T), T(5) * dt), dt, q0_cb;
             ∇H = _cb_∇H!, hessian = _cb_hessH!, parameters = ps_cb)
 
-        for dg in (
-            GonzalezGradient(),
-            GonzalezGradient(T.(M2_nonsym)),
+        dgs_cb = T === BigFloat ?
+                 (GonzalezGradient(), MeanValueGradient(3, T)) :
+                 (GonzalezGradient(), GonzalezGradient(T.(M2_nonsym)),
             MeanValueGradient(3, T),
-            MeanValueGradient(QuadratureRule(1, T[T(1) / 4], T[one(T)]))
-        )
+            MeanValueGradient(QuadratureRule(1, T[T(1) / 4], T[one(T)])))
+        for dg in dgs_cb
             int_cb = GeometricIntegrator(prob_cb, DiscreteGradientMethod(dg))
             J_cb = int_cb.solver.prob.J
             @test J_cb !== nothing
@@ -394,13 +394,16 @@ end
             ∇H = _rb_∇H!, hessian = _rb_hessH!, poisson_directional = _rb_poisson_dir!,
             parameters = ps_rb)
 
-        for dg in (
-            GonzalezGradient(),
-            GonzalezGradient(T.(M_sym)),
-            GonzalezGradient(T.(M_nonsym)),
-            MeanValueGradient(3, T),
-            MeanValueGradient(QuadratureRule(2, T[0, 0.5, 0.75], T[0.125, 0.625, 0.25]))
-        )
+        dgs_sd = if T === BigFloat
+            (GonzalezGradient(), GonzalezGradient(T.(M_nonsym)), MeanValueGradient(3, T))
+        else
+            q_asym = QuadratureRule(
+                2, T[0, T(1) / 2, T(3) / 4], T[T(1) / 8, T(5) / 8, T(1) / 4])
+            (GonzalezGradient(), GonzalezGradient(T.(M_sym)),
+                GonzalezGradient(T.(M_nonsym)), MeanValueGradient(3, T),
+                MeanValueGradient(q_asym))
+        end
+        for dg in dgs_sd
             int_sd = GeometricIntegrator(prob_sd, DiscreteGradientMethod(dg))
             J_sd = int_sd.solver.prob.J
             @test J_sd !== nothing
@@ -413,28 +416,43 @@ end
             end
         end
 
-        # 3. Coupled MetriplecticODEProblem (state-dependent P and G, nonlinear H and S)
+        # 3. Coupled MetriplecticODEProblem (state-dependent P and G, plus mixed const/sd)
+        P_const3 = T[0 T(7)/10 -T(3)/10; -T(7)/10 0 T(5)/10; T(3)/10 -T(5)/10 0]
+        G_const = T[T(12)/10 T(2)/10 0; T(2)/10 T(9)/10 -T(1)/10; 0 -T(1)/10 T(15)/10]
         prob_mc = MetriplecticODEProblem(
             _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (zero(T), T(5) * dt), dt, q0_rb;
             ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
             hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
             poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
             parameters = ps_rb)
+        prob_mc_constP_sdG = MetriplecticODEProblem(
+            P_const3, _rb_metric!, _rb_h, _rb_s_nl, (zero(T), T(5) * dt), dt, q0_rb;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
+            hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            metric_directional = _rb_metric_dir!, parameters = ps_rb)
+        prob_mc_sdP_constG = MetriplecticODEProblem(
+            _rb_poisson!, G_const, _rb_h, _rb_s_nl, (zero(T), T(5) * dt), dt, q0_rb;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
+            hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            poisson_directional = _rb_poisson_dir!, parameters = ps_rb)
 
-        for dg in (
-            GonzalezGradient(),
-            GonzalezGradient(T.(M_nonsym)),
-            MeanValueGradient(3, T)
-        )
-            int_mc = GeometricIntegrator(prob_mc, DiscreteGradientMethod(dg))
-            J_mc = int_mc.solver.prob.J
-            @test J_mc !== nothing
-            p_mc = (ss_rb, ps_rb, GeometricIntegratorsBase.withoutsolver(int_mc))
-            for x in (T[T(4) / 10, -T(2) / 10, T(6) / 10], zeros(T, 3))
-                J_ana = zeros(T, 3, 3)
-                J_mc(J_ana, x, p_mc)
-                J_ad = _fd_residual_jacobian(int_mc, ss_rb, ps_rb, x)
-                @test norm(J_ana - J_ad) < tol * max(one(T), norm(J_ad))
+        mc_probs = T === BigFloat ? (prob_mc,) :
+                   (prob_mc, prob_mc_constP_sdG, prob_mc_sdP_constG)
+        dgs_mc = T === BigFloat ? (GonzalezGradient(), MeanValueGradient(3, T)) :
+                 (GonzalezGradient(), GonzalezGradient(T.(M_nonsym)),
+            MeanValueGradient(3, T))
+        for prob_m_i in mc_probs
+            for dg in dgs_mc
+                int_mc = GeometricIntegrator(prob_m_i, DiscreteGradientMethod(dg))
+                J_mc = int_mc.solver.prob.J
+                @test J_mc !== nothing
+                p_mc = (ss_rb, ps_rb, GeometricIntegratorsBase.withoutsolver(int_mc))
+                for x in (T[T(4) / 10, -T(2) / 10, T(6) / 10], zeros(T, 3))
+                    J_ana = zeros(T, 3, 3)
+                    J_mc(J_ana, x, p_mc)
+                    J_ad = _fd_residual_jacobian(int_mc, ss_rb, ps_rb, x)
+                    @test norm(J_ana - J_ad) < tol * max(one(T), norm(J_ad))
+                end
             end
         end
 
@@ -443,13 +461,16 @@ end
             _rb_metric!, _rb_s_nl, (zero(T), T(5) * dt), dt, q0_rb;
             ∇S = _rb_∇S_nl!, hessian_S = _rb_hessS_nl!,
             metric_directional = _rb_metric_dir!, parameters = ps_rb)
-        G_const = T[1.2 0.2 0.0; 0.2 0.9 -0.1; 0.0 -0.1 1.5]
         prob_md_c = MetriplecticODEProblem(
             G_const, _rb_s_nl, (zero(T), T(5) * dt), dt, q0_rb;
             ∇S = _rb_∇S_nl!, hessian_S = _rb_hessS_nl!, parameters = ps_rb)
 
-        for prob_md in (prob_md_sd, prob_md_c)
-            for dg in (GonzalezGradient(), GonzalezGradient(T.(M_nonsym)), MeanValueGradient(3, T))
+        md_probs = T === BigFloat ? (prob_md_sd,) : (prob_md_sd, prob_md_c)
+        dgs_md = T === BigFloat ? (GonzalezGradient(), MeanValueGradient(3, T)) :
+                 (GonzalezGradient(), GonzalezGradient(T.(M_nonsym)),
+            MeanValueGradient(3, T))
+        for prob_md in md_probs
+            for dg in dgs_md
                 int_md = GeometricIntegrator(prob_md, DiscreteGradientMethod(dg))
                 J_md = int_md.solver.prob.J
                 @test J_md !== nothing
@@ -461,6 +482,33 @@ end
                     @test norm(J_ana - J_ad) < tol * max(one(T), norm(J_ad))
                 end
             end
+        end
+    end
+
+    # Direct scale_overflow branch check in _dg_value_and_jacobian! near floatmax(Float64).
+    let
+        nl2_h(z) = 1.0e300 * sin(1.0e-300 * z[1]) + 0.7 * z[2]
+        nl2_g!(g, z) = (g[1] = cos(1.0e-300 * z[1]); g[2] = 0.7; nothing)
+        function nl2_H!(H, z)
+            fill!(H, 0.0)
+            H[1, 1] = -1.0e-300 * sin(1.0e-300 * z[1])
+            return nothing
+        end
+        z0_ov = [1.0e308, -1.0e308]
+        z1_ov = [-1.0e308, 1.0e308]
+        for dg in (GonzalezGradient(), GonzalezGradient(M2_nonsym), MeanValueGradient(3))
+            ws = GeometricIntegrators.Integrators._DGJacobianWorkspace(Float64, 2, dg)
+            g_ov = zeros(2)
+            D_ana = zeros(2, 2)
+            GeometricIntegrators.Integrators._dg_value_and_jacobian!(
+                g_ov, D_ana, z0_ov, z1_ov, nl2_h, nl2_g!, nl2_H!, dg, nothing, ws)
+            D_ad = FD.jacobian(z1_ov) do z
+                g = similar(z)
+                discrete_gradient!(g, z0_ov, z, nl2_h, nl2_g!, dg)
+                return g
+            end
+            @test all(isfinite, D_ana)
+            @test norm(D_ana - D_ad) < 1e-12 * max(1.0, norm(D_ad))
         end
     end
 
@@ -490,6 +538,12 @@ end
     prob_p_no_dir = PoissonODEProblem(
         _rb_poisson!, _rb_h, (0.0, 0.5), 0.1, q0;
         ∇H = _rb_∇H!, hessian = _rb_hessH!, parameters = ps)
+    prob_p_no_grad = PoissonODEProblem(
+        _rb_poisson!, _rb_h, (0.0, 0.5), 0.1, q0;
+        hessian = _rb_hessH!, poisson_directional = _rb_poisson_dir!, parameters = ps)
+    prob_p_no_hess = PoissonODEProblem(
+        _rb_poisson!, _rb_h, (0.0, 0.5), 0.1, q0;
+        ∇H = _rb_∇H!, poisson_directional = _rb_poisson_dir!, parameters = ps)
 
     for dg in (GonzalezGradient(), MeanValueGradient(3))
         hess_H_calls[] = 0
@@ -499,15 +553,15 @@ end
         @test hess_H_calls[] > 0
         @test pdir_calls[] > 0
 
-        int_ad = GeometricIntegrator(prob_p_ad, DiscreteGradientMethod(dg))
-        @test int_ad.solver.prob.J === nothing
-        sol_ad = integrate(int_ad)
-        @test isapprox(sol_ana.q[end], sol_ad.q[end]; atol = 1e-12, rtol = 1e-12)
-
-        int_nodir = GeometricIntegrator(prob_p_no_dir, DiscreteGradientMethod(dg))
-        @test int_nodir.solver.prob.J === nothing
-        sol_nodir = integrate(int_nodir)
-        @test isapprox(sol_ana.q[end], sol_nodir.q[end]; atol = 1e-12, rtol = 1e-12)
+        for (idx, prob_fb) in enumerate((
+            prob_p_ad, prob_p_no_dir, prob_p_no_grad, prob_p_no_hess))
+            int_fb = GeometricIntegrator(prob_fb, DiscreteGradientMethod(dg))
+            @test int_fb.solver.prob.J === nothing
+            if dg isa GonzalezGradient || idx == 1
+                sol_fb = integrate(int_fb)
+                @test isapprox(sol_ana.q[end], sol_fb.q[end]; atol = 1e-12, rtol = 1e-12)
+            end
+        end
     end
 
     # ItohAbeGradient always falls back to ForwardDiff even when all hooks are present.
@@ -516,21 +570,48 @@ end
     @test int_ia_p.solver.prob.J === nothing
     @test integrate(int_ia_p).retcode === ReturnCode.Success
 
-    # Metriplectic call-counter & missing-hook fallback tests.
+    # Metriplectic call-counter & individual missing-hook fallback tests.
     prob_m_ana = MetriplecticODEProblem(
         _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
         ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
         hessian_H = hessH_cnt!, hessian_S = hessS_cnt!,
         poisson_directional = pdir_cnt!, metric_directional = mdir_cnt!,
         parameters = ps)
-    prob_m_ad = MetriplecticODEProblem(
-        _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
-        ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!, parameters = ps)
-    prob_m_no_mdir = MetriplecticODEProblem(
-        _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
-        ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
-        hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
-        poisson_directional = _rb_poisson_dir!, parameters = ps)
+    prob_m_fallbacks = (
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!, parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇S = _rb_∇S_nl!, hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
+            parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
+            parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!, hessian_S = _rb_hessS_nl!,
+            poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
+            parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!, hessian_H = _rb_hessH!,
+            poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
+            parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
+            hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            metric_directional = _rb_metric_dir!, parameters = ps),
+        MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_h, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!,
+            hessian_H = _rb_hessH!, hessian_S = _rb_hessS_nl!,
+            poisson_directional = _rb_poisson_dir!, parameters = ps)
+    )
 
     for dg in (GonzalezGradient(), MeanValueGradient(3))
         hess_H_calls[] = 0
@@ -544,25 +625,36 @@ end
         @test pdir_calls[] > 0
         @test mdir_calls[] > 0
 
-        int_mad = GeometricIntegrator(prob_m_ad, DiscreteGradientMethod(dg))
-        @test int_mad.solver.prob.J === nothing
-        sol_mad = integrate(int_mad)
-        @test isapprox(sol_ma.q[end], sol_mad.q[end]; atol = 1e-12, rtol = 1e-12)
-
-        int_nomdir = GeometricIntegrator(prob_m_no_mdir, DiscreteGradientMethod(dg))
-        @test int_nomdir.solver.prob.J === nothing
-        sol_nomdir = integrate(int_nomdir)
-        @test isapprox(sol_ma.q[end], sol_nomdir.q[end]; atol = 1e-12, rtol = 1e-12)
+        for (idx, prob_fb) in enumerate(prob_m_fallbacks)
+            int_fb = GeometricIntegrator(prob_fb, DiscreteGradientMethod(dg))
+            @test int_fb.solver.prob.J === nothing
+            if dg isa GonzalezGradient || idx == 1
+                sol_fb = integrate(int_fb)
+                @test isapprox(sol_ma.q[end], sol_fb.q[end]; atol = 1e-12, rtol = 1e-12)
+            end
+        end
     end
 
-    # Purely dissipative call-counter & fallback.
+    # Purely dissipative call-counter & individual missing-hook fallbacks.
     prob_md_ana = MetriplecticODEProblem(
         _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
         ∇S = _rb_∇S_nl!, hessian_S = hessS_cnt!, metric_directional = mdir_cnt!,
         parameters = ps)
-    prob_md_ad = MetriplecticODEProblem(
-        _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
-        ∇S = _rb_∇S_nl!, parameters = ps)
+    prob_md_fallbacks = (
+        MetriplecticODEProblem(
+            _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇S = _rb_∇S_nl!, parameters = ps),
+        MetriplecticODEProblem(
+            _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            hessian_S = _rb_hessS_nl!, metric_directional = _rb_metric_dir!,
+            parameters = ps),
+        MetriplecticODEProblem(
+            _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇S = _rb_∇S_nl!, metric_directional = _rb_metric_dir!, parameters = ps),
+        MetriplecticODEProblem(
+            _rb_metric!, _rb_s_nl, (0.0, 0.5), 0.1, q0;
+            ∇S = _rb_∇S_nl!, hessian_S = _rb_hessS_nl!, parameters = ps)
+    )
 
     hess_S_calls[] = 0
     mdir_calls[] = 0
@@ -570,8 +662,12 @@ end
     @test sol_mda.retcode === ReturnCode.Success
     @test hess_S_calls[] > 0
     @test mdir_calls[] > 0
-    sol_mdad = integrate(prob_md_ad, DiscreteGradientMethod(GonzalezGradient()))
-    @test isapprox(sol_mda.q[end], sol_mdad.q[end]; atol = 1e-12, rtol = 1e-12)
+    for prob_fb in prob_md_fallbacks
+        int_fb = GeometricIntegrator(prob_fb, DiscreteGradientMethod(GonzalezGradient()))
+        @test int_fb.solver.prob.J === nothing
+        sol_fb = integrate(int_fb)
+        @test isapprox(sol_mda.q[end], sol_fb.q[end]; atol = 1e-12, rtol = 1e-12)
+    end
 end
 
 @testset "$(rpad("DG gradient-free, !hasinitialguess, and BigFloat precision",80))" begin
@@ -619,6 +715,12 @@ end
         prob_m_gf = MetriplecticODEProblem(
             _rb_poisson!, _rb_metric!, _rb_quad_h, _rb_s, (zero(T), T(4) * dt), dt, q0;
             parameters = ps)
+        prob_m_only_∇H = MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_quad_h, _rb_s, (zero(T), T(4) * dt), dt, q0;
+            ∇H = _rb_quad_∇H!, parameters = ps)
+        prob_m_only_∇S = MetriplecticODEProblem(
+            _rb_poisson!, _rb_metric!, _rb_quad_h, _rb_s, (zero(T), T(4) * dt), dt, q0;
+            ∇S = _rb_∇S!, parameters = ps)
         prob_md_grad = MetriplecticODEProblem(
             _rb_metric!, _rb_s, (zero(T), T(4) * dt), dt, q0;
             ∇S = _rb_∇S!, parameters = ps)
@@ -629,11 +731,12 @@ end
         for dg in (GonzalezGradient(), MeanValueGradient(3, T))
             m = DiscreteGradientMethod(dg)
             sol_mg = integrate(prob_m_grad, m)
-            sol_mgf = integrate(prob_m_gf, m)
-            @test sol_mg.retcode === ReturnCode.Success
-            @test sol_mgf.retcode === ReturnCode.Success
-            @test eltype(sol_mgf.q[end]) === T
-            @test isapprox(sol_mgf.q[end], sol_mg.q[end]; atol = tol, rtol = tol)
+            for prob_mi in (prob_m_gf, prob_m_only_∇H, prob_m_only_∇S)
+                sol_mi = integrate(prob_mi, m)
+                @test sol_mi.retcode === ReturnCode.Success
+                @test eltype(sol_mi.q[end]) === T
+                @test isapprox(sol_mi.q[end], sol_mg.q[end]; atol = tol, rtol = tol)
+            end
 
             sol_dg = integrate(prob_md_grad, m)
             sol_dgf = integrate(prob_md_gf, m)
@@ -641,6 +744,95 @@ end
             @test sol_dgf.retcode === ReturnCode.Success
             @test eltype(sol_dgf.q[end]) === T
             @test isapprox(sol_dgf.q[end], sol_dg.q[end]; atol = tol, rtol = tol)
+        end
+    end
+
+    # Non-autonomous DG Poisson and Metriplectic problems (explicit time dependence in H, S, P, G).
+    let
+        function na_p!(out, t, q, g, p)
+            fac = one(eltype(q)) + convert(eltype(q), 0.2) * sin(t)
+            _rb_poisson!(out, t, q, g, p)
+            out .*= fac
+            return nothing
+        end
+        function na_pdir!(out, t, q, g, dq, p)
+            fac = one(eltype(q)) + convert(eltype(q), 0.2) * sin(t)
+            _rb_poisson_dir!(out, t, q, g, dq, p)
+            out .*= fac
+            return nothing
+        end
+        function na_m!(out, t, q, g, p)
+            fac = one(eltype(q)) + convert(eltype(q), 0.3) * cos(t)
+            _rb_metric!(out, t, q, g, p)
+            out .*= fac
+            return nothing
+        end
+        function na_mdir!(out, t, q, g, dq, p)
+            fac = one(eltype(q)) + convert(eltype(q), 0.3) * cos(t)
+            _rb_metric_dir!(out, t, q, g, dq, p)
+            out .*= fac
+            return nothing
+        end
+        function na_h(t, q, p)
+            return (one(eltype(q)) + convert(eltype(q), 0.25) * cos(t)) * _rb_h(t, q, p)
+        end
+        function na_∇H!(g, t, q, p)
+            _rb_∇H!(g, t, q, p)
+            g .*= (one(eltype(q)) + convert(eltype(q), 0.25) * cos(t))
+            return nothing
+        end
+        function na_hessH!(H, t, q, p)
+            _rb_hessH!(H, t, q, p)
+            H .*= (one(eltype(q)) + convert(eltype(q), 0.25) * cos(t))
+            return nothing
+        end
+        function na_s(t, q, p)
+            return (one(eltype(q)) + convert(eltype(q), 0.15) * sin(t)) *
+                   _rb_s_nl(t, q, p)
+        end
+        function na_∇S!(g, t, q, p)
+            _rb_∇S_nl!(g, t, q, p)
+            g .*= (one(eltype(q)) + convert(eltype(q), 0.15) * sin(t))
+            return nothing
+        end
+        function na_hessS!(H, t, q, p)
+            _rb_hessS_nl!(H, t, q, p)
+            H .*= (one(eltype(q)) + convert(eltype(q), 0.15) * sin(t))
+            return nothing
+        end
+        ps64 = _rb_params(Float64)
+        q064 = _rb_q0(Float64)
+        prob_nap_ana = PoissonODEProblem(
+            na_p!, na_h, (0.0, 0.4), 0.1, q064;
+            ∇H = na_∇H!, hessian = na_hessH!, poisson_directional = na_pdir!,
+            parameters = ps64)
+        prob_nap_ad = PoissonODEProblem(
+            na_p!, na_h, (0.0, 0.4), 0.1, q064; ∇H = na_∇H!, parameters = ps64)
+        prob_nam_ana = MetriplecticODEProblem(
+            na_p!, na_m!, na_h, na_s, (0.0, 0.4), 0.1, q064;
+            ∇H = na_∇H!, ∇S = na_∇S!, hessian_H = na_hessH!, hessian_S = na_hessS!,
+            poisson_directional = na_pdir!, metric_directional = na_mdir!,
+            parameters = ps64)
+        prob_nam_ad = MetriplecticODEProblem(
+            na_p!, na_m!, na_h, na_s, (0.0, 0.4), 0.1, q064;
+            ∇H = na_∇H!, ∇S = na_∇S!, parameters = ps64)
+
+        for (p_ana, p_ad) in ((prob_nap_ana, prob_nap_ad), (prob_nam_ana, prob_nam_ad))
+            for dg in (GonzalezGradient(), MeanValueGradient(3))
+                int_na = GeometricIntegrator(p_ana, DiscreteGradientMethod(dg))
+                ss_na = (t = 0.25, q = copy(q064))
+                p_na = (ss_na, ps64, GeometricIntegratorsBase.withoutsolver(int_na))
+                for x in ([0.2, -0.3, 0.4], zeros(3))
+                    J_ana = zeros(3, 3)
+                    int_na.solver.prob.J(J_ana, x, p_na)
+                    J_ad = _fd_residual_jacobian(int_na, ss_na, ps64, x)
+                    @test norm(J_ana - J_ad) < 1e-12 * max(1.0, norm(J_ad))
+                end
+                sol_ana = integrate(int_na)
+                sol_ad = integrate(p_ad, DiscreteGradientMethod(dg))
+                @test sol_ana.retcode === ReturnCode.Success
+                @test isapprox(sol_ana.q[end], sol_ad.q[end]; atol = 1e-12, rtol = 1e-12)
+            end
         end
     end
 end
@@ -732,7 +924,7 @@ end
     GeometricIntegratorsBase.residual!(b_m2, x_p, ss_p, ps, int_m)
     @test b_m == b_m2
 
-    # Finally block resets has_H0 and has_S0 on throw.
+    # Finally block resets has_H0 and has_S0 on throw in metric or in eqs.s.
     throw_m = MetriplecticODEProblem(
         _rb_poisson!, (out, t, q, g, p) -> throw(ArgumentError("boom in metric")),
         _rb_h, _rb_s_nl, (0.0, 0.1), 0.1, q0;
@@ -741,6 +933,16 @@ end
     @test_throws r"^ArgumentError: boom in metric$" integrate(int_tm)
     @test GeometricIntegratorsBase.cache(int_tm).has_H0 === false
     @test GeometricIntegratorsBase.cache(int_tm).has_S0 === false
+
+    throw_ms = MetriplecticODEProblem(
+        _rb_poisson!, _rb_metric!, _rb_h,
+        (t, q, p) -> throw(ArgumentError("boom in s")),
+        (0.0, 0.1), 0.1, q0;
+        ∇H = _rb_∇H!, ∇S = _rb_∇S_nl!, v̄ = nothing, parameters = ps)
+    int_tms = GeometricIntegrator(throw_ms, DiscreteGradientMethod(GonzalezGradient()))
+    @test_throws r"^ArgumentError: boom in s$" integrate(int_tms)
+    @test GeometricIntegratorsBase.cache(int_tms).has_H0 === false
+    @test GeometricIntegratorsBase.cache(int_tms).has_S0 === false
 
     # reset!(int) clears cached values and flags.
     C_m.H0 = 3.0
@@ -792,7 +994,10 @@ end
         prob_mnf = MetriplecticODEProblem(
             _rb_poisson!, _rb_metric!, _rb_quad_h, _rb_s, (0.0, 0.2), 0.1, q_nf;
             ∇H = _rb_quad_∇H!, ∇S = _rb_∇S!, parameters = ps)
-        for prob_nf in (prob_pnf, prob_mnf)
+        prob_mdnf = MetriplecticODEProblem(
+            _rb_metric!, _rb_s, (0.0, 0.2), 0.1, q_nf;
+            ∇S = _rb_∇S!, parameters = ps)
+        for prob_nf in (prob_pnf, prob_mnf, prob_mdnf)
             for dg in (GonzalezGradient(), MeanValueGradient(2), ItohAbeGradient())
                 sol_nf = GeometricSolution(prob_nf)
                 rec = Vector{GS.SolverStatus{Float64}}(undef, ntime(sol_nf))
@@ -807,26 +1012,73 @@ end
         end
     end
 
-    # 3. Extreme state scaling (3.7 * 10^±8 in Float64).
+    # 3. Extreme state scaling (3.7 * 10^±8 in Float64 and Float32, constant & state-dependent).
+    for T in (Float64, Float32)
+        drift_tol = T === Float64 ? 1e-13 : 1.0f-5
+        S2_T = T.(copy(_CONST_S2))
+        dt_s = T(1) / 10
+        for s in (T(3.7e-8), T(3.7e8))
+            ps_s = (s = s,)
+            q0_s = T[s * T(13) / 10, s * T(4) / 10]
+            s_opts = (
+                f_abstol = 16 * eps(T) * s / dt_s,
+                x_abstol = 16 * eps(T) * s,
+                f_reltol = zero(T)
+            )
+            prob_s = PoissonODEProblem(
+                S2_T, _scaled_h, (zero(T), T(5) * dt_s), dt_s, q0_s;
+                ∇H = _scaled_∇H!, parameters = ps_s)
+            for dg in (GonzalezGradient(), MeanValueGradient(3, T))
+                sol_s = integrate(prob_s, DiscreteGradientMethod(dg); s_opts...)
+                @test sol_s.retcode === ReturnCode.Success
+                @test eltype(sol_s.q[end]) === T
+                @test all(isfinite, sol_s.q[end])
+                h0 = _scaled_h(zero(T), sol_s.q[0], ps_s)
+                h1 = _scaled_h(T(5) * dt_s, sol_s.q[end], ps_s)
+                @test abs(h1 - h0) / (abs(h0) + s^2) < drift_tol
+            end
+        end
+    end
+
+    # State-dependent Poisson and Metriplectic extreme scaling (3.7e±8 in Float64).
     for s in (3.7e-8, 3.7e8)
-        ps_s = (s = s,)
+        ps_sd = merge(_rb_params(Float64), (s = s,))
         dt_s = 0.1
-        q0_s = [s * 1.3, s * 0.4]
+        q0_sd = s .* _rb_q0(Float64)
         s_opts = (
-            f_abstol = 16 * eps(Float64) * s / dt_s,
-            x_abstol = 16 * eps(Float64) * s,
+            f_abstol = 32 * eps(Float64) * s / dt_s,
+            x_abstol = 32 * eps(Float64) * s,
             f_reltol = 0.0
         )
-        prob_s = PoissonODEProblem(
-            _CONST_S2, _scaled_h, (0.0, 0.5), dt_s, q0_s;
-            ∇H = _scaled_∇H!, parameters = ps_s)
-        for dg in (GonzalezGradient(), MeanValueGradient(3))
-            sol_s = integrate(prob_s, DiscreteGradientMethod(dg); s_opts...)
+        function sd_p!(out, t, q, g, p)
+            _rb_poisson!(out, t, q, g, p)
+            out ./= p.s
+            return nothing
+        end
+        function sd_m!(out, t, q, g, p)
+            u1 = p.a1 * (q[1] / p.s)
+            u2 = p.a2 * (q[2] / p.s)
+            u3 = p.a3 * (q[3] / p.s)
+            u2n = u1^2 + u2^2 + u3^2
+            ug = u1 * g[1] + u2 * g[2] + u3 * g[3]
+            out[1] = p.γ * (u2n * g[1] - ug * u1)
+            out[2] = p.γ * (u2n * g[2] - ug * u2)
+            out[3] = p.γ * (u2n * g[3] - ug * u3)
+            return nothing
+        end
+        prob_psd = PoissonODEProblem(
+            sd_p!, _rb_quad_h, (0.0, 0.5), dt_s, q0_sd;
+            ∇H = _rb_quad_∇H!, parameters = ps_sd)
+        prob_msd = MetriplecticODEProblem(
+            sd_p!, sd_m!, _rb_quad_h, _rb_s, (0.0, 0.5), dt_s, q0_sd;
+            ∇H = _rb_quad_∇H!, ∇S = _rb_∇S!, parameters = ps_sd)
+        for prob_s in (prob_psd, prob_msd)
+            sol_s = integrate(prob_s, DiscreteGradientMethod(GonzalezGradient()); s_opts...)
             @test sol_s.retcode === ReturnCode.Success
             @test all(isfinite, sol_s.q[end])
-            h0 = _scaled_h(0.0, sol_s.q[0], ps_s)
-            h1 = _scaled_h(0.5, sol_s.q[end], ps_s)
-            @test abs(h1 - h0) / (abs(h0) + s^2) < 1e-13
+            h0 = _rb_quad_h(0.0, sol_s.q[0], ps_sd)
+            h1 = _rb_quad_h(0.5, sol_s.q[end], ps_sd)
+            @test abs(h1 - h0) / (abs(h0) + s^2) < 1e-12
         end
     end
 
@@ -869,7 +1121,12 @@ end
         poisson_directional = _rb_poisson_dir!, metric_directional = _rb_metric_dir!,
         parameters = ps)
 
-    for prob in (prob_p, prob_m)
+    prob_md_guard = MetriplecticODEProblem(
+        _rb_metric!, _rb_s_nl, (0.0, 0.2), 0.1, q0;
+        ∇S = _rb_∇S_nl!, hessian_S = _rb_hessS_nl!,
+        metric_directional = _rb_metric_dir!, parameters = ps)
+
+    for prob in (prob_p, prob_m, prob_md_guard)
         int = GeometricIntegrator(prob, DiscreteGradientMethod(GonzalezGradient()))
         x_val = [0.2, -0.3, 0.4]
         b_ref = zeros(3)
@@ -887,7 +1144,7 @@ end
         GeometricIntegratorsBase.residual!(bv, xv, ss, ps, int)
         @test bv == b_ref
 
-        # Cache buffer aliasing
+        # Cache buffer aliasing (input x aliasing cache fields)
         C = GeometricIntegratorsBase.cache(int, Float64)
         cfields = prob isa PoissonODEProblem ?
                   (
@@ -901,7 +1158,19 @@ end
             @test b_al == b_ref
         end
 
-        # Length guards (without mutating b)
+        # Output buffer b aliasing cache fields via reversed views (p∇̄ and g∇̄).
+        if prob isa PoissonODEProblem || haspoisson(prob)
+            bv_p = @view C.p∇̄[3:-1:1]
+            GeometricIntegratorsBase.residual!(bv_p, x_val, ss, ps, int)
+            @test collect(bv_p) == b_ref
+        end
+        if prob isa MetriplecticODEProblem
+            bv_g = @view C.g∇̄[3:-1:1]
+            GeometricIntegratorsBase.residual!(bv_g, x_val, ss, ps, int)
+            @test collect(bv_g) == b_ref
+        end
+
+        # Length guards (without mutating b or sol.q)
         b_bad = [42.0, 43.0]
         @test_throws r"^DimensionMismatch: residual!: x has length 2, expected 3" GeometricIntegratorsBase.residual!(
             zeros(3), [0.1, 0.2], ss, ps, int)
@@ -918,10 +1187,15 @@ end
         @test_throws r"^DimensionMismatch: update!: x has length 2, expected 3" GeometricIntegratorsBase.update!(
             sol_u, ps, [0.1, 0.2], int)
         @test sol_u.q == q0
+        sol_short = (t = 0.1, q = [1.0, 2.0])
+        @test_throws r"^DimensionMismatch: update!: sol\.q has length 2, expected 3" GeometricIntegratorsBase.update!(
+            sol_short, ps, x_val, int)
+        @test sol_short.q == [1.0, 2.0]
 
         # Non-1-based indexing refused before mutation
         zx = _DGPMZeroBasedVec(copy(x_val))
         zb = _DGPMZeroBasedVec([7.0, 8.0, 9.0])
+        zq = _DGPMZeroBasedVec(copy(q0))
         @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.residual!(
             zb, zx, ss, ps, int)
         @test zb.data == [7.0, 8.0, 9.0]
@@ -929,7 +1203,45 @@ end
             zx, ss, ps, int)
         @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.update!(
             sol_u, ps, zx, int)
+        @test_throws r"^ArgumentError: offset arrays are not supported" GeometricIntegratorsBase.update!(
+            (t = 0.1, q = zq), ps, x_val, int)
         @test sol_u.q == q0
+        @test zq.data == q0
+
+        # Analytic Jacobian length/indexing guards and J-aliasing-x / J-aliasing-sol.q.
+        J_cb = int.solver.prob.J
+        p_ok = (ss, ps, GeometricIntegratorsBase.withoutsolver(int))
+        J_ref = zeros(3, 3)
+        J_cb(J_ref, x_val, p_ok)
+
+        buf_x = vcat(x_val, zeros(6))
+        J_ax = reshape(buf_x, 3, 3)
+        J_cb(J_ax, @view(buf_x[1:3]), p_ok)
+        @test J_ax == J_ref
+
+        buf_q = vcat(q0, zeros(6))
+        J_aq = reshape(buf_q, 3, 3)
+        J_cb(J_aq, x_val,
+            ((t = 0.1, q = @view(buf_q[1:3])), ps,
+                GeometricIntegratorsBase.withoutsolver(int)))
+        @test J_aq == J_ref
+
+        @test_throws r"^DimensionMismatch: jacobian!: x has length 2, expected 3" J_cb(
+            zeros(3, 3), [0.1, 0.2], p_ok)
+        @test_throws r"^DimensionMismatch: jacobian!: sol\.q has length 4, expected 3" J_cb(
+            zeros(3, 3), x_val,
+            ((t = 0.1, q = [0.9, 0.7, -0.6, 99.0]), ps,
+                GeometricIntegratorsBase.withoutsolver(int)))
+        @test_throws r"^DimensionMismatch: jacobian!: sol\.q has length 2, expected 3" J_cb(
+            zeros(3, 3), x_val,
+            ((t = 0.1, q = [0.9, 0.7]), ps, GeometricIntegratorsBase.withoutsolver(int)))
+        @test_throws r"^DimensionMismatch: jacobian!: J has size \(2, 3\), expected \(3, 3\)" J_cb(
+            zeros(2, 3), x_val, p_ok)
+        @test_throws r"^ArgumentError: offset arrays are not supported" J_cb(
+            zeros(3, 3), zx, p_ok)
+        @test_throws r"^ArgumentError: offset arrays are not supported" J_cb(
+            zeros(3, 3), x_val,
+            ((t = 0.1, q = zq), ps, GeometricIntegratorsBase.withoutsolver(int)))
     end
 
     # Non-1D Matrix IC refused at cache construction

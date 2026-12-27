@@ -79,22 +79,6 @@ end
     DiscreteGradientMetriplecticCache{ST, DiscreteGradientCache{ST}}
 end
 
-function solversize(::DGMethod, problem::MetriplecticODEProblem)
-    length(vec(initial_conditions(problem).q))
-end
-
-function initial_guess!(sol, history, params,
-        int::GeometricIntegrator{<:DGMethod, <:MetriplecticODEProblem})
-    C = cache(int)
-    isempty(C.x) && return nothing
-    RT = typeof(sol.t)
-    t̃ = sol.t - convert(RT, timestep(int)) / 2
-    ig = (t = t̃, q = C.z̄, q̇ = C.g∇̄)
-    solutionstep!(ig, history, problem(int), iguess(int))
-    nlsolution(int) .= ig.q̇
-    return nothing
-end
-
 function components!(x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:MetriplecticODEProblem}) where {ST}
     C = cache(int, ST)
@@ -128,25 +112,15 @@ function components!(x::AbstractVector{ST}, sol, params,
     C_primal = cache(int)
 
     if haspoisson(problem(int))
-        H_cb = _DGScalar(eqs.h, t̃, params)
         H0_val = C_primal.has_H0 ? convert(ST, C_primal.H0) : nothing
-        if eqs.∇H !== nothing
-            ∇H_cb! = _DGGrad!(eqs.∇H, t̃, params)
-            discrete_gradient!(∇̄, z₀, z₁, H_cb, ∇H_cb!, dg; H0 = H0_val, cache = C.dg_cache)
-        else
-            discrete_gradient!(∇̄, z₀, z₁, H_cb, dg; H0 = H0_val, cache = C.dg_cache)
-        end
+        _eval_discrete_gradient!(
+            ∇̄, z₀, z₁, eqs.h, eqs.∇H, t̃, params, dg, H0_val, C.dg_cache)
         eqs.poisson(p∇̄, t̃, z̄, ∇̄, params)
     end
 
-    S_cb = _DGScalar(eqs.s, t̃, params)
     S0_val = C_primal.has_S0 ? convert(ST, C_primal.S0) : nothing
-    if eqs.∇S !== nothing
-        ∇S_cb! = _DGGrad!(eqs.∇S, t̃, params)
-        discrete_gradient!(∇̄, z₀, z₁, S_cb, ∇S_cb!, dg; H0 = S0_val, cache = C.dg_cache)
-    else
-        discrete_gradient!(∇̄, z₀, z₁, S_cb, dg; H0 = S0_val, cache = C.dg_cache)
-    end
+    _eval_discrete_gradient!(
+        ∇̄, z₀, z₁, eqs.s, eqs.∇S, t̃, params, dg, S0_val, C.dg_cache)
     eqs.metric(g∇̄, t̃, z̄, ∇̄, params)
     return nothing
 end
@@ -179,39 +153,27 @@ function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
     return residual!(b, x_in, int)
 end
 
-function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
-        int::GeometricIntegrator{<:DGMethod, <:MetriplecticODEProblem}) where {DT}
-    Base.require_one_based_indexing(sol.q, x)
-    n = length(cache(int).x)
-    length(sol.q) == n || throw(DimensionMismatch(
-        "update!: sol.q has length $(length(sol.q)), expected $(n)"))
-    length(x) == n || throw(DimensionMismatch(
-        "update!: x has length $(length(x)), expected $(n)"))
-    h = convert(DT, timestep(int))
-    @inbounds for k in 1:n
-        sol.q[k] += h * x[k]
-    end
-    return nothing
-end
-
 function integrate_step!(sol, history, params,
         int::GeometricIntegrator{<:DiscreteGradientMethod, <:MetriplecticODEProblem})
     C = cache(int)
     n = length(C.x)
-    if n > 0
-        RT = typeof(sol.t)
-        t̃ = sol.t - convert(RT, timestep(int)) / 2
-        eqs = equations(int)
-        if haspoisson(problem(int))
-            H0 = eqs.h(t̃, sol.q, params)
-            C.H0 = convert(eltype(C.x), H0)
-            C.has_H0 = true
-        end
-        S0 = eqs.s(t̃, sol.q, params)
-        C.S0 = convert(eltype(C.x), S0)
-        C.has_S0 = true
-    end
     status = try
+        if n > 0
+            RT = typeof(sol.t)
+            t̃ = sol.t - convert(RT, timestep(int)) / 2
+            eqs = equations(int)
+            if haspoisson(problem(int))
+                H0 = convert(eltype(C.x), eqs.h(t̃, sol.q, params))
+                S0 = convert(eltype(C.x), eqs.s(t̃, sol.q, params))
+                C.H0 = H0
+                C.S0 = S0
+                C.has_H0 = true
+                C.has_S0 = true
+            else
+                C.S0 = convert(eltype(C.x), eqs.s(t̃, sol.q, params))
+                C.has_S0 = true
+            end
+        end
         solve_step!(int, sol, params)
     finally
         C.has_H0 = false
@@ -251,6 +213,8 @@ function (jac!::_DGMetriplecticJacobian!{DT})(
     Base.require_one_based_indexing(J, x, sol.q)
     length(x) == n || throw(DimensionMismatch(
         "jacobian!: x has length $(length(x)), expected $(n)"))
+    length(sol.q) == n || throw(DimensionMismatch(
+        "jacobian!: sol.q has length $(length(sol.q)), expected $(n)"))
     size(J) == (n, n) || throw(DimensionMismatch(
         "jacobian!: J has size $(size(J)), expected ($(n), $(n))"))
     n == 0 && return J
@@ -273,15 +237,10 @@ function (jac!::_DGMetriplecticJacobian!{DT})(
     eqs = equations(int)
     dg = discrete_gradient(method(int))
     C_primal = cache(int)
-    col_in = ws.col_in
-    col_out = ws.col_out
-    ej = ws.ej
-    dir_out = ws.dir_out
     D_mat = ws.D_mat
     ∇̄ = ws.∇̄
 
     fill!(J, zero(DT))
-    fill!(ej, zero(DT))
 
     # Metric contribution: +G(t̃, z̄) * (h D_{∇̄S}) + (h/2) D_G(t̃, z̄)[∇̄S, ⋅].
     S_cb = _DGScalar(eqs.s, t̃, params)
@@ -289,25 +248,9 @@ function (jac!::_DGMetriplecticJacobian!{DT})(
     hessS_cb! = _DGHess!(eqs.hessian_S, t̃, params)
     S0_val = C_primal.has_S0 ? convert(DT, C_primal.S0) : nothing
     _dg_value_and_jacobian!(∇̄, D_mat, z₀, z₁, S_cb, ∇S_cb!, hessS_cb!, dg, S0_val, ws)
-
-    const_G = isconstantmetric(problem(int))
-    for j in 1:n
-        @inbounds for i in 1:n
-            col_in[i] = D_mat[i, j]
-        end
-        eqs.metric(col_out, t̃, z̄, col_in, params)
-        @inbounds for i in 1:n
-            J[i, j] += h * col_out[i]
-        end
-        if !const_G
-            @inbounds ej[j] = one(DT)
-            eqs.metric_directional(dir_out, t̃, z̄, ∇̄, ej, params)
-            @inbounds ej[j] = zero(DT)
-            @inbounds for i in 1:n
-                J[i, j] += half_h * dir_out[i]
-            end
-        end
-    end
+    _accumulate_bracket_jacobian!(
+        J, eqs.metric, eqs.metric_directional, isconstantmetric(problem(int)),
+        t̃, z̄, ∇̄, D_mat, h, half_h, params, ws)
 
     # Poisson contribution (when present): +P(t̃, z̄) * (h D_{∇̄H}) + (h/2) D_P(t̃, z̄)[∇̄H, ⋅].
     if haspoisson(problem(int))
@@ -316,25 +259,9 @@ function (jac!::_DGMetriplecticJacobian!{DT})(
         hessH_cb! = _DGHess!(eqs.hessian_H, t̃, params)
         H0_val = C_primal.has_H0 ? convert(DT, C_primal.H0) : nothing
         _dg_value_and_jacobian!(∇̄, D_mat, z₀, z₁, H_cb, ∇H_cb!, hessH_cb!, dg, H0_val, ws)
-
-        const_P = isconstantbracket(problem(int))
-        for j in 1:n
-            @inbounds for i in 1:n
-                col_in[i] = D_mat[i, j]
-            end
-            eqs.poisson(col_out, t̃, z̄, col_in, params)
-            @inbounds for i in 1:n
-                J[i, j] += h * col_out[i]
-            end
-            if !const_P
-                @inbounds ej[j] = one(DT)
-                eqs.poisson_directional(dir_out, t̃, z̄, ∇̄, ej, params)
-                @inbounds ej[j] = zero(DT)
-                @inbounds for i in 1:n
-                    J[i, j] += half_h * dir_out[i]
-                end
-            end
-        end
+        _accumulate_bracket_jacobian!(
+            J, eqs.poisson, eqs.poisson_directional, isconstantbracket(problem(int)),
+            t̃, z̄, ∇̄, D_mat, h, half_h, params, ws)
     end
 
     @inbounds for j in 1:n
@@ -348,9 +275,6 @@ function initsolver(
         method::DiscreteGradientMethod,
         caches::CacheDict{<:MetriplecticODEProblem}, p; options...)
     x = nlsolution(caches)
-    ismissing(x) && throw(ArgumentError(string(
-        nameof(typeof(method)), " does not support problems of type ",
-        nameof(typeof(equation(caches.problem))), ".")))
     prob = caches.problem
     if _has_analytic_dg_metriplectic_jacobian(method, prob)
         ws = _DGJacobianWorkspace(eltype(x), length(x), discrete_gradient(method))

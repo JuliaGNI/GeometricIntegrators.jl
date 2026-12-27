@@ -86,7 +86,39 @@ function solversize(::DGMethod, problem::HODEProblem)
     length(vec(initial_conditions(problem).q)) + length(vec(initial_conditions(problem).p))
 end
 
-const DGProblem = Union{HODEProblem, PoissonODEProblem, MetriplecticODEProblem}
+const DGVectorProblem = Union{PoissonODEProblem, MetriplecticODEProblem}
+const DGProblem = Union{HODEProblem, DGVectorProblem}
+
+function solversize(::DGMethod, problem::DGVectorProblem)
+    length(vec(initial_conditions(problem).q))
+end
+
+function initial_guess!(sol, history, params,
+        int::GeometricIntegrator{<:DGMethod, <:DGVectorProblem})
+    C = cache(int)
+    isempty(C.x) && return nothing
+    RT = typeof(sol.t)
+    t̃ = sol.t - convert(RT, timestep(int)) / 2
+    ig = (t = t̃, q = C.z̄, q̇ = C.∇̄)
+    solutionstep!(ig, history, problem(int), iguess(int))
+    nlsolution(int) .= ig.q̇
+    return nothing
+end
+
+function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
+        int::GeometricIntegrator{<:DGMethod, <:DGVectorProblem}) where {DT}
+    Base.require_one_based_indexing(sol.q, x)
+    n = length(cache(int).x)
+    length(sol.q) == n || throw(DimensionMismatch(
+        "update!: sol.q has length $(length(sol.q)), expected $(n)"))
+    length(x) == n || throw(DimensionMismatch(
+        "update!: x has length $(length(x)), expected $(n)"))
+    h = convert(DT, timestep(int))
+    @inbounds for k in 1:n
+        sol.q[k] += h * x[k]
+    end
+    return nothing
+end
 
 function default_options(method::DiscreteGradientMethod, problem::DGProblem)
     T = datatype(problem)
@@ -311,6 +343,18 @@ function (fg::_DGGrad!)(g::AbstractVector, z::AbstractVector)
     return g
 end
 
+function _eval_discrete_gradient!(
+        ∇̄, z₀, z₁, Φ, ∇Φ, t̃, params, dg, Φ0_val, dg_cache)
+    Φ_cb = _DGScalar(Φ, t̃, params)
+    if ∇Φ !== nothing
+        ∇Φ_cb! = _DGGrad!(∇Φ, t̃, params)
+        discrete_gradient!(∇̄, z₀, z₁, Φ_cb, ∇Φ_cb!, dg; H0 = Φ0_val, cache = dg_cache)
+    else
+        discrete_gradient!(∇̄, z₀, z₁, Φ_cb, dg; H0 = Φ0_val, cache = dg_cache)
+    end
+    return nothing
+end
+
 struct _DGJacobianWorkspace{DT}
     z₀::Vector{DT}
     z₁::Vector{DT}
@@ -336,6 +380,36 @@ struct _DGJacobianWorkspace{DT}
             zeros(DT, n), zeros(DT, n), zeros(DT, n),
             zeros(DT, n, n), zeros(DT, n, n), dg_cache)
     end
+end
+
+function _accumulate_bracket_jacobian!(
+        J::AbstractMatrix, bracket!, dir!, const_bracket::Bool,
+        t̃, z̄::Vector{DT}, ∇̄::Vector{DT}, D_mat::Matrix{DT},
+        h::DT, half_h::DT, params, ws::_DGJacobianWorkspace{DT}) where {DT}
+    n = length(z̄)
+    col_in = ws.col_in
+    col_out = ws.col_out
+    ej = ws.ej
+    dir_out = ws.dir_out
+    fill!(ej, zero(DT))
+    for j in 1:n
+        @inbounds for i in 1:n
+            col_in[i] = D_mat[i, j]
+        end
+        bracket!(col_out, t̃, z̄, col_in, params)
+        @inbounds for i in 1:n
+            J[i, j] += h * col_out[i]
+        end
+        if !const_bracket
+            @inbounds ej[j] = one(DT)
+            dir!(dir_out, t̃, z̄, ∇̄, ej, params)
+            @inbounds ej[j] = zero(DT)
+            @inbounds for i in 1:n
+                J[i, j] += half_h * dir_out[i]
+            end
+        end
+    end
+    return nothing
 end
 
 # Compute both the discrete gradient `∇̄ = ∇̄Φ(z₀, z₁)` and its exact derivative

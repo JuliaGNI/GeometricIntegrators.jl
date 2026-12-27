@@ -142,6 +142,12 @@ end
 function components!(x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:AverageVectorField, <:AVFProblemODE}) where {ST}
     C = cache(int, ST)
+    n = length(C.x)
+    Base.require_one_based_indexing(x, sol.q)
+    length(x) == n || throw(DimensionMismatch(
+        "components!: x has length $(length(x)), expected $(n)"))
+    length(sol.q) == n || throw(DimensionMismatch(
+        "components!: sol.q has length $(length(sol.q)), expected $(n)"))
     q = C.q
     v = C.v
     v̄ = C.v̄
@@ -159,11 +165,11 @@ function components!(x::AbstractVector{ST}, sol, params,
         tᵢ = sol.t - (one(RT) - ξ_t) * h_t
         ξh = convert(ST, cs[i]) * h
         bᵢ = convert(ST, bs[i])
-        for k in eachindex(q)
+        @inbounds for k in 1:n
             q[k] = sol.q[k] + ξh * x[k]
         end
         equations(int).v(v, tᵢ, q, params)
-        for k in eachindex(v̄)
+        @inbounds for k in 1:n
             v̄[k] += bᵢ * v[k]
         end
     end
@@ -171,8 +177,19 @@ end
 
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
         int::GeometricIntegrator{<:AverageVectorField, <:AVFProblemODE}) where {ST}
-    v̄ = cache(int, ST).v̄
-    b .= v̄ .- x
+    C = cache(int, ST)
+    n = length(C.x)
+    Base.require_one_based_indexing(b, x)
+    length(x) == n || throw(DimensionMismatch(
+        "residual!: x has length $(length(x)), expected $(n)"))
+    length(b) == n || throw(DimensionMismatch(
+        "residual!: b has length $(length(b)), expected $(n)"))
+    v̄_u = Base.unalias(b, C.v̄)
+    x_u = Base.unalias(b, x)
+    @inbounds for k in 1:n
+        b[k] = v̄_u[k] - x_u[k]
+    end
+    return b
 end
 
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST}, sol, params,
@@ -242,8 +259,17 @@ end
 
 function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
         int::GeometricIntegrator{<:AVFMethod, <:AVFProblemODE}) where {DT}
+    Base.require_one_based_indexing(sol.q, x)
+    n = length(cache(int).x)
+    length(sol.q) == n || throw(DimensionMismatch(
+        "update!: sol.q has length $(length(sol.q)), expected $(n)"))
+    length(x) == n || throw(DimensionMismatch(
+        "update!: x has length $(length(x)), expected $(n)"))
     h = convert(DT, timestep(int))
-    sol.q .+= h .* x
+    @inbounds for k in 1:n
+        sol.q[k] += h * x[k]
+    end
+    return nothing
 end
 
 function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
@@ -260,25 +286,36 @@ end
 # `functions(problem).jacobian !== nothing`.
 
 struct _AVFPoissonJacobian!{DT}
+    q0::Vector{DT}
+    x_buf::Vector{DT}
     q::Vector{DT}
     J_stage::Matrix{DT}
 
     function _AVFPoissonJacobian!(::Type{DT}, n::Int) where {DT}
-        new{DT}(zeros(DT, n), zeros(DT, n, n))
+        new{DT}(zeros(DT, n), zeros(DT, n), zeros(DT, n), zeros(DT, n, n))
     end
 end
 
 function (jac!::_AVFPoissonJacobian!{DT})(J::AbstractMatrix, x::AbstractVector, p) where {DT}
     sol, params, int = p
+    q0 = jac!.q0
+    x_buf = jac!.x_buf
     q = jac!.q
     J_stage = jac!.J_stage
     n = length(q)
     Base.require_one_based_indexing(J, x, sol.q)
     length(x) == n || throw(DimensionMismatch(
         "jacobian!: x has length $(length(x)), expected $(n)"))
+    length(sol.q) == n || throw(DimensionMismatch(
+        "jacobian!: sol.q has length $(length(sol.q)), expected $(n)"))
     size(J) == (n, n) || throw(DimensionMismatch(
         "jacobian!: J has size $(size(J)), expected ($(n), $(n))"))
     n == 0 && return J
+
+    @inbounds for k in 1:n
+        q0[k] = convert(DT, sol.q[k])
+        x_buf[k] = convert(DT, x[k])
+    end
 
     quad = quadrature(method(int))
     cs = QuadratureRules.nodes(quad)
@@ -296,7 +333,7 @@ function (jac!::_AVFPoissonJacobian!{DT})(J::AbstractMatrix, x::AbstractVector, 
         bᵢ = convert(DT, bs[i])
         ξh = cᵢ * h
         @inbounds for k in 1:n
-            q[k] = convert(DT, sol.q[k]) + ξh * convert(DT, x[k])
+            q[k] = q0[k] + ξh * x_buf[k]
         end
         eqs.jacobian(J_stage, tᵢ, q, params)
         w = bᵢ * ξh
@@ -315,9 +352,6 @@ function initsolver(
         method::AverageVectorField,
         caches::CacheDict{<:PoissonODEProblem}, p; options...)
     x = nlsolution(caches)
-    ismissing(x) && throw(ArgumentError(string(
-        nameof(typeof(method)), " does not support problems of type ",
-        nameof(typeof(equation(caches.problem))), ".")))
     prob = caches.problem
     if functions(prob).jacobian !== nothing
         nlprob = GeometricSolvers.NonlinearProblem(
