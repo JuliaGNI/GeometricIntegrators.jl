@@ -90,12 +90,12 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
     end
 
     @inbounds for i in 1:n
-        z̄[i] = _dg_midpoint(z₀_u[i], z₁_u[i])
+        z̄[i] = _dg_midpoint(convert(ST, z₀_u[i]), convert(ST, z₁_u[i]))
     end
 
     scale = zero(PT)
     @inbounds for i in 1:n
-        a = abs(_dg_primal_value(z₁_u[i] - z₀_u[i]))
+        a = abs(_dg_primal_value(convert(ST, z₁_u[i]) - convert(ST, z₀_u[i])))
         if a > scale
             scale = a
         end
@@ -110,18 +110,18 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
     if scale_overflow
         half_scale = zero(PT)
         @inbounds for i in 1:n
-            a = abs(_dg_primal_value(z₁_u[i] / 2 - z₀_u[i] / 2))
+            a = abs(_dg_primal_value(convert(ST, z₁_u[i]) / 2 - convert(ST, z₀_u[i]) / 2))
             if a > half_scale
                 half_scale = a
             end
         end
         @inbounds for i in 1:n
-            Δs[i] = (z₁_u[i] / 2 - z₀_u[i] / 2) / half_scale
+            Δs[i] = (convert(ST, z₁_u[i]) / 2 - convert(ST, z₀_u[i]) / 2) / half_scale
         end
     else
         half_scale = zero(PT)
         @inbounds for i in 1:n
-            Δs[i] = (z₁_u[i] - z₀_u[i]) / scale
+            Δs[i] = (convert(ST, z₁_u[i]) - convert(ST, z₀_u[i])) / scale
         end
     end
 
@@ -141,8 +141,20 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
 
     g_dot_Δs = dot(∇̄, Δs)
 
-    H_z0 = H0 === nothing ? H(z₀_u) : H0
-    H_z1 = H(z₁_u)
+    H_z0 = if H0 !== nothing
+        H0
+    elseif eltype(z₀_u) <: Integer
+        copyto!(z̄, z₀_u)
+        H(z̄)
+    else
+        H(z₀_u)
+    end
+    H_z1 = if eltype(z₁_u) <: Integer
+        copyto!(z̄, z₁_u)
+        H(z̄)
+    else
+        H(z₁_u)
+    end
     ΔH_scaled = scale_overflow ? (_dg_safe_diff_div(H_z1, H_z0, half_scale) / 2) :
                 _dg_safe_diff_div(H_z1, H_z0, scale)
     α = (ΔH_scaled - g_dot_Δs) / denom

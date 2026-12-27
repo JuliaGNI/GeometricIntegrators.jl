@@ -1268,3 +1268,214 @@ end
         @test C_alias_out3.buf3 == ref
     end
 end
+
+@testset "$(rpad("Unsigned states, right-endpoint interpolation, and Dual partial overflow guards", 80))" begin
+    FD = GeometricIntegrators.Integrators.ForwardDiff
+
+    # 1. Unsigned-state arithmetic without integer wrap-around
+    H_lin1(z) = 1.0 * z[1]
+    ∇H_lin1!(g, z) = (g[1] = 1.0; g)
+    H_quad1(z) = z[1]^2 / 2
+    ∇H_quad1!(g, z) = (g[1] = z[1]; g)
+
+    u_rules_1 = (
+        GonzalezGradient(),
+        GonzalezGradient(fill(2.0, 1, 1)),
+        MeanValueGradient(1),
+        MeanValueGradient(2),
+        ItohAbeGradient(),
+        ItohAbeGradient(; symmetric = true)
+    )
+    for dg in u_rules_1
+        # Coincident UInt8[200] endpoints (midpoint wraps to 72 if added in UInt8)
+        ∇̄_coinc = discrete_gradient!(zeros(1), UInt8[200], UInt8[200],
+            H_quad1, ∇H_quad1!, dg)
+        @test ∇̄_coinc == [200.0]
+
+        # Reversed UInt8[2] -> UInt8[1] on linear H and UInt8-returning H
+        ∇̄_lin = discrete_gradient!(zeros(1), UInt8[2], UInt8[1], H_lin1, ∇H_lin1!, dg)
+        @test isapprox(∇̄_lin, [1.0]; rtol = 8 * eps(Float64))
+        ∇̄_u8 = discrete_gradient!(
+            zeros(1), UInt8[2], UInt8[1], z -> UInt8(round(Int, z[1])), ∇H_lin1!, dg)
+        @test isapprox(∇̄_u8, [1.0]; rtol = 8 * eps(Float64))
+
+        # Reversed UInt8[2] -> UInt8[1] on quadratic H
+        ∇̄_q = discrete_gradient!(zeros(1), UInt8[2], UInt8[1], H_quad1, ∇H_quad1!, dg)
+        @test isapprox(∇̄_q, [1.5]; rtol = 8 * eps(Float64))
+    end
+
+    # Multi-dimensional reversed unsigned states match Float64 reference
+    M2_u = [2.3 0.4; 0.4 0.7]
+    z0_u2 = UInt8[4, 2]
+    z1_u2 = UInt8[1, 5]
+    for dg in (GonzalezGradient(), GonzalezGradient(M2_u), MeanValueGradient(1),
+        MeanValueGradient(2), ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
+        ∇̄_u = discrete_gradient!(zeros(2), z0_u2, z1_u2, _dg_H_poly2, _dg_∇H_poly2!, dg)
+        ∇̄_f = discrete_gradient!(
+            zeros(2), Float64.(z0_u2), Float64.(z1_u2), _dg_H_poly2, _dg_∇H_poly2!, dg)
+        @test isapprox(∇̄_u, ∇̄_f; rtol = 16 * eps(Float64))
+    end
+
+    # Partial coordinate match at UInt8[200] in ItohAbeGradient
+    H_q2(z) = (z[1]^2 + z[2]^2) / 2
+    ∇H_q2!(g, z) = (g[1] = z[1]; g[2] = z[2]; g)
+    for dg in (ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
+        ∇̄_pm = discrete_gradient!(zeros(2), UInt8[200, 2], UInt8[200, 1], H_q2, ∇H_q2!, dg)
+        @test isapprox(∇̄_pm, [200.0, 1.5]; rtol = 8 * eps(Float64))
+    end
+
+    # Mixed UInt8 and Float32 endpoints preserve Float32 working precision
+    for dg in (GonzalezGradient(), MeanValueGradient(1, Float32),
+        MeanValueGradient(2, Float32), ItohAbeGradient(),
+        ItohAbeGradient(; symmetric = true))
+        ∇̄_mix = discrete_gradient!(
+            zeros(Float32, 1), UInt8[2], Float32[1.0f0], H_quad1, ∇H_quad1!, dg)
+        @test eltype(∇̄_mix) === Float32
+        @test isapprox(∇̄_mix, Float32[1.5f0]; rtol = 8 * eps(Float32))
+    end
+
+    # Signed Int8 difference hitting typemin(Int8) must not wrap abs(Δ) < 0 to scale == 0
+    for dg in (GonzalezGradient(), GonzalezGradient(fill(2.0, 1, 1)),
+        ItohAbeGradient(), ItohAbeGradient(; symmetric = true), MeanValueGradient(3))
+        ∇̄_i8 = discrete_gradient!(
+            zeros(1), Int8[100], Int8[-28], _dg_H_poly1, _dg_∇H_poly1!, dg)
+        ∇̄_i8_ref = discrete_gradient!(
+            zeros(1), [100.0], [-28.0], _dg_H_poly1, _dg_∇H_poly1!, dg)
+        @test isapprox(∇̄_i8, ∇̄_i8_ref; rtol = 16 * eps(Float64))
+    end
+
+    # 2. MeanValueGradient right-endpoint and nearer-endpoint interpolation
+    H_log1(z) = log(z[1])
+    ∇H_log1!(g, z) = (g[1] = inv(z[1]); g)
+    for (T, big_z0) in (
+        (Float32, Float32(1.0f8)),
+        (Float64, 1.0e16),
+        (BigFloat, BigFloat("1e80"))
+    )
+        dg_right = MeanValueGradient(QuadratureRule(1, T[one(T)], T[one(T)]))
+        ∇̄_r = discrete_gradient!(
+            zeros(T, 1), T[big_z0], T[one(T)], H_log1, ∇H_log1!, dg_right)
+        @test isfinite(∇̄_r[1])
+        @test ∇̄_r[1] == one(T)
+
+        dg_left = MeanValueGradient(QuadratureRule(1, T[zero(T)], T[one(T)]))
+        ∇̄_l = discrete_gradient!(
+            zeros(T, 1), T[one(T)], T[big_z0], H_log1, ∇H_log1!, dg_left)
+        @test isfinite(∇̄_l[1])
+        @test ∇̄_l[1] == one(T)
+    end
+
+    # Trapezoidal rule and near-right interior node prevfloat(1.0)
+    dg_trap = MeanValueGradient(QuadratureRule(2, [0.0, 1.0], [0.5, 0.5]))
+    ∇̄_trap = discrete_gradient!(zeros(1), [1.0e16], [1.0], H_log1, ∇H_log1!, dg_trap)
+    @test isfinite(∇̄_trap[1])
+    @test isapprox(∇̄_trap[1], 0.5 * (1.0e-16 + 1.0); rtol = 8 * eps(Float64))
+
+    c_near1 = prevfloat(1.0)
+    dg_near1 = MeanValueGradient(QuadratureRule(1, [c_near1], [1.0]))
+    ∇̄_near1 = discrete_gradient!(zeros(1), [1.0e16], [1.0], H_log1, ∇H_log1!, dg_near1)
+    @test isfinite(∇̄_near1[1])
+    z_expected = 1.0 + (1.0 - c_near1) * (1.0e16 - 1.0)
+    @test isapprox(∇̄_near1[1], inv(z_expected); rtol = 8 * eps(Float64))
+
+    # Dual differentiation at c_i = 1.0 preserves exact right-endpoint derivative
+    dg_right64 = MeanValueGradient(QuadratureRule(1, [1.0], [1.0]))
+    J_right = FD.jacobian(
+        z -> discrete_gradient!(similar(z), [1.0e16], z, H_log1, ∇H_log1!, dg_right64),
+        [1.0])
+    @test isfinite(J_right[1, 1])
+    @test isapprox(J_right[1, 1], -1.0; rtol = 8 * eps(Float64))
+
+    # MeanValueGradient Dual difference partial overflow on both c_i <= 1/2 and c_i > 1/2
+    for (c_val, expected_partial) in ((0.25, -0.5e308), (0.75, 0.5e308))
+        dg_c = MeanValueGradient(QuadratureRule(1, [c_val], [1.0]))
+        d_neg = FD.Dual(0.0, -1.0e308)
+        d_pos = FD.Dual(0.0, 1.0e308)
+        ∇̄_c = discrete_gradient!([zero(d_pos)], [d_neg], [d_pos], H_quad1, ∇H_quad1!, dg_c)
+        @test isfinite(FD.value(∇̄_c[1]))
+        @test isfinite(FD.partials(∇̄_c[1], 1))
+        @test isapprox(FD.partials(∇̄_c[1], 1), expected_partial; rtol = 8 * eps(Float64))
+    end
+
+    # 3. _dg_midpoint guards every Dual partial (including multi-partial and nested Dual)
+    for (T, big_p) in ((Float32, 2.0f38), (Float64, 1.0e308))
+        d0 = FD.Dual(zero(T), big_p)
+        for dg in (GonzalezGradient(), ItohAbeGradient(), ItohAbeGradient(;
+            symmetric = true))
+            ∇̄_d = discrete_gradient!([zero(d0)], [d0], [d0], H_quad1, ∇H_quad1!, dg)
+            @test FD.value(∇̄_d[1]) == zero(T)
+            @test isfinite(FD.partials(∇̄_d[1], 1))
+            @test FD.partials(∇̄_d[1], 1) == big_p
+        end
+    end
+
+    # Partial coordinate match in ItohAbeGradient with overflowing midpoint partial
+    d0_64 = FD.Dual(0.0, 1.0e308)
+    d_zero = FD.Dual(0.0, 0.0)
+    d_one = FD.Dual(1.0, 0.0)
+    ∇̄_ia_pm = discrete_gradient!(
+        [zero(d0_64), zero(d0_64)], [d0_64, d_zero], [d0_64, d_one], H_q2, ∇H_q2!,
+        ItohAbeGradient())
+    @test isfinite(FD.partials(∇̄_ia_pm[1], 1))
+    @test FD.partials(∇̄_ia_pm[1], 1) == 1.0e308
+
+    # Multi-partial Dual where only a later partial overflows
+    d_multi = FD.Dual(0.0, 1.0, 1.0e308)
+    ∇̄_multi = discrete_gradient!(
+        [zero(d_multi)], [d_multi], [d_multi], H_quad1, ∇H_quad1!, GonzalezGradient())
+    @test FD.partials(∇̄_multi[1], 1) == 1.0
+    @test isfinite(FD.partials(∇̄_multi[1], 2))
+    @test FD.partials(∇̄_multi[1], 2) == 1.0e308
+
+    # Nested Dual where inner partial overflows in _dg_midpoint
+    d_inner = FD.Dual(0.0, 1.0e308)
+    d_nest = FD.Dual(FD.Dual(0.0, 0.0), d_inner)
+    ∇̄_nest = discrete_gradient!(
+        [zero(d_nest)], [d_nest], [d_nest], H_quad1, ∇H_quad1!, GonzalezGradient())
+    @test isfinite(FD.partials(FD.partials(∇̄_nest[1], 1), 1))
+    @test FD.partials(FD.partials(∇̄_nest[1], 1), 1) == 1.0e308
+
+    # Subnormal primal with finite partial preserves direct (a + b) / 2 path
+    d_sub = FD.Dual(nextfloat(0.0), 1.0)
+    ∇̄_sub = discrete_gradient!(
+        [zero(d_sub)], [d_sub], [d_sub], H_quad1, ∇H_quad1!, GonzalezGradient())
+    @test FD.value(∇̄_sub[1]) == nextfloat(0.0)
+    @test FD.partials(∇̄_sub[1], 1) == 1.0
+
+    # 4. _dg_safe_diff_div guards every Dual partial (including multi-partial and nested Dual)
+    H_half1(z) = (z[1] / 2) * z[1]
+    for (T, big_p) in ((Float32, 2.0f38), (Float64, 1.0e308))
+        d_m = FD.Dual(-one(T), big_p)
+        d_p = FD.Dual(one(T), big_p)
+        for dg in (ItohAbeGradient(), ItohAbeGradient(; symmetric = true), GonzalezGradient())
+            ∇̄_dd = discrete_gradient!([zero(d_p)], [d_m], [d_p], H_half1, ∇H_quad1!, dg)
+            @test FD.value(∇̄_dd[1]) == zero(T)
+            @test isfinite(FD.partials(∇̄_dd[1], 1))
+            @test isapprox(FD.partials(∇̄_dd[1], 1), big_p; rtol = 8 * eps(T))
+        end
+    end
+
+    # Multi-partial Dual where second partial overflows in _dg_safe_diff_div
+    d_m2 = FD.Dual(-1.0, 1.0, 1.0e308)
+    d_p2 = FD.Dual(1.0, 1.0, 1.0e308)
+    ∇̄_dd2 = discrete_gradient!(
+        [zero(d_p2)], [d_m2], [d_p2], H_half1, ∇H_quad1!, ItohAbeGradient())
+    @test isapprox(FD.partials(∇̄_dd2[1], 1), 1.0; rtol = 8 * eps(Float64))
+    @test isfinite(FD.partials(∇̄_dd2[1], 2))
+    @test isapprox(FD.partials(∇̄_dd2[1], 2), 1.0e308; rtol = 8 * eps(Float64))
+
+    # Nested Dual where inner partial overflows in _dg_safe_diff_div
+    d_m_nest = FD.Dual(FD.Dual(-1.0, 0.0), FD.Dual(0.0, 1.0e308))
+    d_p_nest = FD.Dual(FD.Dual(1.0, 0.0), FD.Dual(0.0, 1.0e308))
+    ∇̄_dd_nest = discrete_gradient!(
+        [zero(d_p_nest)], [d_m_nest], [d_p_nest], H_half1, ∇H_quad1!, ItohAbeGradient())
+    @test isfinite(FD.partials(FD.partials(∇̄_dd_nest[1], 1), 1))
+    @test isapprox(
+        FD.partials(FD.partials(∇̄_dd_nest[1], 1), 1), 1.0e308; rtol = 8 * eps(Float64))
+
+    # Subnormal energy difference preserves direct Δ / d path when all components are finite
+    H_sub_diff(z) = z[1] == 0.0 ? nextfloat(0.0) : 3 * nextfloat(0.0)
+    ∇̄_sub_dd = discrete_gradient!(
+        zeros(1), [0.0], [2.0], H_sub_diff, ∇H_quad1!, ItohAbeGradient())
+    @test ∇̄_sub_dd[1] == nextfloat(0.0)
+end
