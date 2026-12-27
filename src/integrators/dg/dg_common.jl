@@ -11,6 +11,15 @@
     return true
 end
 
+@inline function _dg_any_nonfinite(z₀::AbstractVector, z₁::AbstractVector, n::Int)
+    @inbounds for i in 1:n
+        if !isfinite(_dg_primal_value(z₀[i])) || !isfinite(_dg_primal_value(z₁[i]))
+            return true
+        end
+    end
+    return false
+end
+
 @inline _dg_nan(::Type{T}) where {T} = convert(T, NaN)
 @inline function _dg_nan(::Type{ForwardDiff.Dual{Tag, V, N}}) where {Tag, V, N}
     nv = _dg_nan(V)

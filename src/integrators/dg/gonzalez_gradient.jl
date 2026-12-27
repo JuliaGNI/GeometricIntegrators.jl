@@ -26,7 +26,10 @@ where ``M = I`` for the Euclidean default `GonzalezGradient()`, or a square fini
 matrix `M` (copied on construction) for `GonzalezGradient(M)`. When `M` is supplied, it is
 expected to be a well-scaled symmetric positive definite metric whose entries keep
 ``M \Delta_s`` and ``\Delta_s^\top M \Delta_s`` finite and normal in the working precision
-`T` (where ``\Delta_s = \Delta / \max_i |\Delta_i|``); extreme near-`floatmax`/`floatmin`
+`T` and the scaled correction coefficient
+``(\Delta H_s - \nabla H(\bar{z}) \cdot \Delta_s) / (\Delta_s^\top M \Delta_s)`` finite
+(where ``\Delta_s = \Delta / \max_i |\Delta_i|`` and
+``\Delta H_s = (H(z_1) - H(z_0)) / \max_i |\Delta_i|``); extreme near-`floatmax`/`floatmin`
 metric scaling is not supported.
 
 The rule is symmetric (`issymmetric(dg) == true`), satisfies the discrete chain rule
@@ -77,14 +80,7 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
     z₁_u = Base.unalias(∇̄, z₁)
     z̄, Δs, cs = _dg_get_buffers(cache, ST, n, ∇̄, z₀_u, z₁_u)
 
-    any_nonfinite = false
-    @inbounds for i in 1:n
-        if !isfinite(_dg_primal_value(z₀_u[i])) || !isfinite(_dg_primal_value(z₁_u[i]))
-            any_nonfinite = true
-            break
-        end
-    end
-    if any_nonfinite
+    if _dg_any_nonfinite(z₀_u, z₁_u, n)
         fill!(∇̄, _dg_nan(eltype(∇̄)))
         return ∇̄
     end

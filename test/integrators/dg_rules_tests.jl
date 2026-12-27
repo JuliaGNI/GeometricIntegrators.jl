@@ -1059,29 +1059,50 @@ end
         end
     end
 
-    # (b) Non-finite z1 or z0 (NaN, Inf, -Inf) propagates non-finite entries into ∇̄
+    # (b) Non-finite z1 or z0 (NaN, Inf, -Inf) fills ∇̄ with NaN before calling H or ∇H!
     z0_2 = [0.75, -0.55]
     H_decoupled(z) = z[1]^2 / 2
     ∇H_decoupled!(g, z) = (g[1] = z[1]; g[2] = zero(z[1]); g)
+    H_transcendental(z) = z[2]^2 / 2 - cos(z[1]) + exp(0.3 * z[1] * z[2])
+    function ∇H_transcendental!(g, z)
+        e = exp(0.3 * z[1] * z[2])
+        g[1] = sin(z[1]) + 0.3 * z[2] * e
+        g[2] = z[2] + 0.3 * z[1] * e
+        return g
+    end
     for bad_val in (NaN, Inf, -Inf)
         z1_bad = [0.75, bad_val]
+        z1_bad1 = [bad_val, 0.45]
         for dg in rules_2
             ∇̄ = zeros(2)
             discrete_gradient!(∇̄, z0_2, z1_bad, _dg_H_poly2, _dg_∇H_poly2!, dg)
-            @test !all(isfinite, ∇̄)
+            @test all(isnan, ∇̄)
         end
         for dg in (GonzalezGradient(), GonzalezGradient(M2),
             MeanValueGradient(1), MeanValueGradient(3),
             ItohAbeGradient(), ItohAbeGradient(; symmetric = true))
             ∇̄ = zeros(2)
             discrete_gradient!(∇̄, z0_2, z1_bad, H_decoupled, ∇H_decoupled!, dg)
-            @test !all(isfinite, ∇̄)
+            @test all(isnan, ∇̄)
             ∇̄_z0bad = zeros(2)
             discrete_gradient!(∇̄_z0bad, z1_bad, z0_2, H_decoupled, ∇H_decoupled!, dg)
-            @test !all(isfinite, ∇̄_z0bad)
+            @test all(isnan, ∇̄_z0bad)
             ∇̄_bothbad = zeros(2)
             discrete_gradient!(∇̄_bothbad, z1_bad, z1_bad, H_decoupled, ∇H_decoupled!, dg)
-            @test !all(isfinite, ∇̄_bothbad)
+            @test all(isnan, ∇̄_bothbad)
+
+            ∇̄_tr1 = zeros(2)
+            discrete_gradient!(
+                ∇̄_tr1, z0_2, z1_bad1, H_transcendental, ∇H_transcendental!, dg)
+            @test all(isnan, ∇̄_tr1)
+            ∇̄_tr0 = zeros(2)
+            discrete_gradient!(
+                ∇̄_tr0, z1_bad1, z0_2, H_transcendental, ∇H_transcendental!, dg)
+            @test all(isnan, ∇̄_tr0)
+            ∇̄_trb = zeros(2)
+            discrete_gradient!(
+                ∇̄_trb, z1_bad1, z1_bad1, H_transcendental, ∇H_transcendental!, dg)
+            @test all(isnan, ∇̄_trb)
         end
     end
 

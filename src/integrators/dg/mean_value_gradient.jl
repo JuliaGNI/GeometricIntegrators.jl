@@ -67,14 +67,7 @@ function _mean_value_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁
     z₁_u = Base.unalias(∇̄, z₁)
     z_q, g_tmp, _ = _dg_get_buffers(cache, ST, n, ∇̄, z₀_u, z₁_u)
 
-    any_nonfinite = false
-    @inbounds for k in 1:n
-        if !isfinite(_dg_primal_value(z₀_u[k])) || !isfinite(_dg_primal_value(z₁_u[k]))
-            any_nonfinite = true
-            break
-        end
-    end
-    if any_nonfinite
+    if _dg_any_nonfinite(z₀_u, z₁_u, n)
         fill!(∇̄, _dg_nan(eltype(∇̄)))
         return ∇̄
     end
