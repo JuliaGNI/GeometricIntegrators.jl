@@ -49,12 +49,15 @@ whenever `dg` is symmetric, and achieves order 2 for symmetric rules (capped by 
 quadrature order for `MeanValueGradient`) and order 1 otherwise.
 
 Default solver options (`default_options`) keep strict residual-only stopping
-(`f_reltol = 0`, `min_iterations = 1`) and scale `f_abstol` by `1 / min(1, |h|)` (when
-`|h| >= base_tol`) for divided-difference rules (`GonzalezGradient`, `ItohAbeGradient`) to
-match the ``O(\varepsilon / |h|)`` residual round-off floor of ``(H(z_1) - H(z_0)) / h``.
-For [`ItohAbeGradient`](@ref), an individual coordinate increment
-``\Delta_i = z_{1,i} - z_{0,i}`` can become much smaller than ``h`` near a coordinate
-turning point, raising the irreducible divided-difference residual floor to
+(`f_reltol = 0`, `min_iterations = 1`) with base tolerance
+`base_tol = max(8, 2D) * eps(T)` (where `2D` is the phase-space dimension and `T` is
+the problem element type). For every non-`MeanValueGradient` rule (including
+[`GonzalezGradient`](@ref), [`ItohAbeGradient`](@ref), and custom rules), `f_abstol`
+is scaled to `base_tol / min(1, |h|)` whenever `|h| >= base_tol` (and kept at
+`base_tol` otherwise) to match the ``O(\varepsilon / |h|)`` residual round-off floor
+of ``(H(z_1) - H(z_0)) / h``. For [`ItohAbeGradient`](@ref), an individual coordinate
+increment ``\Delta_i = z_{1,i} - z_{0,i}`` can become much smaller than ``h`` near a
+coordinate turning point, raising the irreducible divided-difference residual floor to
 ``O(\varepsilon |H| / |\Delta_i|)``; isolated steps at turning points may therefore
 terminate with `ReturnCode.MaxIters` while still conserving ``H`` to machine precision.
 """
