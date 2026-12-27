@@ -141,6 +141,7 @@ function _integrate_verify_ia(prob, dg::ItohAbeGradient, h;
         for n in bad
             @test rec[n].code === GS.MAXITERS
             min_Δ = _min_step_increment(sol, n, prob)
+            @test min_Δ > 0
             @test min_Δ < h_ref / 5
             H_mag = abs(h(sol.t[n - 1], sol.q[n - 1], sol.p[n - 1], ps))
             floor_bound = 8 * eps(T) * (H_mag + convert(T, state_scale)^2) /
@@ -162,6 +163,7 @@ end
 
     m_def = DiscreteGradientMethod()
     m_gonz = DiscreteGradientMethod(GonzalezGradient())
+    @test DiscreteGradientMethod{GonzalezGradient{Nothing}}(GonzalezGradient()) == m_gonz
     @test discrete_gradient(m_def) == GonzalezGradient()
     @test m_def == m_gonz
     @test isequal(m_def, m_gonz)
@@ -348,7 +350,7 @@ end
             DiscreteGradientMethod(MeanValueGradient(
                 QuadratureRule(2, [0.0, 0.5, 0.75], [0.125, 0.625, 0.25]))),
             false,
-            1),
+            2),
         (DiscreteGradientMethod(ItohAbeGradient()), false, 1),
         (DiscreteGradientMethod(ItohAbeGradient(; symmetric = true)), true, 2),
         (DiscreteGradientMethod(_DGCustomNoSym()), false, 1),
@@ -466,6 +468,17 @@ end
     end
     # MeanValueGradient(3) is genuinely distinct from GonzalezGradient()
     @test maximum(abs.(sol_dw_mv.q[end] .- sol_dw_gonz.q[end])) > 1e-5
+
+    # Asymmetric order-2 quadrature: matches AverageVectorField and reports order 2
+    q_asym2 = QuadratureRule(2, [0.0, 0.5, 0.75], [0.125, 0.625, 0.25])
+    m_mv_asym2 = DiscreteGradientMethod(MeanValueGradient(q_asym2))
+    m_avf_asym2 = AverageVectorField(q_asym2)
+    @test order(m_mv_asym2) == order(m_avf_asym2) == 2
+    sol_dw_mv_asym2 = integrate(dw, m_mv_asym2)
+    sol_dw_avf_asym2 = integrate(dw, m_avf_asym2)
+    @test sol_dw_mv_asym2.retcode === ReturnCode.Success
+    @test maximum(abs.(sol_dw_mv_asym2.q[end] .- sol_dw_avf_asym2.q[end])) < 1e-12
+    @test maximum(abs.(sol_dw_mv_asym2.p[end] .- sol_dw_avf_asym2.p[end])) < 1e-12
 
     hh = HenonHeilesPotential.hodeproblem(; timespan = (0.0, 2.0), timestep = 0.1)
     sol_hh_mv = integrate(hh, m_mv3)
@@ -589,6 +602,19 @@ end
         @test C_cnt.has_H0 === false
         @test C_cnt.H0 == 0.0
     end
+
+    # MeanValueGradient does not use H or H0, so integrate_step! skips evaluating eqs.h
+    mvg_h_calls = Ref(0)
+    prob_mvg_cnt = HODEProblem(
+        _dw_v!, _dw_f!,
+        (t, q, p, params) -> (mvg_h_calls[] += 1; _dw_h(t, q, p, params)),
+        (0.0, 1.0), 0.1, copy(q0_cnt), copy(p0_cnt); parameters = ps_dw)
+    int_mvg_cnt = GeometricIntegrator(
+        prob_mvg_cnt, DiscreteGradientMethod(MeanValueGradient(3)))
+    sol_mvg_cnt = integrate(int_mvg_cnt)
+    @test sol_mvg_cnt.retcode === ReturnCode.Success
+    @test mvg_h_calls[] == 0
+    @test GeometricIntegratorsBase.cache(int_mvg_cnt).has_H0 === false
 
     # Exception during solve_step! clears has_H0 via finally block
     boom = Ref(false)

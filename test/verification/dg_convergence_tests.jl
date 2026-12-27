@@ -88,6 +88,7 @@ function verify_ia_run(prob, dg::ItohAbeGradient, h; drift_tol)
             min_Δ = min(
                 minimum(abs(sol.q[n][k] - sol.q[n - 1][k]) for k in eachindex(sol.q[n])),
                 minimum(abs(sol.p[n][k] - sol.p[n - 1][k]) for k in eachindex(sol.p[n])))
+            @test min_Δ > 0
             @test min_Δ < h_ref / 5
             H_mag = abs(h(sol.t[n - 1], sol.q[n - 1], sol.p[n - 1], ps))
             floor_bound = 8 * eps(T) * (H_mag + one(T)) / max(min_Δ, floatmin(T))

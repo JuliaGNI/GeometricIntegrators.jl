@@ -76,7 +76,7 @@ end
 # The Lotka–Volterra 2d IODE of `test/projections/projections_vprk_tests.jl`, with two members
 # that differ in the initial condition and in `b₂`. On the harmonic oscillator, whose `∇ϑ` is
 # singular, the projection on `p` fails, and the projection on `q` ends wrong with `Success`
-# (K57).
+# (issue #368).
 lv_iode = LotkaVolterra2d.iodeproblem([1.0, 1.0]; timespan = (0.0, 0.1), timestep = 0.01,
     parameters = (a₁ = 1.0, a₂ = 1.0, b₁ = -1.0, b₂ = -2.0))
 lv_params = GE.parameters(lv_iode)

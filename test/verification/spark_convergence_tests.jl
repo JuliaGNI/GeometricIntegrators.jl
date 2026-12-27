@@ -169,7 +169,7 @@ end
         # these DAEs is s + 1 for odd s and s for even s, not the order 2s of the tableau field
         # `o`, which holds on an ODE. At s = 2 the two methods agree to eight digits. Neither
         # reads a projection parameter: HPARK has none, and SPARKVPRK ignores its keyword R∞
-        # (KNOWN_ISSUES K32).
+        # (issue #354).
         conv(build_idae, SPARKGLVPRK(2), steps(20, 3), 2; label = "SPARKGLVPRK(2)")
         conv(build_idae, SPARKGLVPRK(3), steps(20, 3), 4; label = "SPARKGLVPRK(3)")
         conv(build_idae, SPARKGLVPRK(4), steps(20, 3), 4; label = "SPARKGLVPRK(4)")

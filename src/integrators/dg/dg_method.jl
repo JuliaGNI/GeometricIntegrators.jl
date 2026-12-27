@@ -37,6 +37,13 @@ X_p = -\bar{\nabla}_q H(\tilde{t}_n; z_0, z_1) ,
 \qquad
 \tilde{t}_n = t_n + \frac{h}{2} .
 ```
+where ``\bar{\nabla} H`` is evaluated by `dg` via `discrete_gradient!`. Whenever
+``\bar{\nabla} H`` obeys the discrete chain rule
+``\bar{\nabla} H(z_0, z_1) \cdot (z_1 - z_0) = H(z_1) - H(z_0)``, autonomous canonical
+Hamiltonians are conserved to nonlinear-solver tolerance on every step, and non-autonomous
+Hamiltonians satisfy ``H(\tilde{t}_n, z_1) = H(\tilde{t}_n, z_0)`` (both up to quadrature
+error for [`MeanValueGradient`](@ref) unless the quadrature integrates the segment gradient
+exactly).
 
 For a Poisson system ``\dot{z} = P(t, z) \nabla H(t, z)`` (`PoissonODEProblem`), one step
 solves
@@ -69,8 +76,9 @@ bracket hooks (or constant-bracket/constant-metric traits) are available, fallin
 Any `AbstractDiscreteGradient` rule is accepted, including
 [`GonzalezGradient`](@ref), [`MeanValueGradient`](@ref) (aliased as [`AVFGradient`](@ref)),
 and [`ItohAbeGradient`](@ref). The method is symmetric (`issymmetric(method) == true`)
-whenever `dg` is symmetric, and achieves order 2 for symmetric rules (capped by the
-quadrature order for `MeanValueGradient`) and order 1 otherwise.
+whenever `dg` is symmetric. For `MeanValueGradient`, `order(method)` is
+`min(2, QuadratureRules.order(quadrature(dg)))`; for other rules, it is 2 when `dg`
+is symmetric and 1 otherwise.
 
 Default solver options (`default_options`) keep strict residual-only stopping
 (`f_reltol = 0`, `min_iterations = 1`) with base tolerance
@@ -87,10 +95,6 @@ terminate with `ReturnCode.MaxIters` while still conserving ``H`` to machine pre
 """
 struct DiscreteGradientMethod{DGT <: AbstractDiscreteGradient} <: DGMethod
     dg::DGT
-
-    function DiscreteGradientMethod(dg::DGT) where {DGT <: AbstractDiscreteGradient}
-        new{DGT}(dg)
-    end
 end
 
 DiscreteGradientMethod() = DiscreteGradientMethod(GonzalezGradient())
@@ -100,11 +104,10 @@ discrete_gradient(method::DiscreteGradientMethod) = method.dg
 GeometricBase.order(::Type{<:DiscreteGradientMethod}) = "1-2"
 
 function GeometricBase.order(method::DiscreteGradientMethod)
-    issymmetric(method) || return 1
     if method.dg isa MeanValueGradient
         return min(2, QuadratureRules.order(quadrature(method.dg)))
     end
-    return 2
+    return issymmetric(method) ? 2 : 1
 end
 
 isexplicit(::Union{DGMethod, Type{<:DGMethod}}) = false

@@ -39,7 +39,7 @@ P_{n,i} &= \dfrac{\partial L}{\partial v} (Q_{n,i}, V_{n,i}) , &
 Q_{n,i} &= q_{n} + h \sum \limits_{j=1}^{s} a_{ij} \, V_{n,j} , &
 q_{n+1} &= q_{n} + h \sum \limits_{i=1}^{s} b_{i} \, V_{n,i} , \\
 F_{n,i} &= \dfrac{\partial L}{\partial q} (Q_{n,i}, V_{n,i}) , &
-P_{n,i} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{a}_{ij} \, F_{n,j} - d_i \lambda , &
+P_{n,i} &= p_{n} + h \sum \limits_{j=1}^{s} \bar{a}_{ij} \, F_{n,j} - \dfrac{d_i}{\bar{b}_i} \lambda , &
 p_{n+1} &= p_{n} + h \sum \limits_{i=1}^{s} \bar{b}_{i} \, F_{n,i} , \\
 &&
 0 &= \sum \limits_{i=1}^{s} d_i V_i , &&
@@ -279,6 +279,10 @@ end
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
 [`TableauLobattoIIIC`](@extref RungeKutta.Tableaus.TableauLobattoIIIC) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+
+The pair carries no null vector and can fail in the first step with a singular stage system on
+degenerate Lagrangians (for example, the implicit pendulum problem); [`VPRKLobattoIIIAIIIB`](@ref)
+and [`VPRKGauss`](@ref) do not have this failure.
 """
 struct VPRKLobattoIIICIIIC̄ <: VPRKMethod
     s::Int
@@ -287,6 +291,10 @@ end
 @doc raw"""
 Variational Partitioned Runge-Kutta Method that uses
 [`TableauLobattoIIIC̄`](@extref RungeKutta.Tableaus.TableauLobattoIIIC̄) for the coefficients $a_{ij}$ and its symplectic conjugate for the coefficients $\bar{a}_{ij}$.
+
+The pair carries no null vector and can fail in the first step with a singular stage system on
+degenerate Lagrangians (for example, the implicit pendulum problem); [`VPRKLobattoIIIAIIIB`](@ref)
+and [`VPRKGauss`](@ref) do not have this failure.
 """
 struct VPRKLobattoIIIC̄IIIC <: VPRKMethod
     s::Int

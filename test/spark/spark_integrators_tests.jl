@@ -367,13 +367,13 @@ accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
     # every one of the 50 starts of `errors_over_starts` gives 3.9E-6 with no warning
     # (GeometricSolvers 0.1.6, aarch64, Julia 1.13), and the bound of 8E-6 is about twice that
     # error. The first assertion counts a run that ends on a singular or non-finite step as an
-    # accepted outcome, as for `SPARKLobattoIIIBIIIA(2)` below. K7 records the outcomes under
+    # accepted outcome, as for `SPARKLobattoIIIBIIIA(2)` below. Issue #344 records the outcomes under
     # other solvers.
     outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)))
     @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
     @test count(x -> x isa Float64 && x < 8E-6, outcomes) ≥ 3 * length(outcomes) / 4
     # With the LU factorisation of `Newton()`, every one of the 50 starts ends the run with
-    # `ReturnCode.Unstable` (K45); a singular or non-finite step is an accepted outcome
+    # `ReturnCode.Unstable` (issue #360); a singular or non-finite step is an accepted outcome
     # (GeometricSolvers 0.1.6, aarch64, Julia 1.13).
     outcomes = errors_over_starts(VSPARK(SPARKLobABD(3)); solver = GeometricSolvers.Newton())
     @test count(accepted(8E-6), outcomes) ≥ 3 * length(outcomes) / 4
@@ -416,7 +416,7 @@ accepted(tol) = x -> x === :singular || (x isa Float64 && x < tol)
     # accepted outcomes, the answer and the mechanism.
     #
     # The margin is half of the starts. Because the stage system is numerically singular
-    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU. K6 records the rates under
+    # (cond ≈ 5.6E16), the rate depends on the rounding of the CPU. Issue #245 records the rates under
     # other solvers and CPUs.
     outcomes = errors_over_starts(VSPARK(SPARKLobattoIIIBIIIA(2)))
     @test count(accepted(1E-6), outcomes) ≥ length(outcomes) / 2

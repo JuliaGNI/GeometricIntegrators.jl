@@ -116,7 +116,7 @@ end
     end
 
     # VPRKpTableau(4) converges on its Lotka–Volterra problem at Δt = 0.01, and its error against
-    # Gauss(8) is 8.9E-16 under GeometricSolvers 0.1.6. KNOWN_ISSUES K47 records the runs of
+    # Gauss(8) is 8.9E-16 under GeometricSolvers 0.1.6. Issue #299 records the runs of
     # VPRKpTableau that fail.
     @testset "VPRKpTableau(4), Lotka–Volterra" begin
         lv = (timespan = (0.0, 0.1), timestep = 0.01,
