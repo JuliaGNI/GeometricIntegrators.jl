@@ -266,8 +266,9 @@ function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
     length(x) == n || throw(DimensionMismatch(
         "update!: x has length $(length(x)), expected $(n)"))
     h = convert(DT, timestep(int))
+    x_u = Base.unalias(sol.q, x)
     @inbounds for k in 1:n
-        sol.q[k] += h * x[k]
+        sol.q[k] += h * x_u[k]
     end
     return nothing
 end

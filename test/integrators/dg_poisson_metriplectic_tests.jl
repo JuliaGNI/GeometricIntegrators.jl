@@ -1192,6 +1192,21 @@ end
             sol_short, ps, x_val, int)
         @test sol_short.q == [1.0, 2.0]
 
+        # Overlapping reversed-view aliasing in update!.
+        buf_u = [1.3, 2.3, 3.3]
+        expected_u = buf_u[3:-1:1] .+ 0.1 .* buf_u[1:3]
+        GeometricIntegratorsBase.update!(
+            (t = 0.1, q = @view(buf_u[3:-1:1])),
+            NullParameters(), @view(buf_u[1:3]), int)
+        @test buf_u[3:-1:1] == expected_u
+
+        buf_u2 = [1.3, 2.3, 3.3]
+        expected_u2 = buf_u2[1:3] .+ 0.1 .* buf_u2[3:-1:1]
+        GeometricIntegratorsBase.update!(
+            (t = 0.1, q = @view(buf_u2[1:3])),
+            NullParameters(), @view(buf_u2[3:-1:1]), int)
+        @test buf_u2[1:3] == expected_u2
+
         # Non-1-based indexing refused before mutation
         zx = _DGPMZeroBasedVec(copy(x_val))
         zb = _DGPMZeroBasedVec([7.0, 8.0, 9.0])
@@ -1251,7 +1266,8 @@ end
     @test_throws r"^ArgumentError: DiscreteGradientMethod requires a 1D vector for q" GeometricIntegrator(
         prob_mat_p, DiscreteGradientMethod())
 
-    # 6. Allocation-free warm residual! (primal and ForwardDiff.Dual) and analytic J!
+    # 6. Allocation-free warm residual! (primal and ForwardDiff.Dual), analytic J!, and
+    # disjoint update! (skipped where a run forces --check-bounds=yes).
     if Base.JLOptions().check_bounds == 0
         @test min_allocated(collect, 1:4) > 0
         for prob in (prob_p, prob_m)
@@ -1261,6 +1277,10 @@ end
                 x = [0.2, -0.3, 0.4]
                 @test min_allocated(
                     GeometricIntegratorsBase.residual!, b, x, ss, ps, int) == 0
+
+                @test min_allocated(
+                    GeometricIntegratorsBase.update!, (t = 0.1, q = copy(q0)), ps, x,
+                    int) == 0
 
                 TagD = typeof(FD.Tag(int, Float64))
                 D3 = FD.Dual{TagD, Float64, 3}

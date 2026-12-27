@@ -282,7 +282,7 @@ end
         @test isapprox(loglog_slope(dts, errs), expected_order; atol = 0.25)
     end
 
-    # Non-autonomous AVF4 across Float32 and BigFloat (asserting eltype and convergence).
+    # Non-autonomous AVF4 across Float32 and BigFloat (asserting eltype).
     for T in (Float32, BigFloat)
         S_na_T = T[0 1; -1 0]
         prob_na_T = PoissonODEProblem(
@@ -620,6 +620,27 @@ end
             sol_short, ps, x_val, int)
         @test sol_short.q == [1.1]
 
+        # Overlapping reversed-view aliasing in update! on PoissonODEProblem and ODEProblem.
+        prob_o = ODEProblem(
+            (v, t, q, p) -> (v[1] = q[2]; v[2] = -q[1]; nothing),
+            (0.0, 0.2), 0.1, [1.1, 0.4])
+        for prob_u in (prob_p, prob_o)
+            int_u = GeometricIntegrator(prob_u, m)
+            buf_u = [1.3, 2.3]
+            expected_u = buf_u[2:-1:1] .+ 0.1 .* buf_u[1:2]
+            GeometricIntegratorsBase.update!(
+                (t = 0.1, q = @view(buf_u[2:-1:1])),
+                NullParameters(), @view(buf_u[1:2]), int_u)
+            @test buf_u[2:-1:1] == expected_u
+
+            buf_u2 = [1.3, 2.3]
+            expected_u2 = buf_u2[1:2] .+ 0.1 .* buf_u2[2:-1:1]
+            GeometricIntegratorsBase.update!(
+                (t = 0.1, q = @view(buf_u2[1:2])),
+                NullParameters(), @view(buf_u2[2:-1:1]), int_u)
+            @test buf_u2[1:2] == expected_u2
+        end
+
         # Non-1-based indexing refused before mutation in residual!, components!, and update!.
         zx = _AVFPZeroBasedVec(copy(x_val))
         zb = _AVFPZeroBasedVec([7.0, 8.0])
@@ -680,6 +701,7 @@ end
     end
 
     # 6. Allocation-free warm residual! (primal and ForwardDiff.Dual) and analytic J!
+    # (skipped where a run forces --check-bounds=yes).
     if Base.JLOptions().check_bounds == 0
         @test min_allocated(collect, 1:4) > 0
         for m in (AverageVectorField(2), AVF4(3))
