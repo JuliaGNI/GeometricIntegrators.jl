@@ -81,6 +81,7 @@ export DELEMethod, Midpoint, Trapezoidal
 export RKMethod, ERKMethod, IRKMethod, DIRKMethod
 export PRKMethod, EPRKMethod, IPRKMethod, VPRKMethod, DVIMethod
 export AVFMethod
+export DGMethod
 export AbstractSplittingMethod
 export GonzalezGradient, MeanValueGradient, AVFGradient, ItohAbeGradient,
        DiscreteGradientCache
@@ -211,6 +212,8 @@ include("integrators/dg/dg_common.jl")
 include("integrators/dg/gonzalez_gradient.jl")
 include("integrators/dg/mean_value_gradient.jl")
 include("integrators/dg/itoh_abe_gradient.jl")
+include("integrators/dg/dg_method.jl")
+include("integrators/dg/dg_integrator.jl")
 
 export NoProjection, projection
 
