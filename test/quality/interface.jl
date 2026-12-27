@@ -116,6 +116,18 @@ const METHOD_INSTANCES = [
         QuadratureRule(2, [0.0, 0.5, 0.75], [0.125, 0.625, 0.25])),
     "AVF4(; evalpoint = :initial)" => AVF4(; evalpoint = :initial),
     "AVF4(; α = 0.0)" => AVF4(; α = 0.0),
+    # discrete-gradient integrators (non-default rules; nullary default runs above)
+    "DiscreteGradientMethod(GonzalezGradient(M))" => DiscreteGradientMethod(
+        GonzalezGradient([2.0 0.3; 0.3 1.5])),
+    "DiscreteGradientMethod(MeanValueGradient(3))" => DiscreteGradientMethod(
+        MeanValueGradient(3)),
+    "DiscreteGradientMethod(MeanValueGradient(asymmetric))" => DiscreteGradientMethod(
+        MeanValueGradient(QuadratureRule(2, [0.0, 0.5, 0.75], [0.125, 0.625, 0.25]))),
+    "DiscreteGradientMethod(ItohAbeGradient())" => DiscreteGradientMethod(
+        ItohAbeGradient()),
+    "DiscreteGradientMethod(ItohAbeGradient(; symmetric = true))" =>
+        DiscreteGradientMethod(
+            ItohAbeGradient(; symmetric = true)),
     # splitting and composition methods
     "Composition(Strang())" => Composition(Strang()),
     "Splitting([1, 2], [0.5, 0.5])" => Splitting([1, 2], [0.5, 0.5]),
