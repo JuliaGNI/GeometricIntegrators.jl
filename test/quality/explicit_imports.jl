@@ -54,9 +54,11 @@ const NON_PUBLIC_QUALIFIED = (
     :Dual,
     :JacobianConfig,
     :Tag,
+    :gradient!,
     :jacobian!,
     :partials,
     :pickchunksize,
+    :value,
     # GeometricIntegratorsBase
     :isfatal,
     :solver_options,
