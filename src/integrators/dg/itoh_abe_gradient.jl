@@ -41,8 +41,8 @@ function _itoh_abe_sweep!(out::AbstractVector, z_start::AbstractVector,
     H_prev = H_start === nothing ? convert(ST, H(w)) : convert(ST, H_start)
 
     @inbounds for i in 1:n
-        z_s_i = z_start[i]
-        z_e_i = z_end[i]
+        z_s_i = convert(ST, z_start[i])
+        z_e_i = convert(ST, z_end[i])
         if !isfinite(_dg_primal_value(z_s_i)) || !isfinite(_dg_primal_value(z_e_i))
             w[i] = z_e_i
             out[i] = _dg_nan(eltype(out))
@@ -84,7 +84,7 @@ function discrete_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁::A
 
     all_zero = true
     @inbounds for i in 1:n
-        if !iszero(z₁_u[i] - z₀_u[i])
+        if !iszero(convert(ST, z₁_u[i]) - convert(ST, z₀_u[i]))
             all_zero = false
             break
         end

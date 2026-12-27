@@ -1,6 +1,16 @@
 @inline _dg_primal_value(x) = x
 @inline _dg_primal_value(x::ForwardDiff.Dual) = _dg_primal_value(ForwardDiff.value(x))
 
+@inline _dg_all_finite(x) = isfinite(x)
+@inline function _dg_all_finite(x::ForwardDiff.Dual)
+    _dg_all_finite(ForwardDiff.value(x)) || return false
+    ps = ForwardDiff.partials(x)
+    for i in eachindex(ps)
+        _dg_all_finite(ps[i]) || return false
+    end
+    return true
+end
+
 @inline _dg_nan(::Type{T}) where {T} = convert(T, NaN)
 @inline function _dg_nan(::Type{ForwardDiff.Dual{Tag, V, N}}) where {Tag, V, N}
     nv = _dg_nan(V)
@@ -8,13 +18,19 @@
 end
 
 @inline function _dg_midpoint(a, b)
-    s = a + b
-    return isfinite(_dg_primal_value(s)) ? s / 2 : a / 2 + b / 2
+    T = float(promote_type(typeof(a), typeof(b)))
+    fa = convert(T, a)
+    fb = convert(T, b)
+    s = fa + fb
+    return _dg_all_finite(s) ? s / 2 : fa / 2 + fb / 2
 end
 
 @inline function _dg_safe_diff_div(a, b, d)
-    Δ = a - b
-    return isfinite(_dg_primal_value(Δ)) ? (Δ / d) : (a / d - b / d)
+    T = float(promote_type(typeof(a), typeof(b), typeof(d)))
+    fa = convert(T, a)
+    fb = convert(T, b)
+    Δ = fa - fb
+    return _dg_all_finite(Δ) ? (Δ / d) : (fa / d - fb / d)
 end
 
 @inline function _dg_state_type(z₀::AbstractVector, z₁::AbstractVector)

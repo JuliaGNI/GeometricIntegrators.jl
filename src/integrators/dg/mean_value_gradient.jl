@@ -81,7 +81,7 @@ function _mean_value_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁
 
     all_zero = true
     @inbounds for k in 1:n
-        if !iszero(z₁_u[k] - z₀_u[k])
+        if !iszero(convert(ST, z₁_u[k]) - convert(ST, z₀_u[k]))
             all_zero = false
             break
         end
@@ -97,13 +97,25 @@ function _mean_value_gradient!(∇̄::AbstractVector, z₀::AbstractVector, z₁
     bs = QuadratureRules.weights(quad)
 
     fill!(∇̄, zero(eltype(∇̄)))
+    half = one(PT) / 2
     for i in eachindex(cs, bs)
         cᵢ = convert(PT, cs[i])
         bᵢ = convert(PT, bs[i])
-        @inbounds for k in 1:n
-            d = z₁_u[k] - z₀_u[k]
-            z_q[k] = isfinite(_dg_primal_value(d)) ? (z₀_u[k] + cᵢ * d) :
-                     ((one(PT) - cᵢ) * z₀_u[k] + cᵢ * z₁_u[k])
+        omc = one(PT) - cᵢ
+        if cᵢ <= half
+            @inbounds for k in 1:n
+                z0k = convert(ST, z₀_u[k])
+                z1k = convert(ST, z₁_u[k])
+                d = z1k - z0k
+                z_q[k] = _dg_all_finite(d) ? (z0k + cᵢ * d) : (omc * z0k + cᵢ * z1k)
+            end
+        else
+            @inbounds for k in 1:n
+                z0k = convert(ST, z₀_u[k])
+                z1k = convert(ST, z₁_u[k])
+                d = z0k - z1k
+                z_q[k] = _dg_all_finite(d) ? (z1k + omc * d) : (omc * z0k + cᵢ * z1k)
+            end
         end
         ∇H!(g_tmp, z_q)
         @inbounds for k in 1:n
