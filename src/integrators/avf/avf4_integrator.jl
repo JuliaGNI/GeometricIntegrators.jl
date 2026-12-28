@@ -57,6 +57,11 @@ function Cache{ST}(problem::AVFProblemODE, ::AVF4) where {ST}
     AVF4Cache{ST}(initial_conditions(problem))
 end
 
+function Cache{ST}(problem::PoissonODEProblem, method::AVF4) where {ST}
+    _require_avf_vectorfield(method, problem)
+    AVF4Cache{ST}(initial_conditions(problem))
+end
+
 @inline CacheType(ST, ::AVFProblemODE, ::AVF4) = AVF4Cache{ST}
 
 @doc raw"""
@@ -132,6 +137,12 @@ end
 function components!(x::AbstractVector{ST}, sol, params,
         int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
     C = cache(int, ST)
+    n = length(C.x)
+    Base.require_one_based_indexing(x, sol.q)
+    length(x) == n || throw(DimensionMismatch(
+        "components!: x has length $(length(x)), expected $(n)"))
+    length(sol.q) == n || throw(DimensionMismatch(
+        "components!: sol.q has length $(length(sol.q)), expected $(n)"))
     q = C.q
     v = C.v
     v̄ = C.v̄
@@ -218,19 +229,26 @@ end
 function residual!(b::AbstractVector{ST}, x::AbstractVector{ST},
         int::GeometricIntegrator{<:AVF4, <:AVFProblemODE}) where {ST}
     C = cache(int, ST)
+    n = length(C.x)
+    Base.require_one_based_indexing(b, x)
+    length(x) == n || throw(DimensionMismatch(
+        "residual!: x has length $(length(x)), expected $(n)"))
+    length(b) == n || throw(DimensionMismatch(
+        "residual!: b has length $(length(b)), expected $(n)"))
     α = convert(ST, method(int).α)
-    v̄ = C.v̄
-    w₂ = C.w₂
+    v̄_u = Base.unalias(b, C.v̄)
     x_u = Base.unalias(b, x)
     if iszero(α)
-        for k in eachindex(b)
-            b[k] = v̄[k] - x_u[k]
+        @inbounds for k in 1:n
+            b[k] = v̄_u[k] - x_u[k]
         end
     else
-        for k in eachindex(b)
-            b[k] = (v̄[k] + α * w₂[k]) - x_u[k]
+        w₂_u = Base.unalias(b, C.w₂)
+        @inbounds for k in 1:n
+            b[k] = (v̄_u[k] + α * w₂_u[k]) - x_u[k]
         end
     end
+    return b
 end
 
 function components!(x::AbstractVector{ST}, sol, params,

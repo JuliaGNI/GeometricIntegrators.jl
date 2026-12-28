@@ -48,13 +48,16 @@ if "slow" in GROUPS
     @safetestset "Galerkin variational integrators" include("integrators/galerkin_integrators_tests.jl")
     @safetestset "Projection methods with VPRK integrators" include("projections/projections_vprk_tests.jl")
     @safetestset "Averaged vector field integrators" include("integrators/avf_integrators_tests.jl")
+    @safetestset "Averaged vector field Poisson integrators" include("integrators/avf_poisson_tests.jl")
     @safetestset "Discrete-gradient integrators" include("integrators/dg_integrators_tests.jl")
+    @safetestset "Discrete-gradient Poisson and metriplectic integrators" include("integrators/dg_poisson_metriplectic_tests.jl")
     @safetestset "SPARK integrators" include("spark/spark_integrators_tests.jl")
     @safetestset "Convergence: variational integrators" include("verification/variational_convergence_tests.jl")
     @safetestset "Convergence: degenerate variational integrators" include("verification/dvi_convergence_tests.jl")
     @safetestset "Convergence: SPARK integrators" include("verification/spark_convergence_tests.jl")
     @safetestset "Convergence: discontinuous Galerkin variational integrators" include("verification/dgvi_convergence_tests.jl")
     @safetestset "Convergence: projected integrators" include("verification/projection_convergence_tests.jl")
+    @safetestset "Convergence: discrete-gradient Poisson and metriplectic integrators" include("verification/dg_poisson_metriplectic_convergence_tests.jl")
 end
 if "broken" in GROUPS
     @safetestset "Solution steps" include("integration/solution_step_tests.jl")  # issue #248

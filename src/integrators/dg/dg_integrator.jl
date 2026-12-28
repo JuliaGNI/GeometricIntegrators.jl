@@ -84,7 +84,42 @@ function solversize(::DGMethod, problem::HODEProblem)
     length(vec(initial_conditions(problem).q)) + length(vec(initial_conditions(problem).p))
 end
 
-function default_options(method::DiscreteGradientMethod, problem::HODEProblem)
+const DGVectorProblem = Union{PoissonODEProblem, MetriplecticODEProblem}
+const DGProblem = Union{HODEProblem, DGVectorProblem}
+
+function solversize(::DGMethod, problem::DGVectorProblem)
+    length(vec(initial_conditions(problem).q))
+end
+
+function initial_guess!(sol, history, params,
+        int::GeometricIntegrator{<:DGMethod, <:DGVectorProblem})
+    C = cache(int)
+    isempty(C.x) && return nothing
+    RT = typeof(sol.t)
+    t̃ = sol.t - convert(RT, timestep(int)) / 2
+    ig = (t = t̃, q = C.z̄, q̇ = C.∇̄)
+    solutionstep!(ig, history, problem(int), iguess(int))
+    nlsolution(int) .= ig.q̇
+    return nothing
+end
+
+function update!(sol, params::OptionalParameters, x::AbstractVector{DT},
+        int::GeometricIntegrator{<:DGMethod, <:DGVectorProblem}) where {DT}
+    Base.require_one_based_indexing(sol.q, x)
+    n = length(cache(int).x)
+    length(sol.q) == n || throw(DimensionMismatch(
+        "update!: sol.q has length $(length(sol.q)), expected $(n)"))
+    length(x) == n || throw(DimensionMismatch(
+        "update!: x has length $(length(x)), expected $(n)"))
+    h = convert(DT, timestep(int))
+    x_u = Base.unalias(sol.q, x)
+    @inbounds for k in 1:n
+        sol.q[k] += h * x_u[k]
+    end
+    return nothing
+end
+
+function default_options(method::DiscreteGradientMethod, problem::DGProblem)
     T = datatype(problem)
     n = solversize(method, problem)
     base_tol = max(8, n) * eps(T)
@@ -283,4 +318,294 @@ function integrate_step!(sol, history, params,
     end
     update!(sol, params, nlsolution(int), int)
     return status
+end
+
+# Shared scalar, gradient, and analytic discrete-gradient Jacobian helpers for
+# `PoissonODEProblem` and `MetriplecticODEProblem`.
+
+struct _DGScalar{HF, RT, PT}
+    h::HF
+    t̃::RT
+    params::PT
+end
+
+(f::_DGScalar)(z::AbstractVector) = f.h(f.t̃, z, f.params)
+
+struct _DGGrad!{GF, RT, PT}
+    ∇H::GF
+    t̃::RT
+    params::PT
+end
+
+function (fg::_DGGrad!)(g::AbstractVector, z::AbstractVector)
+    fg.∇H(g, fg.t̃, z, fg.params)
+    return g
+end
+
+function _eval_discrete_gradient!(
+        ∇̄, z₀, z₁, Φ, ∇Φ, t̃, params, dg, Φ0_val, dg_cache)
+    Φ_cb = _DGScalar(Φ, t̃, params)
+    if ∇Φ !== nothing
+        ∇Φ_cb! = _DGGrad!(∇Φ, t̃, params)
+        discrete_gradient!(∇̄, z₀, z₁, Φ_cb, ∇Φ_cb!, dg; H0 = Φ0_val, cache = dg_cache)
+    else
+        discrete_gradient!(∇̄, z₀, z₁, Φ_cb, dg; H0 = Φ0_val, cache = dg_cache)
+    end
+    return nothing
+end
+
+struct _DGJacobianWorkspace{DT}
+    z₀::Vector{DT}
+    z₁::Vector{DT}
+    z̄::Vector{DT}
+    ∇̄::Vector{DT}
+    g1::Vector{DT}
+    v_row::Vector{DT}
+    mt_Δs::Vector{DT}
+    col_in::Vector{DT}
+    col_out::Vector{DT}
+    ej::Vector{DT}
+    dir_out::Vector{DT}
+    D_mat::Matrix{DT}
+    H_mat::Matrix{DT}
+    dg_cache::DiscreteGradientCache{DT}
+
+    function _DGJacobianWorkspace(
+            ::Type{DT}, n::Int, dg::AbstractDiscreteGradient) where {DT}
+        dg_cache = DiscreteGradientCache(dg, DT, n)
+        return new{DT}(
+            zeros(DT, n), zeros(DT, n), zeros(DT, n), zeros(DT, n),
+            zeros(DT, n), zeros(DT, n), zeros(DT, n), zeros(DT, n),
+            zeros(DT, n), zeros(DT, n), zeros(DT, n),
+            zeros(DT, n, n), zeros(DT, n, n), dg_cache)
+    end
+end
+
+function _accumulate_bracket_jacobian!(
+        J::AbstractMatrix, bracket!, dir!, const_bracket::Bool,
+        t̃, z̄::Vector{DT}, ∇̄::Vector{DT}, D_mat::Matrix{DT},
+        h::DT, half_h::DT, params, ws::_DGJacobianWorkspace{DT}) where {DT}
+    n = length(z̄)
+    col_in = ws.col_in
+    col_out = ws.col_out
+    ej = ws.ej
+    dir_out = ws.dir_out
+    fill!(ej, zero(DT))
+    for j in 1:n
+        @inbounds for i in 1:n
+            col_in[i] = D_mat[i, j]
+        end
+        bracket!(col_out, t̃, z̄, col_in, params)
+        @inbounds for i in 1:n
+            J[i, j] += h * col_out[i]
+        end
+        if !const_bracket
+            @inbounds ej[j] = one(DT)
+            dir!(dir_out, t̃, z̄, ∇̄, ej, params)
+            @inbounds ej[j] = zero(DT)
+            @inbounds for i in 1:n
+                J[i, j] += half_h * dir_out[i]
+            end
+        end
+    end
+    return nothing
+end
+
+# Compute both the discrete gradient `∇̄ = ∇̄Φ(z₀, z₁)` and its exact derivative
+# `D = ∂∇̄Φ(z₀, z₁) / ∂z₁` for `GonzalezGradient` (including the coincident `z₁ == z₀`
+# limit `(1/2) ∇²Φ(z₀)` and general square metric `M`).
+function _dg_value_and_jacobian!(
+        ∇̄::Vector{DT}, D::Matrix{DT}, z₀::Vector{DT}, z₁::Vector{DT},
+        Φ_cb, ∇Φ_cb!, hessΦ_cb!, dg::GonzalezGradient,
+        Φ0::Union{Nothing, DT}, ws::_DGJacobianWorkspace{DT}) where {DT}
+    n = length(z₀)
+    n == 0 && return nothing
+    if _dg_any_nonfinite(z₀, z₁, n)
+        fill!(∇̄, _dg_nan(DT))
+        fill!(D, _dg_nan(DT))
+        return nothing
+    end
+
+    z̄ = ws.z̄
+    @inbounds for i in 1:n
+        z̄[i] = _dg_midpoint(z₀[i], z₁[i])
+    end
+
+    scale = zero(DT)
+    @inbounds for i in 1:n
+        a = abs(z₁[i] - z₀[i])
+        if a > scale
+            scale = a
+        end
+    end
+
+    half = one(DT) / 2
+    if iszero(scale)
+        ∇Φ_cb!(∇̄, z̄)
+        hessΦ_cb!(D, z̄)
+        @inbounds for k in eachindex(D)
+            D[k] *= half
+        end
+        return nothing
+    end
+
+    Δs = ws.dg_cache.buf2
+    cs = ws.dg_cache.buf3
+    scale_overflow = !isfinite(scale)
+    if scale_overflow
+        half_scale = zero(DT)
+        @inbounds for i in 1:n
+            a = abs(z₁[i] / 2 - z₀[i] / 2)
+            if a > half_scale
+                half_scale = a
+            end
+        end
+        @inbounds for i in 1:n
+            Δs[i] = (z₁[i] / 2 - z₀[i] / 2) / half_scale
+        end
+    else
+        half_scale = zero(DT)
+        @inbounds for i in 1:n
+            Δs[i] = (z₁[i] - z₀[i]) / scale
+        end
+    end
+
+    if dg.metric === nothing
+        denom = dot(Δs, Δs)
+        u_s = Δs
+    else
+        mul!(cs, dg.metric, Δs)
+        denom = dot(Δs, cs)
+        if isfinite(denom) && denom <= zero(DT)
+            throw(ArgumentError(
+                "GonzalezGradient: metric inner product Δ' * M * Δ must be positive for z₁ ≠ z₀, got $(denom)"))
+        end
+        u_s = cs
+    end
+
+    ∇Φ_cb!(∇̄, z̄)
+    g_dot_Δs = dot(∇̄, Δs)
+
+    Φ_z0 = Φ0 !== nothing ? Φ0 : convert(DT, Φ_cb(z₀))
+    Φ_z1 = convert(DT, Φ_cb(z₁))
+    ΔΦ_scaled = scale_overflow ? (_dg_safe_diff_div(Φ_z1, Φ_z0, half_scale) / 2) :
+                _dg_safe_diff_div(Φ_z1, Φ_z0, scale)
+    αs = (ΔΦ_scaled - g_dot_Δs) / denom
+
+    ∇Φ_cb!(ws.g1, z₁)
+    hessΦ_cb!(D, z̄)
+    mul!(ws.v_row, transpose(D), Δs)
+
+    if dg.metric === nothing
+        @inbounds for i in 1:n
+            ws.mt_Δs[i] = 2 * Δs[i]
+        end
+    else
+        mul!(ws.mt_Δs, transpose(dg.metric), Δs)
+        @inbounds for i in 1:n
+            ws.mt_Δs[i] += u_s[i]
+        end
+    end
+
+    @inbounds for i in 1:n
+        diff_g = ws.g1[i] - ∇̄[i] - αs * ws.mt_Δs[i]
+        scaled_diff = scale_overflow ? ((diff_g / half_scale) * half) : (diff_g / scale)
+        ws.v_row[i] = scaled_diff - half * ws.v_row[i]
+    end
+
+    α_unscaled = scale_overflow ? ((αs / half_scale) * half) : (αs / scale)
+    inv_denom = one(DT) / denom
+    if dg.metric === nothing
+        @inbounds for j in 1:n
+            vrj = ws.v_row[j] * inv_denom
+            for i in 1:n
+                D[i, j] = half * D[i, j] + u_s[i] * vrj
+            end
+            D[j, j] += α_unscaled
+        end
+    else
+        M = dg.metric
+        @inbounds for j in 1:n
+            vrj = ws.v_row[j] * inv_denom
+            for i in 1:n
+                D[i, j] = half * D[i, j] + α_unscaled * convert(DT, M[i, j]) + u_s[i] * vrj
+            end
+        end
+    end
+
+    @inbounds for i in 1:n
+        ∇̄[i] += αs * u_s[i]
+    end
+    return nothing
+end
+
+# Compute both `∇̄ = ∑ bᵢ ∇Φ(zᵢ)` and `D = ∑ bᵢ cᵢ ∇²Φ(zᵢ)` for `MeanValueGradient`.
+function _dg_value_and_jacobian!(
+        ∇̄::Vector{DT}, D::Matrix{DT}, z₀::Vector{DT}, z₁::Vector{DT},
+        Φ_cb, ∇Φ_cb!, hessΦ_cb!, dg::MeanValueGradient,
+        Φ0::Union{Nothing, DT}, ws::_DGJacobianWorkspace{DT}) where {DT}
+    n = length(z₀)
+    n == 0 && return nothing
+    if _dg_any_nonfinite(z₀, z₁, n)
+        fill!(∇̄, _dg_nan(DT))
+        fill!(D, _dg_nan(DT))
+        return nothing
+    end
+
+    quad = dg.quadrature
+    cs = QuadratureRules.nodes(quad)
+    bs = QuadratureRules.weights(quad)
+
+    all_zero = true
+    @inbounds for k in 1:n
+        if !iszero(z₁[k] - z₀[k])
+            all_zero = false
+            break
+        end
+    end
+    if all_zero
+        ∇Φ_cb!(∇̄, z₀)
+        hessΦ_cb!(D, z₀)
+        bc_sum = zero(DT)
+        for i in eachindex(cs, bs)
+            bc_sum += convert(DT, bs[i]) * convert(DT, cs[i])
+        end
+        @inbounds for k in eachindex(D)
+            D[k] *= bc_sum
+        end
+        return nothing
+    end
+
+    z_q = ws.dg_cache.buf1
+    g_tmp = ws.dg_cache.buf2
+    H_tmp = ws.H_mat
+    fill!(∇̄, zero(DT))
+    fill!(D, zero(DT))
+    half = one(DT) / 2
+    for i in eachindex(cs, bs)
+        cᵢ = convert(DT, cs[i])
+        bᵢ = convert(DT, bs[i])
+        omc = one(DT) - cᵢ
+        if cᵢ <= half
+            @inbounds for k in 1:n
+                d = z₁[k] - z₀[k]
+                z_q[k] = isfinite(d) ? (z₀[k] + cᵢ * d) : (omc * z₀[k] + cᵢ * z₁[k])
+            end
+        else
+            @inbounds for k in 1:n
+                d = z₀[k] - z₁[k]
+                z_q[k] = isfinite(d) ? (z₁[k] + omc * d) : (omc * z₀[k] + cᵢ * z₁[k])
+            end
+        end
+        ∇Φ_cb!(g_tmp, z_q)
+        hessΦ_cb!(H_tmp, z_q)
+        @inbounds for k in 1:n
+            ∇̄[k] += bᵢ * g_tmp[k]
+        end
+        bc = bᵢ * cᵢ
+        @inbounds for k in eachindex(D)
+            D[k] += bc * H_tmp[k]
+        end
+    end
+    return nothing
 end

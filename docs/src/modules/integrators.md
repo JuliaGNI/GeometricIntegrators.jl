@@ -126,6 +126,8 @@ Modules = [GeometricIntegrators.Integrators]
 Pages   = [
             "integrators/dg/dg_method.jl",
             "integrators/dg/dg_integrator.jl",
+            "integrators/dg/dg_poisson_integrator.jl",
+            "integrators/dg/dg_metriplectic_integrator.jl",
         ]
 ```
 

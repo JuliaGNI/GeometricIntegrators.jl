@@ -49,6 +49,7 @@ import GeometricIntegratorsBase: isodemethod, ispodemethod, ishodemethod, isiode
                                  islodemethod, issodemethod
 import GeometricIntegratorsBase: isdaemethod, ispdaemethod, ishdaemethod, isidaemethod,
                                  isldaemethod
+import GeometricIntegratorsBase: ispoissonmethod, ismetriplecticmethod
 import GeometricIntegratorsBase: default_solver, default_iguess,
                                  solversize, discrete_gradient!
 
@@ -101,6 +102,7 @@ export isexplicit, isimplicit, issymmetric, issymplectic, isenergypreserving,
        isstifflyaccurate
 export isodemethod, ispodemethod, ishodemethod, isiodemethod, islodemethod, issodemethod
 export isdaemethod, ispdaemethod, ishdaemethod, isidaemethod, isldaemethod
+export ispoissonmethod, ismetriplecticmethod
 
 # include("integrators/methods.jl")
 
@@ -214,6 +216,8 @@ include("integrators/dg/mean_value_gradient.jl")
 include("integrators/dg/itoh_abe_gradient.jl")
 include("integrators/dg/dg_method.jl")
 include("integrators/dg/dg_integrator.jl")
+include("integrators/dg/dg_poisson_integrator.jl")
+include("integrators/dg/dg_metriplectic_integrator.jl")
 
 export NoProjection, projection
 
