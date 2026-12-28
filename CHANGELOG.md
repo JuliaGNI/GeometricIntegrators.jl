@@ -11,7 +11,68 @@ are the original release notes, kept verbatim. Versions 0.12 – 0.14 were never
 remain a gap.
 
 
-## [Unreleased] — targeting 0.22.1
+## [0.22.1] — 2026-12-28
+
+### New Features
+
+* **Add `AverageVectorField` and `AVF4` integrators.** `AverageVectorField` (second order) and
+  `AVF4` (third order with `evalpoint = :initial` and fourth order with `evalpoint = :midpoint`,
+  following Quispel & McLaren 2008) integrate unconstrained `ODEProblem`, `PODEProblem`,
+  `HODEProblem`, and `PoissonODEProblem` (with `hasvectorfield(prob) == true`, refusing
+  `!hasvectorfield` problems upfront and `MetriplecticODEProblem`), as well as `SubstepProblem`
+  via `Composition` (direct `integrate` on a `SubstepProblem` fails upstream in
+  `GeometricSolutions`, K79), in `Float32`, `Float64`, and `BigFloat`. Both preserve energy on
+  Hamiltonian and constant-bracket Poisson systems; `AverageVectorField` wires an analytic step
+  Jacobian via `initsolver` when `jacobian` is supplied on `PoissonODEProblem`, and 2-argument
+  `isenergypreserving(::AVFMethod, ::PoissonODEProblem)` returns `isconstantbracket(prob)`.
+* **Add concrete discrete-gradient rules (`GonzalezGradient`, `MeanValueGradient`, `AVFGradient`,
+  `ItohAbeGradient`) and `DiscreteGradientCache`.** All rules subtype
+  `GeometricIntegratorsBase.AbstractDiscreteGradient` and extend `discrete_gradient!` with a
+  uniform 6-argument signature (plus 5-argument `∇H!`-only for `MeanValueGradient` and 5-argument
+  `H`-only `ForwardDiff` fallback for all rules), supporting `Float32`, `Float64`, `BigFloat`,
+  `ForwardDiff.Dual` composability including at coincident points `z₁ = z₀`,
+  overflow/underflow-safe Gonzalez scaling, and zero-allocation cached evaluation.
+* **Add `DGMethod` and `DiscreteGradientMethod` for canonical Hamiltonian, non-canonical Poisson,
+  and metriplectic ODEs.** `DiscreteGradientMethod(dg)` (defaulting to `GonzalezGradient()`)
+  integrates `HODEProblem`, `PoissonODEProblem`, and both coupled and purely dissipative
+  `MetriplecticODEProblem` systems with any `AbstractDiscreteGradient` rule (`GonzalezGradient`,
+  `MeanValueGradient` / `AVFGradient`, `ItohAbeGradient`, or custom rules) in `Float32`,
+  `Float64`, and `BigFloat`. It conserves autonomous and frozen-midpoint Hamiltonians on canonical
+  and state-dependent Poisson systems (up to quadrature error for `MeanValueGradient` unless the
+  quadrature integrates the segment gradient exactly) and produces discrete entropy monotonically
+  on metriplectic systems, with per-step `H0`/`S0` reuse, gradient-free and `!hasinitialguess`
+  support, zero-allocation warm `residual!` evaluation, and analytic step Jacobians via
+  `initsolver` for `GonzalezGradient` and `MeanValueGradient` with automatic `ForwardDiff`
+  fallback.
+* **Extend `ispoissonmethod`, `ismetriplecticmethod`, and 2-argument `isenergypreserving` on
+  `DGMethod` and `AVFMethod`.** `ispoissonmethod` returns `true` for both families,
+  `ismetriplecticmethod` returns `true` for `DGMethod` and `false` for `AVFMethod`, and
+  `isenergypreserving(::DGMethod, prob::MetriplecticODEProblem)` returns
+  `hashamiltonian(prob) ? missing : false`.
+
+### Compatibility
+
+* **Raise `[compat]` bounds to `GeometricEquations = "0.21.11"` and
+  `GeometricIntegratorsBase = "0.8.7"`.** This provides `PoissonODEProblem`,
+  `MetriplecticODEProblem`, `isconstantbracket`, `isconstantmetric`, `AbstractDiscreteGradient`,
+  `discrete_gradient!`, `ispoissonmethod`, `ismetriplecticmethod`, and `!hasinitialguess`
+  extrapolation support. Test and docs environments also allow `GeometricProblems` `0.11`.
+
+### Fixes
+
+* **Remove undefined `Solution` from `Integrators` exports.** `using GeometricIntegrators` no
+  longer exports an undefined `Solution` binding that threw an `UndefVarError` on access.
+* **Type `MethodList.header` and `MethodList.data` concretely.** `MethodList` stores
+  `header::Vector{String}` and `data::Matrix{Union{String, Missing}}` instead of `Any`, and
+  constructs cleanly for empty method tuples.
+* **Name `VPRKpInternal` in `projection_parameter` error messages.** Errors raised for non-finite
+  or mismatched `R(∞)` now list `VPRKpInternal` among the methods accepting the `R∞` keyword.
+* **Correct VPRK, PGLRK, splitting and audit documentation.** Fix the sum index and null-vector
+  factor in the `VPRK` docstring, the signs and step-size factor `h` in the Lobatto discrete
+  action of the VPRK manual, the degenerate-Lagrangian caveat on `VPRKLobattoIIICIIIC̄` and
+  `VPRKLobattoIIIC̄IIIC`, the standalone `LobattoIIIG(3)` listing in `docs/src/audit.md`, the test
+  path in the `PGLRK` docstring, and the listed order of `McLachlan4` (order 4) on the splitting
+  and tutorial pages.
 
 ### Documentation
 
