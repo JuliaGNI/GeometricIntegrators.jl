@@ -40,3 +40,6 @@ docs/src/images/*.png
 # committed for packages, but should be committed for applications that require a static
 # environment.
 Manifest.toml
+
+# Generated script outputs (e.g. scripts/readme_animations.jl)
+/results

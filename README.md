@@ -142,11 +142,15 @@ transport that collapses the banana orbit inward. The symmetric-projected variat
 drift surface with bounded errors ($|\Delta H / H_0| \le 5.6 \times 10^{-5}$,
 $|\Delta P_\zeta / P_{\zeta,0}| \le 6.3 \times 10^{-6}$) and zero secular drift.
 
-Both animations above can be reproduced from the repository root with:
+Both animations above can be reproduced from the repository root (requiring `img2webp` from the
+`webp` package on `PATH`, e.g. `brew install webp` or `apt install webp`):
 
 ```sh
+julia --startup-file=no --project=docs -e 'using Pkg; Pkg.instantiate()'
 julia --startup-file=no --project=docs scripts/readme_animations.jl --results-dir results
 ```
+
+Pass `--keyframes-only` to render static keyframe PNGs without `img2webp`.
 
 
 ## Choosing an Integrator
@@ -154,11 +158,20 @@ julia --startup-file=no --project=docs scripts/readme_animations.jl --results-di
 | System structure | Problem type | Recommended methods | Preserved structure |
 |:-----------------|:-------------|:--------------------|:--------------------|
 | Canonical Hamiltonian | `HODEProblem`, `PODEProblem` | `Gauss(s)`, `LobattoIIIAIIIB(s)` | Canonical symplectic form, quadratic invariants (`Gauss`) |
-| Separable / split ODE | `SODEProblem`, `HODEProblem` | `Strang()`, `McLachlan4()`, `LobattoIIIAIIIB(2)` | Explicit, symplectic, time-reversible |
+| Separable Hamiltonian | `HODEProblem`, `PODEProblem` | `LobattoIIIAIIIB(2)` | Explicit (when separable), canonical symplectic form, time-reversible |
+| Split ODE | `SODEProblem` | `Strang()`, `McLachlan4()` | Explicit, time-reversible; preserves structure shared by subflows |
 | Regular Lagrangian | `LODEProblem` | `VPRKGauss(s)`, `CGVI(...)` | Discrete Euler–Lagrange / symplectic form, Noether momenta |
-| Degenerate Lagrangian | `LODEProblem`, `IODEProblem` | `VPRKpSymmetric(Gauss(s))`, `DVRK(Gauss(s))`, `CMDVI()` | Non-canonical symplectic form on constraint manifold |
-| Lie–Poisson / Metriplectic | `PoissonODEProblem`, `MetriplecticODEProblem` | `DiscreteGradientMethod(GonzalezGradient())`, `AverageVectorField()`, `AVF4()` | Exact energy conservation, Casimirs, entropy monotonicity |
-| Constrained DAE / SDE | `DAEProblem`, `HDAEProblem`, `SDEProblem` | SPARK methods, projected VPRK, stochastic RK / PRK | Algebraic constraints, symplectic / variational structure |
+| Degenerate Lagrangian | `LODEProblem`, `IODEProblem` | `VPRKpSymmetric(Gauss(s))`, `DVRK(Gauss(s))`\*, `CMDVI()`\* | Non-canonical symplectic form on constraint manifold |
+| Poisson / Lie–Poisson | `PoissonODEProblem`, `HODEProblem` | `DiscreteGradientMethod(GonzalezGradient())` | Energy conservation to solver tolerance (including state-dependent brackets) |
+| Constant-bracket Hamiltonian / Poisson | `HODEProblem`, `PoissonODEProblem` (constant bracket) | `AverageVectorField()`, `AVF4()` | Energy conservation to quadrature / solver tolerance (constant skew-symmetric bracket only) |
+| Metriplectic / GENERIC | `MetriplecticODEProblem` | `DiscreteGradientMethod(GonzalezGradient())` | Energy conservation (under discrete degeneracy $G\bar\nabla H = 0$), entropy monotonicity (for PSD $G$, $P\bar\nabla S = 0$) |
+| Constrained DAE | `DAEProblem`, `PDAEProblem`, `HDAEProblem`, `LDAEProblem` | `SymmetricProjection(Gauss(s))` (`DAEProblem`), `SymmetricProjection(PartitionedGauss(s))` (`PDAEProblem`, `HDAEProblem`), `SPARK` methods (`PDAEProblem`, `HDAEProblem`, `IDAEProblem`, `LDAEProblem`) | Algebraic constraints, symplectic / variational structure |
+
+\* `DVRK(Gauss(s))` (and other `DVIMethod`s such as `CMDVI()`) guarantee symplecticity and full
+order $2s$ only in a polarised gauge with $\vartheta_\mu = 0$ for $\mu > d/2$, invertible
+$\partial \vartheta_\mu / \partial q^\nu$ ($\mu \le d/2 < \nu$), and consistent initial momentum
+$p_0 = \vartheta(q_0)$; outside that gauge, `DVRK` drops to order $s$ and is not guaranteed
+symplectic.
 
 See the [full documentation](https://juliagni.github.io/GeometricIntegrators.jl/stable) for the
 complete catalogue of problem types, integrators, projections, and nonlinear solvers.

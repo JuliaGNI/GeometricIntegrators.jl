@@ -183,11 +183,16 @@ function build_header!(fig::Figure, th::ThemeSpec, title::String, subtitle::Stri
     return (left, right)
 end
 
-function encode_webp(frames_dir::String, out_webp::String; fps::Int = 28,
-        hold_ms::Int = 1400, quality::Int = 82)
+function find_img2webp()
     img2webp = Sys.which("img2webp")
     img2webp === nothing &&
         error("`img2webp` is not on PATH; install `webp` (e.g. `brew install webp` or `apt install webp`)")
+    return img2webp
+end
+
+function encode_webp(frames_dir::String, out_webp::String; fps::Int = 28,
+        hold_ms::Int = 1400, quality::Int = 82)
+    img2webp = find_img2webp()
     pngs = sort(filter(f -> endswith(f, ".png"), readdir(frames_dir; join = true)))
     frame_ms = round(Int, 1000 / fps)
     args = String["-loop", "0", "-mixed", "-q", string(quality), "-m", "4"]
@@ -195,9 +200,202 @@ function encode_webp(frames_dir::String, out_webp::String; fps::Int = 28,
         d = (i == length(pngs)) ? hold_ms : frame_ms
         push!(args, "-d", string(d), p)
     end
-    push!(args, "-o", out_webp)
-    run(pipeline(Cmd([img2webp; args]); stdout = devnull, stderr = devnull))
+    out_dir = dirname(abspath(out_webp))
+    tmp_webp = tempname(out_dir; cleanup = false) * ".webp"
+    push!(args, "-o", tmp_webp)
+    errbuf = IOBuffer()
+    try
+        run(pipeline(Cmd([img2webp; args]); stdout = devnull, stderr = errbuf))
+        mv(tmp_webp, out_webp; force = true)
+    catch err
+        isfile(tmp_webp) && rm(tmp_webp; force = true)
+        msg = strip(String(take!(errbuf)))
+        isempty(msg) ? rethrow(err) : error("img2webp failed: $msg")
+    end
     return filesize(out_webp)
+end
+
+function render_comparison(
+        decorate_orbit!::F1, decorate_err2!::F2, format_time::F3,
+        th::ThemeSpec, outdir::String;
+        stem::String, title::String, subtitle::String,
+        geo_label::String, rk4_label::String, init_time_str::String,
+        orbit_title::String, orbit_xlabel, orbit_ylabel,
+        orbit_limits, orbit_xticks, orbit_yticks,
+        err1_title::String, err1_ylabel, err1_limits, err1_xticks, err1_yticks,
+        err1_floor::Float64, err1_rk4_lw::Float64, err1_geo_lw::Float64,
+        err2_title::String, err2_xlabel, err2_ylabel, err2_limits, err2_xticks, err2_yticks,
+        err2_floor::Float64, err2_rk4_lw::Float64, err2_geo_lw::Float64,
+        ts::Vector{Float64},
+        rk4_hx::Vector{Float64}, rk4_hy::Vector{Float64}, rk4_ht::Vector{Float64},
+        geo_hx::Vector{Float64}, geo_hy::Vector{Float64},
+        rk4_e1::Vector{Float64}, geo_e1::Vector{Float64},
+        rk4_e2::Vector{Float64}, geo_e2::Vector{Float64},
+        wake_rk4_alpha::Float64, wake_rk4_lw::Float64,
+        tail_len::Int, tail_power::Float64, glow_power::Float64,
+        nframes::Int, fps::Int, keyframes_only::Bool = false) where {F1, F2, F3}
+    fig = Figure(size = (960, 500), backgroundcolor = th.bg,
+        figure_padding = (14, 18, 12, 14))
+
+    time_str = Observable(init_time_str)
+    build_header!(fig, th, title, subtitle, geo_label, rk4_label, time_str)
+
+    ax_orb = Axis(fig[2:3, 1];
+        title = orbit_title,
+        xlabel = orbit_xlabel, ylabel = orbit_ylabel,
+        aspect = DataAspect(),
+        limits = orbit_limits,
+        xticks = orbit_xticks,
+        yticks = orbit_yticks
+    )
+    style_axis!(ax_orb, th)
+    decorate_orbit!(ax_orb)
+
+    ax_e1 = Axis(fig[2, 2];
+        title = err1_title,
+        ylabel = err1_ylabel,
+        yscale = log10,
+        limits = err1_limits,
+        xticks = err1_xticks,
+        yticks = err1_yticks,
+        xticklabelsvisible = false
+    )
+    style_axis!(ax_e1, th)
+
+    ax_e2 = Axis(fig[3, 2];
+        title = err2_title,
+        xlabel = err2_xlabel,
+        ylabel = err2_ylabel,
+        yscale = log10,
+        limits = err2_limits,
+        xticks = err2_xticks,
+        yticks = err2_yticks
+    )
+    style_axis!(ax_e2, th)
+    decorate_err2!(ax_e2)
+
+    colsize!(fig.layout, 1, Relative(0.49))
+    colsize!(fig.layout, 2, Relative(0.51))
+    rowsize!(fig.layout, 1, Auto())
+    rowgap!(fig.layout, 1, 10)
+    rowgap!(fig.layout, 2, 10)
+    colgap!(fig.layout, 1, 16)
+
+    rk4_d1 = safe_log_err(rk4_e1; floor = err1_floor)
+    geo_d1 = safe_log_err(geo_e1; floor = err1_floor)
+    rk4_d2 = safe_log_err(rk4_e2; floor = err2_floor)
+    geo_d2 = safe_log_err(geo_e2; floor = err2_floor)
+
+    rk4_wake = Observable(Point2f[Point2f(rk4_hx[1], rk4_hy[1])])
+    geo_wake = Observable(Point2f[Point2f(geo_hx[1], geo_hy[1])])
+
+    rk4_tail = Observable(Point2f[Point2f(rk4_hx[1], rk4_hy[1])])
+    geo_tail = Observable(Point2f[Point2f(geo_hx[1], geo_hy[1])])
+    rk4_tail_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, 1.0)])
+    geo_tail_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 1.0)])
+    rk4_glow_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, th.tail_glow_alpha)])
+    geo_glow_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, th.tail_glow_alpha)])
+
+    rk4_head = Observable(Point2f[Point2f(rk4_hx[1], rk4_hy[1])])
+    geo_head = Observable(Point2f[Point2f(geo_hx[1], geo_hy[1])])
+
+    t_obs = Observable(Float64[ts[1]])
+    rk4_e1_obs = Observable(Float64[rk4_d1[1]])
+    geo_e1_obs = Observable(Float64[geo_d1[1]])
+    rk4_e2_obs = Observable(Float64[rk4_d2[1]])
+    geo_e2_obs = Observable(Float64[geo_d2[1]])
+
+    rk4_e1_pt = Observable(Point2f[Point2f(ts[1], rk4_d1[1])])
+    geo_e1_pt = Observable(Point2f[Point2f(ts[1], geo_d1[1])])
+    rk4_e2_pt = Observable(Point2f[Point2f(ts[1], rk4_d2[1])])
+    geo_e2_pt = Observable(Point2f[Point2f(ts[1], geo_d2[1])])
+
+    lines!(ax_orb, rk4_wake;
+        color = RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, wake_rk4_alpha),
+        linewidth = wake_rk4_lw)
+    lines!(ax_orb, geo_wake;
+        color = RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 0.16),
+        linewidth = 1.0)
+
+    lines!(ax_orb, rk4_tail; color = rk4_glow_col, linewidth = 6.5, linecap = :round)
+    lines!(ax_orb, geo_tail; color = geo_glow_col, linewidth = 6.8, linecap = :round)
+    lines!(ax_orb, rk4_tail; color = rk4_tail_col, linewidth = 2.6, linecap = :round)
+    lines!(ax_orb, geo_tail; color = geo_tail_col, linewidth = 2.8, linecap = :round)
+
+    scatter!(ax_orb, rk4_head; color = th.rk4_glow, markersize = 20)
+    scatter!(ax_orb, rk4_head; color = th.rk4_color, markersize = 8.5,
+        strokecolor = th.bg, strokewidth = 1.1)
+    scatter!(ax_orb, geo_head; color = th.geo_glow, markersize = 20)
+    scatter!(ax_orb, geo_head; color = th.geo_color, markersize = 8.5,
+        strokecolor = th.bg, strokewidth = 1.1)
+
+    lines!(ax_e1, t_obs, rk4_e1_obs; color = th.rk4_color, linewidth = err1_rk4_lw)
+    lines!(ax_e1, t_obs, geo_e1_obs; color = th.geo_color, linewidth = err1_geo_lw)
+    scatter!(ax_e1, rk4_e1_pt; color = th.rk4_color, markersize = 7,
+        strokecolor = th.bg, strokewidth = 1.0)
+    scatter!(ax_e1, geo_e1_pt; color = th.geo_color, markersize = 7,
+        strokecolor = th.bg, strokewidth = 1.0)
+
+    lines!(ax_e2, t_obs, rk4_e2_obs; color = th.rk4_color, linewidth = err2_rk4_lw)
+    lines!(ax_e2, t_obs, geo_e2_obs; color = th.geo_color, linewidth = err2_geo_lw)
+    scatter!(ax_e2, rk4_e2_pt; color = th.rk4_color, markersize = 7,
+        strokecolor = th.bg, strokewidth = 1.0)
+    scatter!(ax_e2, geo_e2_pt; color = th.geo_color, markersize = 7,
+        strokecolor = th.bg, strokewidth = 1.0)
+
+    total_dense = length(rk4_ht)
+
+    function update_frame!(frac::Float64)
+        k_dense = clamp(round(Int, 1 + frac * (total_dense - 1)), 2, total_dense)
+        k_step = clamp(round(Int, 1 + frac * (length(ts) - 1)), 2, length(ts))
+        k0 = max(1, k_dense - tail_len)
+
+        time_str[] = format_time(rk4_ht[k_dense])
+
+        rk4_wake[] = [Point2f(rk4_hx[i], rk4_hy[i]) for i in 1:k_dense]
+        geo_wake[] = [Point2f(geo_hx[i], geo_hy[i]) for i in 1:k_dense]
+
+        ntail = k_dense - k0 + 1
+        rk4_tail[] = [Point2f(rk4_hx[i], rk4_hy[i]) for i in k0:k_dense]
+        geo_tail[] = [Point2f(geo_hx[i], geo_hy[i]) for i in k0:k_dense]
+        rk4_tail_col[] = tail_colors(th.rk4_color, ntail; power = tail_power, max_alpha = 1.0)
+        geo_tail_col[] = tail_colors(th.geo_color, ntail; power = tail_power, max_alpha = 1.0)
+        rk4_glow_col[] = tail_colors(th.rk4_color, ntail; power = glow_power,
+            max_alpha = th.tail_glow_alpha)
+        geo_glow_col[] = tail_colors(th.geo_color, ntail; power = glow_power,
+            max_alpha = th.tail_glow_alpha)
+
+        rk4_head[] = [Point2f(rk4_hx[k_dense], rk4_hy[k_dense])]
+        geo_head[] = [Point2f(geo_hx[k_dense], geo_hy[k_dense])]
+
+        t_obs[] = ts[2:k_step]
+        rk4_e1_obs[] = rk4_d1[2:k_step]
+        geo_e1_obs[] = geo_d1[2:k_step]
+        rk4_e2_obs[] = rk4_d2[2:k_step]
+        geo_e2_obs[] = geo_d2[2:k_step]
+
+        rk4_e1_pt[] = [Point2f(ts[k_step], rk4_d1[k_step])]
+        geo_e1_pt[] = [Point2f(ts[k_step], geo_d1[k_step])]
+        rk4_e2_pt[] = [Point2f(ts[k_step], rk4_d2[k_step])]
+        geo_e2_pt[] = [Point2f(ts[k_step], geo_d2[k_step])]
+    end
+
+    if keyframes_only
+        update_frame!(0.95)
+        out_png = joinpath(outdir, "$(stem)_$(th.name)_keyframe.png")
+        save(out_png, fig; px_per_unit = 1.5)
+        return out_png
+    end
+
+    out_webp = joinpath(outdir, "$(stem)_$(th.name).webp")
+    mktempdir() do fdir
+        for fi in 1:nframes
+            update_frame!((fi - 1) / (nframes - 1))
+            save(joinpath(fdir, "frame_$(lpad(fi, 4, '0')).png"), fig; px_per_unit = 1.25)
+        end
+        encode_webp(fdir, out_webp; fps = fps, hold_ms = 1400, quality = 82)
+    end
+    return out_webp
 end
 
 # -----------------------------------------------------------------------------
@@ -264,195 +462,72 @@ end
 
 function render_kepler(data, th::ThemeSpec, outdir::String;
         nframes::Int = 240, fps::Int = 28, keyframes_only::Bool = false)
-    fig = Figure(size = (960, 500), backgroundcolor = th.bg,
-        figure_padding = (14, 18, 12, 14))
-
-    time_str = Observable("t =  0.0   (0.0 orbits)")
-    build_header!(fig, th,
-        "Kepler Two-Body Problem",
-        "Canonical Hamiltonian  •  eccentricity e = 0.6,  Δt = 0.14  (4th-order methods)",
-        "Gauss(2)  (symplectic)", "RK4  (classical)", time_str)
-
-    ax_orb = Axis(fig[2:3, 1];
-        title = "Physical Orbit  (q₁, q₂)",
-        xlabel = L"q_1", ylabel = L"q_2",
-        aspect = DataAspect(),
-        limits = ((-1.78, 0.62), (-1.06, 1.06)),
-        xticks = [-1.5, -1.0, -0.5, 0.0, 0.5],
-        yticks = [-1.0, -0.5, 0.0, 0.5, 1.0]
-    )
-    style_axis!(ax_orb, th)
-
-    θc = range(0, 2π; length = 200)
-    for r in (0.5, 1.0, 1.5)
-        lines!(ax_orb, r .* cos.(θc), r .* sin.(θc);
-            color = RGBAf(th.ref_line.r, th.ref_line.g, th.ref_line.b, 0.09),
-            linewidth = 0.8)
-    end
-    lines!(ax_orb, data.ref_x, data.ref_y;
-        color = th.ref_line, linestyle = :dash, linewidth = 1.1)
-
-    scatter!(ax_orb, [0.0], [0.0];
-        color = RGBAf(th.star_glow.r, th.star_glow.g, th.star_glow.b, 0.14),
-        markersize = 32)
-    scatter!(ax_orb, [0.0], [0.0];
-        color = RGBAf(th.star_glow.r, th.star_glow.g, th.star_glow.b, 0.30),
-        markersize = 19)
-    scatter!(ax_orb, [0.0], [0.0]; color = th.star_core, markersize = 9.5)
-
-    ax_H = Axis(fig[2, 2];
-        title = "Relative Energy Error",
-        ylabel = L"|\Delta H / H_0|",
-        yscale = log10,
-        limits = ((0.0, data.T), (1e-6, 0.5)),
-        xticks = [0, 15, 30, 45, 60, 75],
-        yticks = ([1e-5, 1e-4, 1e-3, 1e-2, 1e-1],
-            [L"10^{-5}", L"10^{-4}", L"10^{-3}", L"10^{-2}", L"10^{-1}"]),
-        xticklabelsvisible = false
-    )
-    style_axis!(ax_H, th)
-
-    ax_L = Axis(fig[3, 2];
-        title = "Relative Angular Momentum Error",
-        xlabel = L"t",
-        ylabel = L"|\Delta L / L_0|",
-        yscale = log10,
-        limits = ((0.0, data.T), (1e-16, 0.1)),
-        xticks = [0, 15, 30, 45, 60, 75],
-        yticks = ([1e-15, 1e-12, 1e-9, 1e-6, 1e-3],
-            [L"10^{-15}", L"10^{-12}", L"10^{-9}", L"10^{-6}", L"10^{-3}"])
-    )
-    style_axis!(ax_L, th)
-
-    hlines!(ax_L, [eps(Float64)]; color = th.ref_line, linestyle = :dot, linewidth = 1.0)
-    text!(ax_L, data.T * 0.98, 4.5e-14; text = "machine precision (~10⁻¹⁵)",
-        color = th.subtext, fontsize = 9.5, align = (:right, :bottom))
-
-    colsize!(fig.layout, 1, Relative(0.49))
-    colsize!(fig.layout, 2, Relative(0.51))
-    rowsize!(fig.layout, 1, Auto())
-    rowgap!(fig.layout, 1, 10)
-    rowgap!(fig.layout, 2, 10)
-    colgap!(fig.layout, 1, 16)
-
-    rk4_dH = safe_log_err(data.rk4.dH; floor = 1.1e-6)
-    gl2_dH = safe_log_err(data.gl2.dH; floor = 1.1e-6)
-    rk4_dL = safe_log_err(data.rk4.dL; floor = 1.2e-16)
-    gl2_dL = safe_log_err(data.gl2.dL; floor = 1.2e-16)
-
-    rk4_wake = Observable(Point2f[Point2f(data.rk4.hx[1], data.rk4.hy[1])])
-    gl2_wake = Observable(Point2f[Point2f(data.gl2.hx[1], data.gl2.hy[1])])
-
-    rk4_tail = Observable(Point2f[Point2f(data.rk4.hx[1], data.rk4.hy[1])])
-    gl2_tail = Observable(Point2f[Point2f(data.gl2.hx[1], data.gl2.hy[1])])
-    rk4_tail_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, 1.0)])
-    gl2_tail_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 1.0)])
-    rk4_glow_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, th.tail_glow_alpha)])
-    gl2_glow_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, th.tail_glow_alpha)])
-
-    rk4_head = Observable(Point2f[Point2f(data.rk4.hx[1], data.rk4.hy[1])])
-    gl2_head = Observable(Point2f[Point2f(data.gl2.hx[1], data.gl2.hy[1])])
-
-    t_obs = Observable(Float64[data.ts[1]])
-    rk4_H_obs = Observable(Float64[rk4_dH[1]])
-    gl2_H_obs = Observable(Float64[gl2_dH[1]])
-    rk4_L_obs = Observable(Float64[rk4_dL[1]])
-    gl2_L_obs = Observable(Float64[gl2_dL[1]])
-
-    rk4_H_pt = Observable(Point2f[Point2f(data.ts[1], rk4_dH[1])])
-    gl2_H_pt = Observable(Point2f[Point2f(data.ts[1], gl2_dH[1])])
-    rk4_L_pt = Observable(Point2f[Point2f(data.ts[1], rk4_dL[1])])
-    gl2_L_pt = Observable(Point2f[Point2f(data.ts[1], gl2_dL[1])])
-
-    lines!(ax_orb, rk4_wake;
-        color = RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, 0.24),
-        linewidth = 1.05)
-    lines!(ax_orb, gl2_wake;
-        color = RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 0.16),
-        linewidth = 1.0)
-
-    lines!(ax_orb, rk4_tail; color = rk4_glow_col, linewidth = 6.5, linecap = :round)
-    lines!(ax_orb, gl2_tail; color = gl2_glow_col, linewidth = 6.8, linecap = :round)
-    lines!(ax_orb, rk4_tail; color = rk4_tail_col, linewidth = 2.6, linecap = :round)
-    lines!(ax_orb, gl2_tail; color = gl2_tail_col, linewidth = 2.8, linecap = :round)
-
-    scatter!(ax_orb, rk4_head; color = th.rk4_glow, markersize = 20)
-    scatter!(ax_orb, rk4_head; color = th.rk4_color, markersize = 8.5,
-        strokecolor = th.bg, strokewidth = 1.1)
-    scatter!(ax_orb, gl2_head; color = th.geo_glow, markersize = 20)
-    scatter!(ax_orb, gl2_head; color = th.geo_color, markersize = 8.5,
-        strokecolor = th.bg, strokewidth = 1.1)
-
-    lines!(ax_H, t_obs, rk4_H_obs; color = th.rk4_color, linewidth = 1.8)
-    lines!(ax_H, t_obs, gl2_H_obs; color = th.geo_color, linewidth = 1.65)
-    scatter!(ax_H, rk4_H_pt; color = th.rk4_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-    scatter!(ax_H, gl2_H_pt; color = th.geo_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-
-    lines!(ax_L, t_obs, rk4_L_obs; color = th.rk4_color, linewidth = 1.8)
-    lines!(ax_L, t_obs, gl2_L_obs; color = th.geo_color, linewidth = 1.65)
-    scatter!(ax_L, rk4_L_pt; color = th.rk4_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-    scatter!(ax_L, gl2_L_pt; color = th.geo_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-
-    total_dense = length(data.rk4.ht)
-    tail_len = round(Int, total_dense / 12.0 * 0.95)
-
-    function update_frame!(frac::Float64)
-        k_dense = clamp(round(Int, 1 + frac * (total_dense - 1)), 2, total_dense)
-        k_step = clamp(round(Int, 1 + frac * (length(data.ts) - 1)), 2, length(data.ts))
-        k0 = max(1, k_dense - tail_len)
-
-        t_now = data.rk4.ht[k_dense]
-        orbits = t_now / (2π)
-        time_str[] = "t = $(lpad(string(round(t_now; digits = 1)), 4))   ($(round(orbits; digits = 1)) orbits)"
-
-        rk4_wake[] = [Point2f(data.rk4.hx[i], data.rk4.hy[i]) for i in 1:k_dense]
-        gl2_wake[] = [Point2f(data.gl2.hx[i], data.gl2.hy[i]) for i in 1:k_dense]
-
-        ntail = k_dense - k0 + 1
-        rk4_tail[] = [Point2f(data.rk4.hx[i], data.rk4.hy[i]) for i in k0:k_dense]
-        gl2_tail[] = [Point2f(data.gl2.hx[i], data.gl2.hy[i]) for i in k0:k_dense]
-        rk4_tail_col[] = tail_colors(th.rk4_color, ntail; power = 2.2, max_alpha = 1.0)
-        gl2_tail_col[] = tail_colors(th.geo_color, ntail; power = 2.2, max_alpha = 1.0)
-        rk4_glow_col[] = tail_colors(th.rk4_color, ntail; power = 2.6,
-            max_alpha = th.tail_glow_alpha)
-        gl2_glow_col[] = tail_colors(th.geo_color, ntail; power = 2.6,
-            max_alpha = th.tail_glow_alpha)
-
-        rk4_head[] = [Point2f(data.rk4.hx[k_dense], data.rk4.hy[k_dense])]
-        gl2_head[] = [Point2f(data.gl2.hx[k_dense], data.gl2.hy[k_dense])]
-
-        t_obs[] = data.ts[2:k_step]
-        rk4_H_obs[] = rk4_dH[2:k_step]
-        gl2_H_obs[] = gl2_dH[2:k_step]
-        rk4_L_obs[] = rk4_dL[2:k_step]
-        gl2_L_obs[] = gl2_dL[2:k_step]
-
-        rk4_H_pt[] = [Point2f(data.ts[k_step], rk4_dH[k_step])]
-        gl2_H_pt[] = [Point2f(data.ts[k_step], gl2_dH[k_step])]
-        rk4_L_pt[] = [Point2f(data.ts[k_step], rk4_dL[k_step])]
-        gl2_L_pt[] = [Point2f(data.ts[k_step], gl2_dL[k_step])]
-    end
-
-    if keyframes_only
-        update_frame!(0.95)
-        out_png = joinpath(outdir, "kepler_$(th.name)_keyframe.png")
-        save(out_png, fig; px_per_unit = 1.5)
-        return out_png
-    end
-
-    out_webp = joinpath(outdir, "kepler_$(th.name).webp")
-    mktempdir() do fdir
-        for fi in 1:nframes
-            update_frame!((fi - 1) / (nframes - 1))
-            save(joinpath(fdir, "frame_$(lpad(fi, 4, '0')).png"), fig; px_per_unit = 1.25)
+    decorate_orbit! = ax_orb -> begin
+        θc = range(0, 2π; length = 200)
+        for r in (0.5, 1.0, 1.5)
+            lines!(ax_orb, r .* cos.(θc), r .* sin.(θc);
+                color = RGBAf(th.ref_line.r, th.ref_line.g, th.ref_line.b, 0.09),
+                linewidth = 0.8)
         end
-        encode_webp(fdir, out_webp; fps = fps, hold_ms = 1400, quality = 82)
+        lines!(ax_orb, data.ref_x, data.ref_y;
+            color = th.ref_line, linestyle = :dash, linewidth = 1.1)
+
+        scatter!(ax_orb, [0.0], [0.0];
+            color = RGBAf(th.star_glow.r, th.star_glow.g, th.star_glow.b, 0.14),
+            markersize = 32)
+        scatter!(ax_orb, [0.0], [0.0];
+            color = RGBAf(th.star_glow.r, th.star_glow.g, th.star_glow.b, 0.30),
+            markersize = 19)
+        scatter!(ax_orb, [0.0], [0.0]; color = th.star_core, markersize = 9.5)
     end
-    return out_webp
+
+    decorate_err2! = ax_L -> begin
+        hlines!(
+            ax_L, [eps(Float64)]; color = th.ref_line, linestyle = :dot, linewidth = 1.0)
+        text!(ax_L, data.T * 0.98, 4.5e-14; text = "machine precision (~10⁻¹⁵)",
+            color = th.subtext, fontsize = 9.5, align = (:right, :bottom))
+    end
+
+    format_time = t_now -> begin
+        orbits = t_now / (2π)
+        "t = $(lpad(string(round(t_now; digits = 1)), 4))   ($(round(orbits; digits = 1)) orbits)"
+    end
+
+    return render_comparison(decorate_orbit!, decorate_err2!, format_time, th, outdir;
+        stem = "kepler",
+        title = "Kepler Two-Body Problem",
+        subtitle = "Canonical Hamiltonian  •  eccentricity e = 0.6,  Δt = 0.14  (4th-order methods)",
+        geo_label = "Gauss(2)  (symplectic)",
+        rk4_label = "RK4  (classical)",
+        init_time_str = "t =  0.0   (0.0 orbits)",
+        orbit_title = "Physical Orbit  (q₁, q₂)",
+        orbit_xlabel = L"q_1", orbit_ylabel = L"q_2",
+        orbit_limits = ((-1.78, 0.62), (-1.06, 1.06)),
+        orbit_xticks = [-1.5, -1.0, -0.5, 0.0, 0.5],
+        orbit_yticks = [-1.0, -0.5, 0.0, 0.5, 1.0],
+        err1_title = "Relative Energy Error",
+        err1_ylabel = L"|\Delta H / H_0|",
+        err1_limits = ((0.0, data.T), (1e-6, 0.5)),
+        err1_xticks = [0, 15, 30, 45, 60, 75],
+        err1_yticks = ([1e-5, 1e-4, 1e-3, 1e-2, 1e-1],
+            [L"10^{-5}", L"10^{-4}", L"10^{-3}", L"10^{-2}", L"10^{-1}"]),
+        err1_floor = 1.1e-6, err1_rk4_lw = 1.8, err1_geo_lw = 1.65,
+        err2_title = "Relative Angular Momentum Error",
+        err2_xlabel = L"t", err2_ylabel = L"|\Delta L / L_0|",
+        err2_limits = ((0.0, data.T), (1e-16, 0.1)),
+        err2_xticks = [0, 15, 30, 45, 60, 75],
+        err2_yticks = ([1e-15, 1e-12, 1e-9, 1e-6, 1e-3],
+            [L"10^{-15}", L"10^{-12}", L"10^{-9}", L"10^{-6}", L"10^{-3}"]),
+        err2_floor = 1.2e-16, err2_rk4_lw = 1.8, err2_geo_lw = 1.65,
+        ts = data.ts,
+        rk4_hx = data.rk4.hx, rk4_hy = data.rk4.hy, rk4_ht = data.rk4.ht,
+        geo_hx = data.gl2.hx, geo_hy = data.gl2.hy,
+        rk4_e1 = data.rk4.dH, geo_e1 = data.gl2.dH,
+        rk4_e2 = data.rk4.dL, geo_e2 = data.gl2.dL,
+        wake_rk4_alpha = 0.24, wake_rk4_lw = 1.05,
+        tail_len = round(Int, length(data.rk4.ht) / 12.0 * 0.95),
+        tail_power = 2.2, glow_power = 2.6,
+        nframes = nframes, fps = fps, keyframes_only = keyframes_only)
 end
 
 # -----------------------------------------------------------------------------
@@ -515,186 +590,58 @@ end
 
 function render_gc4d(data, th::ThemeSpec, outdir::String;
         nframes::Int = 250, fps::Int = 24, keyframes_only::Bool = false)
-    fig = Figure(size = (960, 500), backgroundcolor = th.bg,
-        figure_padding = (14, 18, 12, 14))
-
-    time_str = Observable("t =    0.0")
-    build_header!(fig, th,
-        "Tokamak Guiding-Centre Banana Orbit",
-        "Non-canonical degenerate Lagrangian  •  Δt = 1.5  (4th-order methods)",
-        "VPRKpSymmetric(Gauss(2))", "RK4", time_str)
-
-    ax_pol = Axis(fig[2:3, 1];
-        title = "Poloidal Cross-Section  (R, Z)",
-        xlabel = L"R", ylabel = L"Z",
-        aspect = DataAspect(),
-        limits = ((0.90, 1.68), (-0.46, 0.46)),
-        xticks = [1.0, 1.2, 1.4, 1.6],
-        yticks = [-0.4, -0.2, 0.0, 0.2, 0.4]
-    )
-    style_axis!(ax_pol, th)
-
-    θf = range(-π / 2, π / 2; length = 200)
-    for r in (0.15, 0.30, 0.45, 0.60)
-        lines!(ax_pol, data.R₀ .+ r .* cos.(θf), r .* sin.(θf);
-            color = th.flux_line, linestyle = :dot, linewidth = 1.0)
-    end
-    scatter!(ax_pol, [data.R₀], [0.0];
-        color = th.axis_mark, marker = :cross, markersize = 10)
-    text!(ax_pol, data.R₀ + 0.015, -0.025; text = "mag. axis",
-        color = th.subtext, fontsize = 9.0, align = (:left, :top))
-
-    lines!(ax_pol, data.ref_R, data.ref_Z;
-        color = th.ref_line, linestyle = :dash, linewidth = 1.1)
-
-    ax_H = Axis(fig[2, 2];
-        title = "Relative Energy Error",
-        ylabel = L"|\Delta H / H_0|",
-        yscale = log10,
-        limits = ((0.0, data.T), (3e-7, 0.06)),
-        xticks = [0, 250, 500, 750, 1000],
-        yticks = ([1e-6, 1e-5, 1e-4, 1e-3, 1e-2],
-            [L"10^{-6}", L"10^{-5}", L"10^{-4}", L"10^{-3}", L"10^{-2}"]),
-        xticklabelsvisible = false
-    )
-    style_axis!(ax_H, th)
-
-    ax_P = Axis(fig[3, 2];
-        title = "Relative Toroidal Momentum Error",
-        xlabel = L"t",
-        ylabel = L"|\Delta P_\zeta / P_{\zeta,0}|",
-        yscale = log10,
-        limits = ((0.0, data.T), (2e-8, 3.0)),
-        xticks = [0, 250, 500, 750, 1000],
-        yticks = ([1e-7, 1e-5, 1e-3, 1e-1, 1.0],
-            [L"10^{-7}", L"10^{-5}", L"10^{-3}", L"10^{-1}", L"10^{0}"])
-    )
-    style_axis!(ax_P, th)
-
-    colsize!(fig.layout, 1, Relative(0.49))
-    colsize!(fig.layout, 2, Relative(0.51))
-    rowsize!(fig.layout, 1, Auto())
-    rowgap!(fig.layout, 1, 10)
-    rowgap!(fig.layout, 2, 10)
-    colgap!(fig.layout, 1, 16)
-
-    rk4_dH = safe_log_err(data.rk4.dH; floor = 3.5e-7)
-    vp_dH = safe_log_err(data.vprk.dH; floor = 3.5e-7)
-    rk4_dP = safe_log_err(data.rk4.dP; floor = 2.5e-8)
-    vp_dP = safe_log_err(data.vprk.dP; floor = 2.5e-8)
-
-    rk4_wake = Observable(Point2f[Point2f(data.rk4.hR[1], data.rk4.hZ[1])])
-    vp_wake = Observable(Point2f[Point2f(data.vprk.hR[1], data.vprk.hZ[1])])
-
-    rk4_tail = Observable(Point2f[Point2f(data.rk4.hR[1], data.rk4.hZ[1])])
-    vp_tail = Observable(Point2f[Point2f(data.vprk.hR[1], data.vprk.hZ[1])])
-    rk4_tail_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, 1.0)])
-    vp_tail_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 1.0)])
-    rk4_glow_col = Observable(RGBAf[RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, th.tail_glow_alpha)])
-    vp_glow_col = Observable(RGBAf[RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, th.tail_glow_alpha)])
-
-    rk4_head = Observable(Point2f[Point2f(data.rk4.hR[1], data.rk4.hZ[1])])
-    vp_head = Observable(Point2f[Point2f(data.vprk.hR[1], data.vprk.hZ[1])])
-
-    t_obs = Observable(Float64[data.ts[1]])
-    rk4_H_obs = Observable(Float64[rk4_dH[1]])
-    vp_H_obs = Observable(Float64[vp_dH[1]])
-    rk4_P_obs = Observable(Float64[rk4_dP[1]])
-    vp_P_obs = Observable(Float64[vp_dP[1]])
-
-    rk4_H_pt = Observable(Point2f[Point2f(data.ts[1], rk4_dH[1])])
-    vp_H_pt = Observable(Point2f[Point2f(data.ts[1], vp_dH[1])])
-    rk4_P_pt = Observable(Point2f[Point2f(data.ts[1], rk4_dP[1])])
-    vp_P_pt = Observable(Point2f[Point2f(data.ts[1], vp_dP[1])])
-
-    lines!(ax_pol, rk4_wake;
-        color = RGBAf(th.rk4_color.r, th.rk4_color.g, th.rk4_color.b, 0.22),
-        linewidth = 1.0)
-    lines!(ax_pol, vp_wake;
-        color = RGBAf(th.geo_color.r, th.geo_color.g, th.geo_color.b, 0.16),
-        linewidth = 1.0)
-
-    lines!(ax_pol, rk4_tail; color = rk4_glow_col, linewidth = 6.5, linecap = :round)
-    lines!(ax_pol, vp_tail; color = vp_glow_col, linewidth = 6.8, linecap = :round)
-    lines!(ax_pol, rk4_tail; color = rk4_tail_col, linewidth = 2.6, linecap = :round)
-    lines!(ax_pol, vp_tail; color = vp_tail_col, linewidth = 2.8, linecap = :round)
-
-    scatter!(ax_pol, rk4_head; color = th.rk4_glow, markersize = 20)
-    scatter!(ax_pol, rk4_head; color = th.rk4_color, markersize = 8.5,
-        strokecolor = th.bg, strokewidth = 1.1)
-    scatter!(ax_pol, vp_head; color = th.geo_glow, markersize = 20)
-    scatter!(ax_pol, vp_head; color = th.geo_color, markersize = 8.5,
-        strokecolor = th.bg, strokewidth = 1.1)
-
-    lines!(ax_H, t_obs, rk4_H_obs; color = th.rk4_color, linewidth = 1.65)
-    lines!(ax_H, t_obs, vp_H_obs; color = th.geo_color, linewidth = 1.2)
-    scatter!(ax_H, rk4_H_pt; color = th.rk4_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-    scatter!(ax_H, vp_H_pt; color = th.geo_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-
-    lines!(ax_P, t_obs, rk4_P_obs; color = th.rk4_color, linewidth = 1.65)
-    lines!(ax_P, t_obs, vp_P_obs; color = th.geo_color, linewidth = 1.2)
-    scatter!(ax_P, rk4_P_pt; color = th.rk4_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-    scatter!(ax_P, vp_P_pt; color = th.geo_color, markersize = 7,
-        strokecolor = th.bg, strokewidth = 1.0)
-
-    total_dense = length(data.rk4.ht)
-    tail_len = round(Int, total_dense * (34.0 / data.T))
-
-    function update_frame!(frac::Float64)
-        k_dense = clamp(round(Int, 1 + frac * (total_dense - 1)), 2, total_dense)
-        k_step = clamp(round(Int, 1 + frac * (length(data.ts) - 1)), 2, length(data.ts))
-        k0 = max(1, k_dense - tail_len)
-
-        t_now = data.rk4.ht[k_dense]
-        time_str[] = "t = $(lpad(string(round(t_now; digits = 1)), 6))"
-
-        rk4_wake[] = [Point2f(data.rk4.hR[i], data.rk4.hZ[i]) for i in 1:k_dense]
-        vp_wake[] = [Point2f(data.vprk.hR[i], data.vprk.hZ[i]) for i in 1:k_dense]
-
-        ntail = k_dense - k0 + 1
-        rk4_tail[] = [Point2f(data.rk4.hR[i], data.rk4.hZ[i]) for i in k0:k_dense]
-        vp_tail[] = [Point2f(data.vprk.hR[i], data.vprk.hZ[i]) for i in k0:k_dense]
-        rk4_tail_col[] = tail_colors(th.rk4_color, ntail; power = 2.0, max_alpha = 1.0)
-        vp_tail_col[] = tail_colors(th.geo_color, ntail; power = 2.0, max_alpha = 1.0)
-        rk4_glow_col[] = tail_colors(th.rk4_color, ntail; power = 2.4,
-            max_alpha = th.tail_glow_alpha)
-        vp_glow_col[] = tail_colors(th.geo_color, ntail; power = 2.4,
-            max_alpha = th.tail_glow_alpha)
-
-        rk4_head[] = [Point2f(data.rk4.hR[k_dense], data.rk4.hZ[k_dense])]
-        vp_head[] = [Point2f(data.vprk.hR[k_dense], data.vprk.hZ[k_dense])]
-
-        t_obs[] = data.ts[2:k_step]
-        rk4_H_obs[] = rk4_dH[2:k_step]
-        vp_H_obs[] = vp_dH[2:k_step]
-        rk4_P_obs[] = rk4_dP[2:k_step]
-        vp_P_obs[] = vp_dP[2:k_step]
-
-        rk4_H_pt[] = [Point2f(data.ts[k_step], rk4_dH[k_step])]
-        vp_H_pt[] = [Point2f(data.ts[k_step], vp_dH[k_step])]
-        rk4_P_pt[] = [Point2f(data.ts[k_step], rk4_dP[k_step])]
-        vp_P_pt[] = [Point2f(data.ts[k_step], vp_dP[k_step])]
-    end
-
-    if keyframes_only
-        update_frame!(0.95)
-        out_png = joinpath(outdir, "guiding_center_$(th.name)_keyframe.png")
-        save(out_png, fig; px_per_unit = 1.5)
-        return out_png
-    end
-
-    out_webp = joinpath(outdir, "guiding_center_$(th.name).webp")
-    mktempdir() do fdir
-        for fi in 1:nframes
-            update_frame!((fi - 1) / (nframes - 1))
-            save(joinpath(fdir, "frame_$(lpad(fi, 4, '0')).png"), fig; px_per_unit = 1.25)
+    decorate_orbit! = ax_pol -> begin
+        θf = range(-π / 2, π / 2; length = 200)
+        for r in (0.15, 0.30, 0.45, 0.60)
+            lines!(ax_pol, data.R₀ .+ r .* cos.(θf), r .* sin.(θf);
+                color = th.flux_line, linestyle = :dot, linewidth = 1.0)
         end
-        encode_webp(fdir, out_webp; fps = fps, hold_ms = 1400, quality = 82)
+        scatter!(ax_pol, [data.R₀], [0.0];
+            color = th.axis_mark, marker = :cross, markersize = 10)
+        text!(ax_pol, data.R₀ + 0.015, -0.025; text = "mag. axis",
+            color = th.subtext, fontsize = 9.0, align = (:left, :top))
+
+        lines!(ax_pol, data.ref_R, data.ref_Z;
+            color = th.ref_line, linestyle = :dash, linewidth = 1.1)
     end
-    return out_webp
+
+    format_time = t_now -> "t = $(lpad(string(round(t_now; digits = 1)), 6))"
+
+    return render_comparison(decorate_orbit!, Returns(nothing), format_time, th, outdir;
+        stem = "guiding_center",
+        title = "Tokamak Guiding-Centre Banana Orbit",
+        subtitle = "Non-canonical degenerate Lagrangian  •  Δt = 1.5  (4th-order methods)",
+        geo_label = "VPRKpSymmetric(Gauss(2))",
+        rk4_label = "RK4",
+        init_time_str = "t =    0.0",
+        orbit_title = "Poloidal Cross-Section  (R, Z)",
+        orbit_xlabel = L"R", orbit_ylabel = L"Z",
+        orbit_limits = ((0.90, 1.68), (-0.46, 0.46)),
+        orbit_xticks = [1.0, 1.2, 1.4, 1.6],
+        orbit_yticks = [-0.4, -0.2, 0.0, 0.2, 0.4],
+        err1_title = "Relative Energy Error",
+        err1_ylabel = L"|\Delta H / H_0|",
+        err1_limits = ((0.0, data.T), (3e-7, 0.06)),
+        err1_xticks = [0, 250, 500, 750, 1000],
+        err1_yticks = ([1e-6, 1e-5, 1e-4, 1e-3, 1e-2],
+            [L"10^{-6}", L"10^{-5}", L"10^{-4}", L"10^{-3}", L"10^{-2}"]),
+        err1_floor = 3.5e-7, err1_rk4_lw = 1.65, err1_geo_lw = 1.2,
+        err2_title = "Relative Toroidal Momentum Error",
+        err2_xlabel = L"t", err2_ylabel = L"|\Delta P_\zeta / P_{\zeta,0}|",
+        err2_limits = ((0.0, data.T), (2e-8, 3.0)),
+        err2_xticks = [0, 250, 500, 750, 1000],
+        err2_yticks = ([1e-7, 1e-5, 1e-3, 1e-1, 1.0],
+            [L"10^{-7}", L"10^{-5}", L"10^{-3}", L"10^{-1}", L"10^{0}"]),
+        err2_floor = 2.5e-8, err2_rk4_lw = 1.65, err2_geo_lw = 1.2,
+        ts = data.ts,
+        rk4_hx = data.rk4.hR, rk4_hy = data.rk4.hZ, rk4_ht = data.rk4.ht,
+        geo_hx = data.vprk.hR, geo_hy = data.vprk.hZ,
+        rk4_e1 = data.rk4.dH, geo_e1 = data.vprk.dH,
+        rk4_e2 = data.rk4.dP, geo_e2 = data.vprk.dP,
+        wake_rk4_alpha = 0.22, wake_rk4_lw = 1.0,
+        tail_len = round(Int, length(data.rk4.ht) * (34.0 / data.T)),
+        tail_power = 2.0, glow_power = 2.4,
+        nframes = nframes, fps = fps, keyframes_only = keyframes_only)
 end
 
 # -----------------------------------------------------------------------------
@@ -709,11 +656,15 @@ function parse_args(args::Vector{String})
         arg = args[i]
         if arg == "--results-dir"
             i < length(args) || error("--results-dir requires a path argument")
-            results_dir = args[i + 1]
+            val = args[i + 1]
+            (isempty(val) || startswith(val, "-")) &&
+                error("--results-dir requires a path argument")
+            results_dir = val
             i += 2
         elseif startswith(arg, "--results-dir=")
-            results_dir = String(split(arg, "="; limit = 2)[2])
-            isempty(results_dir) && error("--results-dir requires a path argument")
+            val = String(split(arg, "="; limit = 2)[2])
+            isempty(val) && error("--results-dir requires a path argument")
+            results_dir = val
             i += 1
         elseif arg == "--keyframes-only"
             keyframes_only = true
@@ -727,6 +678,7 @@ end
 
 function main(args::Vector{String} = ARGS)
     opts = parse_args(args)
+    opts.keyframes_only || find_img2webp()
     mkpath(opts.results_dir)
     kepler_data = compute_kepler_data()
     gc4d_data = compute_gc4d_data()
