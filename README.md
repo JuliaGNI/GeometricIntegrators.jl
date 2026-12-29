@@ -165,7 +165,7 @@ Pass `--keyframes-only` to render static keyframe PNGs without `img2webp`.
 | Poisson / Lie–Poisson | `PoissonODEProblem`<br>`HODEProblem` | `DiscreteGradientMethod()`† | Energy conservation to solver tolerance (including state-dependent brackets) |
 | Constant-bracket<br>Hamiltonian / Poisson | `HODEProblem`<br>`PoissonODEProblem`<br>(constant bracket) | `AverageVectorField()`<br>`AVF4()` | Energy conservation to quadrature / solver tolerance (constant skew-symmetric bracket only) |
 | Metriplectic / GENERIC | `MetriplecticODEProblem` | `DiscreteGradientMethod()`† | Energy conservation (under discrete degeneracy $G\bar\nabla H = 0$), entropy monotonicity (for PSD $G$, $P\bar\nabla S = 0$) |
-| Constrained DAE | `DAEProblem` | `SymmetricProjection(Gauss(s))` | Algebraic constraints, symmetric projection |
+| Constrained DAE | `DAEProblem` | `SymmetricProjection(Gauss(s))` | Algebraic constraints, time-reversible |
 | Partitioned /<br>Lagrangian DAE | `PDAEProblem`, `HDAEProblem`<br>`IDAEProblem`, `LDAEProblem` | `SPARK` methods | Algebraic constraints, symplectic / variational structure |
 
 \* `DVRK(Gauss(s))` (and other `DVIMethod`s such as `CMDVI()`) guarantee symplecticity and full
@@ -174,8 +174,10 @@ $\partial \vartheta_\mu / \partial q^\nu$ ($\mu \le d/2 < \nu$), and consistent 
 $p_0 = \vartheta(q_0)$; outside that gauge, `DVRK` drops to order $s$ and is not guaranteed
 symplectic.
 
-† `DiscreteGradientMethod()` defaults to `GonzalezGradient()`; `MeanValueGradient()` /
-`AVFGradient()` and `ItohAbeGradient()` are also supported.
+† `DiscreteGradientMethod()` defaults to `GonzalezGradient()`; `ItohAbeGradient()` and
+`MeanValueGradient()` (alias `AVFGradient()`) are also supported (`MeanValueGradient()` uses
+quadrature, so energy conservation and entropy monotonicity hold up to quadrature error unless
+the segment gradient is integrated exactly).
 
 See the [full documentation](https://juliagni.github.io/GeometricIntegrators.jl/stable) for the
 complete catalogue of problem types, integrators, projections, and nonlinear solvers.
