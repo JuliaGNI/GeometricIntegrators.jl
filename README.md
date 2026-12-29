@@ -1,4 +1,3 @@
-
 # GeometricIntegrators.jl
 
 *Julia library of geometric integrators for differential equations.*
@@ -11,59 +10,165 @@
 [![Coverage](https://codecov.io/gh/JuliaGNI/GeometricIntegrators.jl/branch/main/graph/badge.svg?token=CBFbr4QfiD)](https://codecov.io/gh/JuliaGNI/GeometricIntegrators.jl)
 [![DOI](https://zenodo.org/badge/doi/10.5281/zenodo.3648325.svg)](https://doi.org/10.5281/zenodo.3648325)
 
-GeometricIntegrators.jl is a library of geometric integrators for ordinary differential equations, stochastic differential equations and differential algebraic equations in Julia. Its main aim is the democratization and proliferation of geometric integrators, providing a comprehensive collection of standard and structure-preserving algorithms under a unified interface. Furthermore it serves as testbed for the implementation and verification of novel geometric integrators, in particular their analysis with respect to long-time stability and conservation of geometric structures. 
-GeometricIntegrators.jl can be used either interactively or as computational core in other codes. It provides both, a high-level interface that requires only very few lines of code to solve an actual problem, and a lean low-level interface that allows for straightforward integration into application codes via the exchange of very small data structures.
-Due to the modular structure and the use of the multiple dispatch paradigm, the library can easily be extended, e.g., towards new algorithms or new types of equations. GeometricIntegrators.jl is designed to minimize overhead and maximize performance in order to be able to perform simulations with millions or even billions of time steps to facilitate the study of the long-time behaviour of both numerical algorithms and dynamical systems.
+GeometricIntegrators.jl is a library of structure-preserving integrators for ordinary differential
+equations (ODEs), differential algebraic equations (DAEs), and stochastic differential equations
+(SDEs) in Julia. It collects symplectic, variational, energy-preserving, splitting, and classical
+methods under a unified interface so you can test and compare algorithms on long-time simulations
+with millions of time steps.
+
+The package offers both a high-level interface that solves a problem in a few lines and a lean
+low-level interface for embedding integrators inside application codes. Multiple dispatch lets you
+extend the library with custom equation types, tableaus, quadrature rules, and nonlinear solvers.
 
 
 ## Installation
 
-*GeometricIntegrators.jl* and all of its dependencies can be installed via the Julia REPL by typing 
-```
+Install *GeometricIntegrators.jl* from the Julia REPL:
+
+```julia
 ]add GeometricIntegrators
 ```
 
+To run the benchmark problems and visualisations below, also install `GeometricProblems` and
+`CairoMakie`:
 
-## Basic usage
+```julia
+]add GeometricProblems CairoMakie
+```
 
-In the simplest cases, the use of *GeometricIntegrators.jl* requires the
-construction of two objects, an equation and an integrator. For many standard
-methods, the integrator can be implicitly selected by specifying an equation
-and a tableau.
 
-Before any use, we need to load `GeometricIntegrators`,
+## Quick Tutorial: Eccentric Kepler Orbit
+
+Every simulation in *GeometricIntegrators.jl* starts with a **problem** (which encodes the
+equations, geometric structure, initial conditions, time span, and time step) and a **method**.
+
+Consider the planar gravitational two-body (Kepler) problem with Hamiltonian
+$H(q, p) = \tfrac{1}{2}\|p\|^2 - 1 / \|q\|$ and conserved angular momentum
+$L(q, p) = q_1 p_2 - q_2 p_1$, initialised at perihelion of an ellipse with eccentricity
+$e = 0.6$:
+
 ```julia
 using GeometricIntegrators
-```
-Then we can create an ODE problem for the equation $\dot{x} (t) = x(t)$ with integration time span $(0, 1)$. a time step of $\Delta t = 0.1$, and initial condition $x(0) = 1$, 
-```@example 1
-prob = ODEProblem((ẋ, t, x, params) -> ẋ[1] = x[1], (0.0, 1.0), 0.1, [1.0])
-```
-An integrator for this ODE, using the explicit Euler method is obtained by
-```julia
-int = GeometricIntegrator(prob, ExplicitEuler())
-```
-With that, the solution is simply computed by
-```julia
-sol = integrate(int)
-```
-which returns an object holding the solution for all time steps.
-With the help of the *[Plots.jl](https://github.com/JuliaPlots/Plots.jl)* package we can visualise the result and compare with the exact solution:
-```julia
-using Plots
-plot(xlims=[0,1], xlab="t", ylab="x(t)", legend=:bottomright)
-plot!(sol.t, sol.q[:,1], label="numeric")
-plot!(sol.t, exp.(sol.t), label="exact")
+
+e = 0.6
+q₀ = [1.0 - e, 0.0]
+p₀ = [0.0, sqrt((1.0 + e) / (1.0 - e))]
+
+function v!(v, t, q, p, params)
+    v[1] = p[1]
+    v[2] = p[2]
+    nothing
+end
+
+function f!(f, t, q, p, params)
+    r³ = (q[1]^2 + q[2]^2)^1.5
+    f[1] = -q[1] / r³
+    f[2] = -q[2] / r³
+    nothing
+end
+
+hamiltonian(t, q, p, params) = 0.5 * (p[1]^2 + p[2]^2) - 1.0 / sqrt(q[1]^2 + q[2]^2)
+angular_momentum(t, q, p, params) = q[1] * p[2] - q[2] * p[1]
+
+prob = HODEProblem(v!, f!, hamiltonian, (0.0, 24π), 0.14, q₀, p₀;
+    invariants = (h = hamiltonian, L = angular_momentum))
 ```
 
-![expontential_growth](https://user-images.githubusercontent.com/21168502/100005439-3e30e400-2dc9-11eb-97a9-d485f4e56d86.png)
+Now integrate the same `HODEProblem` over 12 orbits with two 4th-order methods — classical explicit
+`RK4()` and 2-stage symplectic Gauss–Legendre `Gauss(2)` — and compute the relative invariant
+errors:
+
+```julia
+sol_rk4 = integrate(prob, RK4())
+sol_gl2 = integrate(prob, Gauss(2))
+
+_, ΔH_rk4 = compute_invariant_error(sol_rk4.t, sol_rk4.q, sol_rk4.p, parameters(prob), hamiltonian)
+_, ΔH_gl2 = compute_invariant_error(sol_gl2.t, sol_gl2.q, sol_gl2.p, parameters(prob), hamiltonian)
+_, ΔL_rk4 = compute_invariant_error(sol_rk4.t, sol_rk4.q, sol_rk4.p, parameters(prob), angular_momentum)
+_, ΔL_gl2 = compute_invariant_error(sol_gl2.t, sol_gl2.q, sol_gl2.p, parameters(prob), angular_momentum)
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/kepler_dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/kepler_light.webp">
+  <img alt="Eccentric Kepler two-body orbit comparing 4th-order symplectic Gauss(2) against classical RK4 over 12 orbits: Gauss(2) keeps energy bounded within 5e-4 and conserves angular momentum to machine precision (~1e-15), whereas RK4 spirals inward with 14% energy drift and 1.7% angular momentum drift." src="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/kepler_light.webp" width="100%">
+</picture>
+
+At the same 4th order and step size ($\Delta t = 0.14$), `RK4()` loses energy at every perihelion
+passage: its orbit visibly shrinks inward, energy drifts by $14\%$, and angular momentum drifts by
+$1.7\%$. Symplectic `Gauss(2)` stays locked on the exact ellipse with bounded energy oscillations
+($|\Delta H / H_0| \le 5 \times 10^{-4}$, zero secular drift) and conserves quadratic angular
+momentum to machine precision ($|\Delta L / L_0| \approx 10^{-15}$). Note that `Gauss(2)` is
+implicit and performs more work per step than explicit `RK4()`; reducing `RK4()`'s step size to
+match cost delays its secular drift without eliminating it over long times.
+
+Pre-built benchmark problems (including the Kepler problem, $N$-body systems, rigid bodies, point
+vortices, and guiding-centre models) live in
+[GeometricProblems.jl](https://github.com/JuliaGNI/GeometricProblems.jl).
+
+
+## Beyond Canonical Systems: Tokamak Guiding-Centre Dynamics
+
+Many systems in physics have a **non-canonical, degenerate Lagrangian** of the form
+$L(q, \dot{q}) = \vartheta(q) \cdot \dot{q} - H(q)$, whose Hessian
+$\partial^2 L / \partial \dot{q}^2$ vanishes identically. Standard canonical symplectic methods
+(such as Störmer–Verlet or partitioned Runge–Kutta) do not apply directly to these systems.
+
+A flagship example from fusion plasma physics is the guiding-centre motion of a charged particle
+trapped in the magnetic mirror of an axisymmetric tokamak, provided by
+`GeometricProblems.GuidingCenter4d`. The flow conserves both energy $H$ and canonical toroidal
+momentum $P_\zeta$, tracing a closed "banana" orbit in the poloidal cross-section $(R, Z)$:
+
+```julia
+using GeometricIntegrators
+using GeometricProblems.GuidingCenter4d
+
+ode  = GuidingCenter4d.odeproblem(;  timespan = (0.0, 1000.0), timestep = 1.5)
+lode = GuidingCenter4d.lodeproblem(; timespan = (0.0, 1000.0), timestep = 1.5)
+
+sol_rk4  = integrate(ode,  RK4())
+sol_vprk = integrate(lode, VPRKpSymmetric(Gauss(2)))
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/guiding_center_dark.webp">
+  <source media="(prefers-color-scheme: light)" srcset="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/guiding_center_light.webp">
+  <img alt="Tokamak guiding-centre banana orbit comparing 4th-order symmetric-projected variational VPRKpSymmetric(Gauss(2)) against classical RK4: VPRKpSymmetric(Gauss(2)) stays locked on the banana drift surface with bounded energy error (~5.5e-5) and toroidal momentum error (~6.2e-6), whereas RK4 collapses radially with 1.25% energy drift and 72% toroidal momentum drift." src="https://juliagni.github.io/GeometricFigures.jl/animations/integrators/guiding_center_light.webp" width="100%">
+</picture>
+
+With `RK4()`, secular errors in $H$ ($1.25\%$) and $P_\zeta$ ($72\%$) cause spurious radial
+transport that collapses the banana orbit inward. The symmetric-projected variational integrator
+`VPRKpSymmetric(Gauss(2))` preserves the non-canonical structure, holding the orbit tightly on its
+drift surface with bounded errors ($|\Delta H / H_0| \le 5.5 \times 10^{-5}$,
+$|\Delta P_\zeta / P_{\zeta,0}| \le 6.2 \times 10^{-6}$) and zero secular drift.
+
+Both animations above can be reproduced from the repository root with:
+
+```sh
+julia --startup-file=no --project=docs scripts/readme_animations.jl --results-dir results
+```
+
+
+## Choosing an Integrator
+
+| System structure | Problem type | Recommended methods | Preserved structure |
+|:-----------------|:-------------|:--------------------|:--------------------|
+| Canonical Hamiltonian | `HODEProblem`, `PODEProblem` | `Gauss(s)`, `LobattoIIIAIIIB(s)` | Canonical symplectic form, quadratic invariants (`Gauss`) |
+| Separable / split ODE | `SODEProblem`, `HODEProblem` | `Strang()`, `McLachlan4()`, `LobattoIIIAIIIB(2)` | Explicit, symplectic, time-reversible |
+| Regular Lagrangian | `LODEProblem` | `VPRKGauss(s)`, `CGVI(...)` | Discrete Euler–Lagrange / symplectic form, Noether momenta |
+| Degenerate Lagrangian | `LODEProblem`, `IODEProblem` | `VPRKpSymmetric(Gauss(s))`, `DVRK(Gauss(s))`, `CMDVI()` | Non-canonical symplectic form on constraint manifold |
+| Lie–Poisson / Metriplectic | `PoissonODEProblem`, `MetriplecticODEProblem` | `DiscreteGradientMethod(GonzalezGradient())`, `AverageVectorField()`, `AVF4()` | Exact energy conservation, Casimirs, entropy monotonicity |
+| Constrained DAE / SDE | `DAEProblem`, `HDAEProblem`, `SDEProblem` | SPARK methods, projected VPRK, stochastic RK / PRK | Algebraic constraints, symplectic / variational structure |
+
+See the [full documentation](https://juliagni.github.io/GeometricIntegrators.jl/stable) for the
+complete catalogue of problem types, integrators, projections, and nonlinear solvers.
 
 
 ## References
 
 If you use *GeometricIntegrators.jl* in your work, please consider citing it by
 
-```
+```bibtex
 @misc{Kraus:2020:GeometricIntegrators,
   title={GeometricIntegrators.jl: Geometric Numerical Integration in Julia},
   author={Kraus, Michael},
