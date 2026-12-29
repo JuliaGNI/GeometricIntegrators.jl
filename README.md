@@ -139,8 +139,8 @@ sol_vprk = integrate(lode, VPRKpSymmetric(Gauss(2)))
 With `RK4()`, secular errors in $H$ ($1.25\%$) and $P_\zeta$ ($72\%$) cause spurious radial
 transport that collapses the banana orbit inward. The symmetric-projected variational integrator
 `VPRKpSymmetric(Gauss(2))` preserves the non-canonical structure, holding the orbit tightly on its
-drift surface with bounded errors ($|\Delta H / H_0| \le 5.5 \times 10^{-5}$,
-$|\Delta P_\zeta / P_{\zeta,0}| \le 6.2 \times 10^{-6}$) and zero secular drift.
+drift surface with bounded errors ($|\Delta H / H_0| \le 5.6 \times 10^{-5}$,
+$|\Delta P_\zeta / P_{\zeta,0}| \le 6.3 \times 10^{-6}$) and zero secular drift.
 
 Both animations above can be reproduced from the repository root with:
 

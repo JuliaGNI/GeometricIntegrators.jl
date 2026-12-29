@@ -257,8 +257,8 @@ function compute_kepler_data()
         e, T, Δt, ts, n,
         rk4 = extract(sol_rk4),
         gl2 = extract(sol_gl2),
-        ref_x = collect(ref_x),
-        ref_y = collect(ref_y)
+        ref_x,
+        ref_y
     )
 end
 
@@ -479,6 +479,8 @@ function compute_gc4d_data()
     H0 = GuidingCenter4d.hamiltonian(0.0, sol_rk4.q[0], params)
     P0 = GuidingCenter4d.toroidal_momentum(0.0, sol_rk4.q[0], params)
 
+    vfun = functions(ode).v
+
     function extract(sol)
         Rs = Vector{Float64}(undef, n + 1)
         Zs = Vector{Float64}(undef, n + 1)
@@ -486,10 +488,11 @@ function compute_gc4d_data()
         vZs = Vector{Float64}(undef, n + 1)
         dH = Vector{Float64}(undef, n + 1)
         dP = Vector{Float64}(undef, n + 1)
+        vel = similar(sol.q[0])
         for i in 0:n
             q = sol.q[i]
             R = hypot(q[1], q[2])
-            vel = GuidingCenter4d._velocity(sol.t[i], q, params)
+            vfun(vel, sol.t[i], q, params)
             k = i + 1
             Rs[k] = R
             Zs[k] = q[3]
@@ -709,7 +712,8 @@ function parse_args(args::Vector{String})
             results_dir = args[i + 1]
             i += 2
         elseif startswith(arg, "--results-dir=")
-            results_dir = split(arg, "="; limit = 2)[2]
+            results_dir = String(split(arg, "="; limit = 2)[2])
+            isempty(results_dir) && error("--results-dir requires a path argument")
             i += 1
         elseif arg == "--keyframes-only"
             keyframes_only = true
