@@ -157,21 +157,27 @@ Pass `--keyframes-only` to render static keyframe PNGs without `img2webp`.
 
 | System structure | Problem type | Recommended methods | Preserved structure |
 |:-----------------|:-------------|:--------------------|:--------------------|
-| Canonical Hamiltonian | `HODEProblem`, `PODEProblem` | `Gauss(s)`, `LobattoIIIAIIIB(s)` | Canonical symplectic form, quadratic invariants (`Gauss`) |
-| Separable Hamiltonian | `HODEProblem`, `PODEProblem` | `LobattoIIIAIIIB(2)` | Explicit (when separable), canonical symplectic form, time-reversible |
-| Split ODE | `SODEProblem` | `Strang()`, `McLachlan4()` | Explicit, time-reversible; preserves structure shared by subflows |
-| Regular Lagrangian | `LODEProblem` | `VPRKGauss(s)`, `CGVI(...)` | Discrete Euler–Lagrange / symplectic form, Noether momenta |
-| Degenerate Lagrangian | `LODEProblem`, `IODEProblem` | `VPRKpSymmetric(Gauss(s))`, `DVRK(Gauss(s))`\*, `CMDVI()`\* | Non-canonical symplectic form on constraint manifold |
-| Poisson / Lie–Poisson | `PoissonODEProblem`, `HODEProblem` | `DiscreteGradientMethod(GonzalezGradient())` | Energy conservation to solver tolerance (including state-dependent brackets) |
-| Constant-bracket Hamiltonian / Poisson | `HODEProblem`, `PoissonODEProblem` (constant bracket) | `AverageVectorField()`, `AVF4()` | Energy conservation to quadrature / solver tolerance (constant skew-symmetric bracket only) |
-| Metriplectic / GENERIC | `MetriplecticODEProblem` | `DiscreteGradientMethod(GonzalezGradient())` | Energy conservation (under discrete degeneracy $G\bar\nabla H = 0$), entropy monotonicity (for PSD $G$, $P\bar\nabla S = 0$) |
-| Constrained DAE | `DAEProblem`, `PDAEProblem`, `HDAEProblem`, `LDAEProblem` | `SymmetricProjection(Gauss(s))` (`DAEProblem`), `SymmetricProjection(PartitionedGauss(s))` (`PDAEProblem`, `HDAEProblem`), `SPARK` methods (`PDAEProblem`, `HDAEProblem`, `IDAEProblem`, `LDAEProblem`) | Algebraic constraints, symplectic / variational structure |
+| Canonical Hamiltonian | `HODEProblem`<br>`PODEProblem` | `Gauss(s)`<br>`LobattoIIIAIIIB(s)` | Canonical symplectic form, quadratic invariants (`Gauss`) |
+| Separable Hamiltonian | `HODEProblem`<br>`PODEProblem` | `LobattoIIIAIIIB(2)` | Explicit (when separable), canonical symplectic form, time-reversible |
+| Split ODE | `SODEProblem` | `Strang()`<br>`McLachlan4()` | Explicit, time-reversible; preserves structure shared by subflows |
+| Regular Lagrangian | `LODEProblem` | `VPRKGauss(s)`<br>`CGVI(...)` | Discrete Euler–Lagrange / symplectic form, Noether momenta |
+| Degenerate Lagrangian | `LODEProblem`<br>`IODEProblem` | `VPRKpSymmetric(Gauss(s))`<br>`DVRK(Gauss(s))`\*, `CMDVI()`\* | Non-canonical symplectic form on constraint manifold |
+| Poisson / Lie–Poisson | `PoissonODEProblem`<br>`HODEProblem` | `DiscreteGradientMethod()`† | Energy conservation to solver tolerance (including state-dependent brackets) |
+| Constant-bracket<br>Hamiltonian / Poisson | `HODEProblem`<br>`PoissonODEProblem`<br>(constant bracket) | `AverageVectorField()`<br>`AVF4()` | Energy conservation to quadrature / solver tolerance (constant skew-symmetric bracket only) |
+| Metriplectic / GENERIC | `MetriplecticODEProblem` | `DiscreteGradientMethod()`† | Energy conservation (under discrete degeneracy $G\bar\nabla H = 0$), entropy monotonicity (for PSD $G$, $P\bar\nabla S = 0$) |
+| Constrained DAE | `DAEProblem` | `SymmetricProjection(Gauss(s))` | Algebraic constraints, time-reversible |
+| Partitioned /<br>Lagrangian DAE | `PDAEProblem`, `HDAEProblem`<br>`IDAEProblem`, `LDAEProblem` | `SPARK` methods | Algebraic constraints, symplectic / variational structure |
 
 \* `DVRK(Gauss(s))` (and other `DVIMethod`s such as `CMDVI()`) guarantee symplecticity and full
 order $2s$ only in a polarised gauge with $\vartheta_\mu = 0$ for $\mu > d/2$, invertible
 $\partial \vartheta_\mu / \partial q^\nu$ ($\mu \le d/2 < \nu$), and consistent initial momentum
 $p_0 = \vartheta(q_0)$; outside that gauge, `DVRK` drops to order $s$ and is not guaranteed
 symplectic.
+
+† `DiscreteGradientMethod()` defaults to `GonzalezGradient()`; `ItohAbeGradient()` and
+`MeanValueGradient()` (alias `AVFGradient()`) are also supported (`MeanValueGradient()` uses
+quadrature, so energy conservation and entropy monotonicity hold up to quadrature error unless
+the segment gradient is integrated exactly).
 
 See the [full documentation](https://juliagni.github.io/GeometricIntegrators.jl/stable) for the
 complete catalogue of problem types, integrators, projections, and nonlinear solvers.
