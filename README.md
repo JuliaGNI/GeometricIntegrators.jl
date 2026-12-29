@@ -166,7 +166,7 @@ Pass `--keyframes-only` to render static keyframe PNGs without `img2webp`.
 | Constant-bracket<br>Hamiltonian / Poisson | `HODEProblem`<br>`PoissonODEProblem`<br>(constant bracket) | `AverageVectorField()`<br>`AVF4()` | Energy conservation to quadrature / solver tolerance (constant skew-symmetric bracket only) |
 | Metriplectic / GENERIC | `MetriplecticODEProblem` | `DiscreteGradientMethod()`† | Energy conservation (under discrete degeneracy $G\bar\nabla H = 0$), entropy monotonicity (for PSD $G$, $P\bar\nabla S = 0$) |
 | Constrained DAE | `DAEProblem` | `SymmetricProjection(Gauss(s))` | Algebraic constraints, symmetric projection |
-| Partitioned /<br>Lagrangian DAE | `PDAEProblem`, `HDAEProblem`<br>`IDAEProblem`, `LDAEProblem` | `SPARK` methods<br>`SymmetricProjection`‡ | Algebraic constraints, symplectic / variational structure |
+| Partitioned /<br>Lagrangian DAE | `PDAEProblem`, `HDAEProblem`<br>`IDAEProblem`, `LDAEProblem` | `SPARK` methods | Algebraic constraints, symplectic / variational structure |
 
 \* `DVRK(Gauss(s))` (and other `DVIMethod`s such as `CMDVI()`) guarantee symplecticity and full
 order $2s$ only in a polarised gauge with $\vartheta_\mu = 0$ for $\mu > d/2$, invertible
@@ -176,8 +176,6 @@ symplectic.
 
 † `DiscreteGradientMethod()` defaults to `GonzalezGradient()`; `MeanValueGradient()` /
 `AVFGradient()` and `ItohAbeGradient()` are also supported.
-
-‡ For `PDAEProblem` and `HDAEProblem`, use `SymmetricProjection(PartitionedGauss(s))`.
 
 See the [full documentation](https://juliagni.github.io/GeometricIntegrators.jl/stable) for the
 complete catalogue of problem types, integrators, projections, and nonlinear solvers.
