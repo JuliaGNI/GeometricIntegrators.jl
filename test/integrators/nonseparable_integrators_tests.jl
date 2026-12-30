@@ -7,13 +7,17 @@ include("../helpers/nonseparable_oscillator.jl")
 state(sol, n) = vcat(sol.q[n], sol.p[n])
 
 # one step of `method` from z = (q, p) with the time step h
-onestep(method, z, h) = state(integrate(
-    nso_problem(; timespan = (0.0, h), timestep = h, q₀ = z[1:1], p₀ = z[2:2]), method), 1)
+function onestep(method, z, h)
+    state(
+        integrate(
+            nso_problem(; timespan = (0.0, h), timestep = h, q₀ = z[1:1], p₀ = z[2:2]), method), 1)
+end
 
 # Jacobian of one step by central differences
 function jacobian(method, z, h; ε = 1e-6)
-    reduce(hcat, [(onestep(method, z + ε * e, h) - onestep(method, z - ε * e, h)) / (2ε)
-                  for e in ([1.0, 0.0], [0.0, 1.0])])
+    reduce(hcat,
+        [(onestep(method, z + ε * e, h) - onestep(method, z - ε * e, h)) / (2ε)
+         for e in ([1.0, 0.0], [0.0, 1.0])])
 end
 
 const J = [0.0 1.0; -1.0 0.0]
@@ -72,7 +76,8 @@ end
     @testset "Symplecticity of one step" begin
         for z in ([-3.0, 0.0], [0.5, 1.2], [1.0, -2.0])
             @test symplecticity_defect(RidgeSplitting(nso_W, nso_dridge), z, 0.1) < 1e-8
-            @test symplecticity_defect(RidgeSplitting(nso_W, nso_dridge, TripleJump()), z, 0.1) < 1e-8
+            @test symplecticity_defect(RidgeSplitting(nso_W, nso_dridge, TripleJump()), z, 0.1) <
+                  1e-8
             @test symplecticity_defect(Tao(20.0), z, 0.1) > 1e-4
             @test symplecticity_defect(Pihajoki(), z, 0.1) > 1e-4
         end
@@ -85,7 +90,8 @@ end
         H₀ = nso_hamiltonian(0.0, [-3.0], [0.0], nothing)
         for (method, tol) in ((RidgeSplitting(nso_W, nso_dridge), 1.0), (Tao(20.0), 0.1))
             sol = integrate(prob, method)
-            ΔH = [abs(nso_hamiltonian(0.0, sol.q[n], sol.p[n], nothing) - H₀) for n in eachindex(sol.q)]
+            ΔH = [abs(nso_hamiltonian(0.0, sol.q[n], sol.p[n], nothing) - H₀)
+                  for n in eachindex(sol.q)]
             n½ = length(ΔH) ÷ 2
             @test maximum(ΔH) < tol
             @test maximum(ΔH[(n½ + 1):end]) ≤ 1.01 * maximum(ΔH[1:n½])

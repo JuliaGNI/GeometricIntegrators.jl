@@ -26,8 +26,8 @@ the solution holds the first copy ``(q, p)``.
 
 The composition is symplectic in the extended phase space, but not as a map of ``(q, p)``.
 The coupling ``\omega`` must be large enough to bind the copies, but not so large that it
-dominates the error, which Tao bounds by ``\mathcal{O} (T \tau^{l} \omega)`` for a method of order
-``l`` up to times ``T = \mathcal{O} (\min(\tau^{-l} \omega^{-1}, \omega^{1/2}))``.
+dominates the error, which Tao bounds for integrable systems by
+``\mathcal{O} (T \tau^{l} \omega)`` up to the time ``T`` for a method of order ``l``.
 
 The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
 and assumes that the Hamiltonian does not depend on time: the vector fields are evaluated at
@@ -37,7 +37,7 @@ Constructor:
 ```julia
 Tao(ω, splitting = Strang())
 ```
-where `ω` is the coupling constant and `splitting` an [`AbstractSplittingMethod`](@ref).
+where `ω` is the coupling constant and `splitting` an `AbstractSplittingMethod`.
 
 Reference:
 
@@ -53,7 +53,8 @@ struct Tao{T, ST <: AbstractSplittingMethod, CT} <: HODEMethod
     f::Vector{Int}
     c::Vector{CT}
 
-    function Tao(ω::T, splitting::ST = Strang()) where {T <: Real, ST <: AbstractSplittingMethod}
+    function Tao(ω::T, splitting::ST = Strang()) where {
+            T <: Real, ST <: AbstractSplittingMethod}
         f, c = coefficients(3, coefficients(splitting))
         new{T, ST, eltype(c)}(ω, splitting, f, c)
     end
@@ -119,7 +120,8 @@ It holds the extended state ``(q, p, x, y)``, which is carried from step to step
 vector fields ``v`` and ``f``. `cloned` is `false` until the first step of a run copies the
 solution into the extended state; `reset!` sets it to `false`.
 """
-mutable struct ExtendedPhaseSpaceCache{DT, AT <: AbstractArray{DT}} <: PODEIntegratorCache{DT}
+mutable struct ExtendedPhaseSpaceCache{DT, AT <: AbstractArray{DT}} <:
+               PODEIntegratorCache{DT}
     q::AT
     p::AT
     x::AT
@@ -134,8 +136,8 @@ mutable struct ExtendedPhaseSpaceCache{DT, AT <: AbstractArray{DT}} <: PODEInteg
     end
 end
 
-function Cache{ST}(problem::HODEProblem, method::ExtendedPhaseSpaceMethod; kwargs...) where {ST}
-    ExtendedPhaseSpaceCache{ST}(initial_conditions(problem); kwargs...)
+function Cache{ST}(problem::HODEProblem, method::ExtendedPhaseSpaceMethod) where {ST}
+    ExtendedPhaseSpaceCache{ST}(initial_conditions(problem))
 end
 
 @inline function CacheType(ST, problem::HODEProblem, ::ExtendedPhaseSpaceMethod)
@@ -194,7 +196,8 @@ function flow_C!(cache::ExtendedPhaseSpaceCache, ω, δ)
     nothing
 end
 
-function integrate_step!(sol, history, params, int::GeometricIntegrator{<:Tao, <:HODEProblem})
+function integrate_step!(sol, history, params, int::GeometricIntegrator{
+        <:Tao, <:HODEProblem})
     C = cache(int)
     clone!(C, sol)
 
@@ -226,7 +229,8 @@ function swap_momenta!(cache::ExtendedPhaseSpaceCache)
     nothing
 end
 
-function integrate_step!(sol, history, params, int::GeometricIntegrator{<:Pihajoki, <:HODEProblem})
+function integrate_step!(sol, history, params, int::GeometricIntegrator{
+        <:Pihajoki, <:HODEProblem})
     C = cache(int)
     clone!(C, sol)
 

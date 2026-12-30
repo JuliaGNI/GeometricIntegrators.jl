@@ -32,9 +32,10 @@ RidgeSplitting(W, dϕ, splitting = Strang())
 ```
 where `W` is the ``2d \times N`` matrix whose columns are the directions ``w_{i}``, `dϕ(i, u)`
 returns the derivative ``\phi_{i}' (u)`` of the ``i``-th profile, and `splitting` is an
-[`AbstractSplittingMethod`](@ref).
+`AbstractSplittingMethod`.
 """
-struct RidgeSplitting{WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod, CT} <: HODEMethod
+struct RidgeSplitting{WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod, CT} <:
+       HODEMethod
     W::WT
     dϕ::FT
     splitting::ST
@@ -42,7 +43,8 @@ struct RidgeSplitting{WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod, C
     c::Vector{CT}
 
     function RidgeSplitting(W::WT, dϕ::FT,
-            splitting::ST = Strang()) where {WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod}
+            splitting::ST = Strang()) where {
+            WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod}
         iseven(size(W, 1)) ||
             throw(ArgumentError("the directions are the columns of W and have an even length 2d, got $(size(W, 1))"))
         size(W, 2) ≥ 1 || throw(ArgumentError("W needs at least one direction"))

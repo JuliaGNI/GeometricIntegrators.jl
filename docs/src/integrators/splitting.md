@@ -147,7 +147,8 @@ Let us note that not all symplectic integrators can be obtained as splitting met
 ## Explicit Methods for Nonseparable Hamiltonians
 
 For a nonseparable Hamiltonian $H(q,p)$, the splitting into kinetic and potential energy is not available, and the symplectic Runge-Kutta methods are implicit.
-GeometricIntegrators provides three explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four.
+GeometricIntegrators provides three explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows.
+[`Tao`](@ref) and [`RidgeSplitting`](@ref) compose them with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four, and [`Pihajoki`](@ref) with a fixed leapfrog step.
 
 The extended phase-space methods [`Pihajoki`](@ref) [[Pihajoki:2015](@cite)] and [`Tao`](@ref) [[Tao:2016](@cite)] integrate a copy $(x, y)$ of the state $(q, p)$ alongside it, with the pieces $H_A = H(q, y)$ and $H_B = H(x, p)$ of an extended Hamiltonian.
 Each piece is constant in two of the four variables, so its flow is explicit: the flow of $H_A$ moves $p$ and $x$ by $t \, f(q, y)$ and $t \, v(q, y)$, the flow of $H_B$ moves $q$ and $y$ by $t \, v(x, p)$ and $t \, f(x, p)$.
