@@ -144,6 +144,40 @@ This particular splitting is often referred to as *Strang splitting* [[Strang:19
 Let us note that not all symplectic integrators can be obtained as splitting methods. For the symplectic Euler methods and the Störmer-Verlet methods, this is only possible for separable Hamiltonian systems. For general Hamiltonians, these methods cannot be obtained from any splitting but are nevertheless symplectic.
 
 
+## Explicit Methods for Nonseparable Hamiltonians
+
+For a nonseparable Hamiltonian $H(q,p)$, the splitting into kinetic and potential energy is not available, and the symplectic Runge-Kutta methods are implicit.
+GeometricIntegrators provides three explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four.
+
+The extended phase-space methods [`Pihajoki`](@ref) [[Pihajoki:2015](@cite)] and [`Tao`](@ref) [[Tao:2016](@cite)] integrate a copy $(x, y)$ of the state $(q, p)$ alongside it, with the pieces $H_A = H(q, y)$ and $H_B = H(x, p)$ of an extended Hamiltonian.
+Each piece is constant in two of the four variables, so its flow is explicit: the flow of $H_A$ moves $p$ and $x$ by $t \, f(q, y)$ and $t \, v(q, y)$, the flow of $H_B$ moves $q$ and $y$ by $t \, v(x, p)$ and $t \, f(x, p)$.
+A splitting of $H_A + H_B$ lets the two copies drift apart.
+[`Pihajoki`](@ref) exchanges the momenta $p$ and $y$ after each half of a leapfrog step, which gives a method of order two.
+[`Tao`](@ref) adds the binding term $\omega \big( \tfrac{1}{2} \vert q - x \vert^2 + \tfrac{1}{2} \vert p - y \vert^2 \big)$, whose flow is a rotation of $(q - x, p - y)$ by the angle $2 \omega t$, and composes the three exact flows,
+```math
+\varphi_{\tau} = \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} \circ \phi^{\omega C}_{\tau} \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} .
+```
+Tao's method is symplectic in the extended phase space, but neither method is symplectic as a map of $(q, p)$.
+```julia
+integrate(problem, Tao(20.0))                 # order 2
+integrate(problem, Tao(20.0, TripleJump()))   # order 4
+integrate(problem, Pihajoki())                # order 2
+```
+
+The ridge splitting [`RidgeSplitting`](@ref) applies to a Hamiltonian that is a finite sum of ridge functions,
+```math
+H (z) = \sum \limits_{i=1}^{N} \phi_{i} (w_{i}^{T} z) , \qquad z = (q, p) .
+```
+As $w_{i}^{T} J w_{i} = 0$, the argument $w_{i}^{T} z$ is constant along the flow of each ridge, which is the explicit shear $z \mapsto z + t \, \phi_{i}' (w_{i}^{T} z) \, J w_{i}$.
+The composition of these exact flows is explicit and symplectic in $(q, p)$, and its only error is the splitting error.
+Every polynomial Hamiltonian is a finite sum of ridges.
+The method takes the directions as the columns of a matrix `W` and the derivatives of the profiles as a function `dϕ(i, u)`:
+```julia
+integrate(problem, RidgeSplitting(W, dϕ))                 # order 2
+integrate(problem, RidgeSplitting(W, dϕ, TripleJump()))   # order 4
+```
+
+
 ## Fourth Order Methods
 
 The general form of a fourth order symplectic integrator for separable Hamiltonian systems is given by
