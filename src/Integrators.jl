@@ -169,6 +169,11 @@ include("integrators/splitting/splitting_integrator.jl")
 include("integrators/splitting/composition_methods.jl")
 include("integrators/splitting/composition_integrator.jl")
 
+export Tao, Pihajoki, RidgeSplitting
+
+include("integrators/splitting/extended_phase_space.jl")
+include("integrators/splitting/ridge_splitting.jl")
+
 include("integrators/vi/vi_methods.jl")
 include("integrators/vi/deleqs.jl")
 include("integrators/vi/deleqs_methods.jl")

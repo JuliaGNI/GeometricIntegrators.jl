@@ -1,0 +1,247 @@
+@doc raw"""
+Tao's explicit method for nonseparable Hamiltonians in an extended phase space.
+
+The method integrates a copy ``(x, y)`` of the state ``(q, p)`` alongside it, from
+``(x, y) = (q, p)`` at the initial time, with the extended Hamiltonian
+```math
+\bar{H} (q, p, x, y) = H_A + H_B + \omega H_C , \qquad
+H_A = H(q, y) , \quad
+H_B = H(x, p) , \quad
+H_C = \tfrac{1}{2} \vert q - x \vert^2 + \tfrac{1}{2} \vert p - y \vert^2 .
+```
+Each of the three pieces has an explicit exact flow. The flow of ``H_A`` keeps ``q`` and ``y``
+fixed and moves ``p`` and ``x`` by ``t \, f(q, y)`` and ``t \, v(q, y)``, the flow of ``H_B`` keeps
+``x`` and ``p`` fixed and moves ``q`` and ``y`` by ``t \, v(x, p)`` and ``t \, f(x, p)``, and the flow
+of ``\omega H_C`` rotates ``(q - x, p - y)`` by the angle ``2 \omega t`` and keeps ``q + x`` and
+``p + y`` fixed. The binding term ``\omega H_C`` keeps the two copies close.
+
+The three flows are composed by a splitting method, by default [`Strang`](@ref), which gives
+Tao's second order method
+```math
+\phi_{\tau} = \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} \circ \phi^{\omega C}_{\tau} \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} ,
+```
+while [`TripleJump`](@ref) gives Tao's fourth order method.
+The extended state is cloned once, at the first step of a run, and carried from step to step;
+the solution holds the first copy ``(q, p)``.
+
+The composition is symplectic in the extended phase space, but not as a map of ``(q, p)``.
+The coupling ``\omega`` must be large enough to bind the copies, but not so large that it
+dominates the error, which Tao bounds by ``\mathcal{O} (T \tau^{l} \omega)`` for a method of order
+``l`` up to times ``T = \mathcal{O} (\min(\tau^{-l} \omega^{-1}, \omega^{1/2}))``.
+
+The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
+and assumes that the Hamiltonian does not depend on time: the vector fields are evaluated at
+the time at the beginning of each step.
+
+Constructor:
+```julia
+Tao(ω, splitting = Strang())
+```
+where `ω` is the coupling constant and `splitting` an [`AbstractSplittingMethod`](@ref).
+
+Reference:
+
+    Molei Tao.
+    Explicit symplectic approximation of nonseparable Hamiltonians: Algorithm and long time performance.
+    Physical Review E, Volume 94, Number 4, 043303, 2016.
+    doi: 10.1103/PhysRevE.94.043303.
+
+"""
+struct Tao{T, ST <: AbstractSplittingMethod, CT} <: HODEMethod
+    ω::T
+    splitting::ST
+    f::Vector{Int}
+    c::Vector{CT}
+
+    function Tao(ω::T, splitting::ST = Strang()) where {T <: Real, ST <: AbstractSplittingMethod}
+        f, c = coefficients(3, coefficients(splitting))
+        new{T, ST, eltype(c)}(ω, splitting, f, c)
+    end
+end
+
+GeometricBase.order(method::Tao) = order(method.splitting)
+
+isexplicit(::Union{Tao, Type{<:Tao}}) = true
+isimplicit(::Union{Tao, Type{<:Tao}}) = false
+issymplectic(::Union{Tao, Type{<:Tao}}) = false
+
+@doc raw"""
+Pihajoki's explicit method for nonseparable Hamiltonians in an extended phase space.
+
+The method integrates a copy ``(x, y)`` of the state ``(q, p)`` alongside it, from
+``(x, y) = (q, p)`` at the initial time, with the extended Hamiltonian ``H_A + H_B``, where
+``H_A = H(q, y)`` and ``H_B = H(x, p)``. The flow of ``H_A`` keeps ``q`` and ``y`` fixed and moves
+``p`` and ``x`` by ``t \, f(q, y)`` and ``t \, v(q, y)``, and the flow of ``H_B`` keeps ``x`` and ``p``
+fixed and moves ``q`` and ``y`` by ``t \, v(x, p)`` and ``t \, f(x, p)``.
+To keep the copies together, a mixing map ``M`` that exchanges the momenta, ``p \leftrightarrow y``,
+is applied after each half of the leapfrog step,
+```math
+\phi_{\tau} = M \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} \circ M \circ \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} .
+```
+The extended state is cloned once, at the first step of a run, and carried from step to step;
+the solution holds its projection ``(q, y)``.
+The method is explicit and of order two. The mixing map is not the flow of a Hamiltonian, so the
+method is symplectic neither in the extended phase space nor as a map of ``(q, p)``, and it is
+not symmetric, so its triple jump does not have order four.
+
+The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
+and assumes that the Hamiltonian does not depend on time: the vector fields are evaluated at
+the time at the beginning of each step.
+
+Constructor:
+```julia
+Pihajoki()
+```
+
+Reference:
+
+    Pauli Pihajoki.
+    Explicit methods in extended phase space for inseparable Hamiltonian problems.
+    Celestial Mechanics and Dynamical Astronomy, Volume 121, Pages 211-231, 2015.
+    doi: 10.1007/s10569-014-9597-9.
+
+"""
+struct Pihajoki <: HODEMethod end
+
+GeometricBase.order(::Union{Pihajoki, Type{Pihajoki}}) = 2
+
+isexplicit(::Union{Pihajoki, Type{Pihajoki}}) = true
+isimplicit(::Union{Pihajoki, Type{Pihajoki}}) = false
+issymmetric(::Union{Pihajoki, Type{Pihajoki}}) = false
+issymplectic(::Union{Pihajoki, Type{Pihajoki}}) = false
+
+const ExtendedPhaseSpaceMethod = Union{Tao, Pihajoki}
+
+@doc raw"""
+Cache of the extended phase-space methods [`Tao`](@ref) and [`Pihajoki`](@ref).
+
+It holds the extended state ``(q, p, x, y)``, which is carried from step to step, and the
+vector fields ``v`` and ``f``. `cloned` is `false` until the first step of a run copies the
+solution into the extended state; `reset!` sets it to `false`.
+"""
+mutable struct ExtendedPhaseSpaceCache{DT, AT <: AbstractArray{DT}} <: PODEIntegratorCache{DT}
+    q::AT
+    p::AT
+    x::AT
+    y::AT
+    v::AT
+    f::AT
+    cloned::Bool
+
+    function ExtendedPhaseSpaceCache{DT}(ics) where {DT}
+        q = zeros(DT, axes(ics.q))
+        new{DT, typeof(q)}(q, zero(q), zero(q), zero(q), zero(q), zero(q), false)
+    end
+end
+
+function Cache{ST}(problem::HODEProblem, method::ExtendedPhaseSpaceMethod; kwargs...) where {ST}
+    ExtendedPhaseSpaceCache{ST}(initial_conditions(problem); kwargs...)
+end
+
+@inline function CacheType(ST, problem::HODEProblem, ::ExtendedPhaseSpaceMethod)
+    ExtendedPhaseSpaceCache{ST, Array{ST, ndims(initial_conditions(problem).q)}}
+end
+
+function reset!(cache::ExtendedPhaseSpaceCache)
+    cache.cloned = false
+    nothing
+end
+
+# copy the state into both halves of the extended state at the first step of a run
+function clone!(cache::ExtendedPhaseSpaceCache, sol)
+    if !cache.cloned
+        cache.q .= sol.q
+        cache.p .= sol.p
+        cache.x .= sol.q
+        cache.y .= sol.p
+        cache.cloned = true
+    end
+    nothing
+end
+
+# exact flow of H_A = H(q, y) over the time δ
+function flow_A!(cache::ExtendedPhaseSpaceCache, equs, t, δ, params)
+    equs.v(cache.v, t, cache.q, cache.y, params)
+    equs.f(cache.f, t, cache.q, cache.y, params)
+    cache.p .+= δ .* cache.f
+    cache.x .+= δ .* cache.v
+    nothing
+end
+
+# exact flow of H_B = H(x, p) over the time δ
+function flow_B!(cache::ExtendedPhaseSpaceCache, equs, t, δ, params)
+    equs.v(cache.v, t, cache.x, cache.p, params)
+    equs.f(cache.f, t, cache.x, cache.p, params)
+    cache.q .+= δ .* cache.v
+    cache.y .+= δ .* cache.f
+    nothing
+end
+
+# exact flow of ω H_C over the time δ: rotation of (q - x, p - y) by the angle 2ωδ
+function flow_C!(cache::ExtendedPhaseSpaceCache, ω, δ)
+    s, c = sincos(2ω * δ)
+    for i in eachindex(cache.q, cache.p, cache.x, cache.y)
+        q̄ = (cache.q[i] + cache.x[i]) / 2
+        p̄ = (cache.p[i] + cache.y[i]) / 2
+        u = (cache.q[i] - cache.x[i]) / 2
+        w = (cache.p[i] - cache.y[i]) / 2
+        u, w = c * u + s * w, c * w - s * u
+        cache.q[i] = q̄ + u
+        cache.x[i] = q̄ - u
+        cache.p[i] = p̄ + w
+        cache.y[i] = p̄ - w
+    end
+    nothing
+end
+
+function integrate_step!(sol, history, params, int::GeometricIntegrator{<:Tao, <:HODEProblem})
+    C = cache(int)
+    clone!(C, sol)
+
+    # on entry, sol.t holds tₙ₊₁
+    h = timestep(int)
+    t = sol.t - h
+    ω = method(int).ω
+
+    for (f, c) in zip(method(int).f, method(int).c)
+        δ = c * h
+        if f == 1
+            flow_A!(C, equations(int), t, δ, params)
+        elseif f == 2
+            flow_B!(C, equations(int), t, δ, params)
+        else
+            flow_C!(C, ω, δ)
+        end
+    end
+
+    sol.q .= C.q
+    sol.p .= C.p
+    nothing
+end
+
+function swap_momenta!(cache::ExtendedPhaseSpaceCache)
+    for i in eachindex(cache.p, cache.y)
+        cache.p[i], cache.y[i] = cache.y[i], cache.p[i]
+    end
+    nothing
+end
+
+function integrate_step!(sol, history, params, int::GeometricIntegrator{<:Pihajoki, <:HODEProblem})
+    C = cache(int)
+    clone!(C, sol)
+
+    # on entry, sol.t holds tₙ₊₁
+    h = timestep(int)
+    t = sol.t - h
+
+    flow_B!(C, equations(int), t, h / 2, params)
+    flow_A!(C, equations(int), t, h / 2, params)
+    swap_momenta!(C)
+    flow_A!(C, equations(int), t, h / 2, params)
+    flow_B!(C, equations(int), t, h / 2, params)
+    swap_momenta!(C)
+
+    sol.q .= C.q
+    sol.p .= C.y
+    nothing
+end
