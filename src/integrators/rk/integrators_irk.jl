@@ -70,8 +70,9 @@ end
 
 implicit_update(::IRK{TT, IU}) where {TT, IU} = IU
 
+
 function initmethod(method::IRKMethod, ::GeometricProblem{ST, DT, TT}) where {ST, DT, TT}
-    IRK(method, TT)
+    IRK(tableau(method, TT); implicit_update = implicit_update(method))
 end
 
 function Base.show(io::IO, int::GeometricIntegrator{<:IRK})
