@@ -1,4 +1,5 @@
 using GeometricIntegrators
+using GeometricIntegratorsBase
 using LinearAlgebra: norm
 using Test
 
@@ -42,6 +43,20 @@ end
         @test issymplectic(RidgeSplitting(nso_W, nso_dridge))
         @test !issymplectic(Tao(20.0))
         @test !issymplectic(Pihajoki())
+        # the momentum exchange follows the leapfrog on one side only
+        @test !GeometricIntegrators.issymmetric(Pihajoki())
+    end
+
+    # the cache that the integrator builds has the type that `CacheType` declares
+    @testset "Cache type" begin
+        for method in (Tao(20.0), Pihajoki())
+            int = GeometricIntegrator(nso_problem(), method)
+            CT = GeometricIntegratorsBase.CacheType(
+                Float64, GeometricIntegratorsBase.problem(int),
+                GeometricIntegratorsBase.method(int))
+            @test typeof(GeometricIntegratorsBase.cache(int)) === CT
+            @test all(isconcretetype, fieldtypes(CT))
+        end
     end
 
     @testset "Ridge decomposition of the test Hamiltonian" begin
