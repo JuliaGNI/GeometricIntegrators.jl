@@ -153,7 +153,7 @@ GeometricIntegrators provides three explicit alternatives for a [`HODEProblem`](
 The extended phase-space methods [`Pihajoki`](@ref) [[Pihajoki:2015](@cite)] and [`Tao`](@ref) [[Tao:2016](@cite)] integrate a copy $(\tilde{q}, \tilde{p})$ of the state $(q, p)$ alongside it, with the pieces $H_A = H(q, \tilde{p})$ and $H_B = H(\tilde{q}, p)$ of an extended Hamiltonian.
 Each piece is constant in two of the four variables, so its flow is explicit: the flow of $H_A$ moves $p$ and $\tilde{q}$ by $t \, f(q, \tilde{p})$ and $t \, v(q, \tilde{p})$, the flow of $H_B$ moves $q$ and $\tilde{p}$ by $t \, v(\tilde{q}, p)$ and $t \, f(\tilde{q}, p)$.
 A splitting of $H_A + H_B$ lets the two copies drift apart.
-[`Pihajoki`](@ref) exchanges the momenta $p$ and $\tilde{p}$ after each half of a leapfrog step, which gives a method of order two.
+[`Pihajoki`](@ref) exchanges the momenta $p$ and $\tilde{p}$ after each leapfrog step, which gives a method of order two.
 [`Tao`](@ref) adds the binding term $\omega \big( \tfrac{1}{2} \vert q - \tilde{q} \vert^2 + \tfrac{1}{2} \vert p - \tilde{p} \vert^2 \big)$, whose flow is a rotation of $(q - \tilde{q}, p - \tilde{p})$ by the angle $2 \omega t$, and composes the three exact flows,
 ```math
 \varphi_{\tau} = \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} \circ \phi^{\omega C}_{\tau} \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} .
@@ -165,7 +165,7 @@ integrate(problem, Tao(20.0, TripleJump()))   # order 4
 integrate(problem, Pihajoki())                # order 2
 ```
 
-The ridge splitting [`RidgeSplitting`](@ref) applies to a Hamiltonian that is a finite sum of ridge functions,
+The ridge splitting [`RidgeSplitting`](@ref) [[FengWang:1998](@cite)] applies to a Hamiltonian that is a finite sum of ridge functions,
 ```math
 H (z) = \sum \limits_{i=1}^{N} \phi_{i} (w_{i}^{T} z) , \qquad z = (q, p) .
 ```

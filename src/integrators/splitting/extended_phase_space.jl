@@ -29,6 +29,8 @@ The composition is symplectic in the extended phase space, but not as a map of `
 The coupling ``\omega`` must be large enough to bind the copies, but not so large that it
 dominates the error, which Tao bounds for integrable systems by
 ``\mathcal{O} (T \tau^{l} \omega)`` up to the time ``T`` for a method of order ``l``.
+For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
+and symplectic in ``(q, p)`` without an extended phase space.
 
 The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
 and assumes that the Hamiltonian does not depend on time: the vector fields are evaluated at
@@ -77,15 +79,20 @@ where ``H_A = H(q, \tilde{p})`` and ``H_B = H(\tilde{q}, p)``. The flow of ``H_A
 and the flow of ``H_B`` keeps ``\tilde{q}`` and ``p`` fixed and moves ``q`` and ``\tilde{p}`` by
 ``t \, v(\tilde{q}, p)`` and ``t \, f(\tilde{q}, p)``.
 To keep the copies together, a mixing map ``M`` that exchanges the momenta,
-``p \leftrightarrow \tilde{p}``, is applied after each half of the leapfrog step,
+``p \leftrightarrow \tilde{p}``, is applied after each leapfrog step,
 ```math
-\phi_{\tau} = M \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} \circ M \circ \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} .
+\phi_{\tau} = M \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau} \circ \phi^{B}_{\tau/2} .
 ```
+This is Pihajoki's mixed leapfrog (Section 3.1) with the identity as the first mixing map and the
+exchange of momenta as the second; the exchange of momenta as both mixing maps, which Pihajoki
+prefers in his experiments, gives a method of order one.
 The extended state is cloned once, at the first step of a run, and carried from step to step;
 the solution holds its projection ``(q, \tilde{p})``.
 The method is explicit and of order two. The mixing map is not the flow of a Hamiltonian, so the
 method is symplectic neither in the extended phase space nor as a map of ``(q, p)``, and it is
 not symmetric, so its triple jump does not have order four.
+For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
+and symplectic in ``(q, p)`` without an extended phase space.
 
 The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
 and assumes that the Hamiltonian does not depend on time: the vector fields are evaluated at
@@ -241,9 +248,7 @@ function integrate_step!(sol, history, params, int::GeometricIntegrator{
     t = sol.t - h
 
     flow_B!(C, equations(int), t, h / 2, params)
-    flow_A!(C, equations(int), t, h / 2, params)
-    swap_momenta!(C)
-    flow_A!(C, equations(int), t, h / 2, params)
+    flow_A!(C, equations(int), t, h, params)
     flow_B!(C, equations(int), t, h / 2, params)
     swap_momenta!(C)
 

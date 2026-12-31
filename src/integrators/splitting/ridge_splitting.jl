@@ -15,12 +15,20 @@ which is therefore the explicit shear
 q \mapsto q + t \, \phi_{i}' (w_{i}^{T} z) \, b_{i} , \quad
 p \mapsto p - t \, \phi_{i}' (w_{i}^{T} z) \, a_{i} .
 ```
+This shear is the explicit Euler step, which Feng and Wang show to be the exact flow of a
+Hamiltonian that is nilpotent of degree two (Theorem 1), as ``\phi (C z)`` is for every ``\phi``
+when ``C J C^{T} = 0`` (Theorems 2 and 3); a ridge is the case of one row ``C = w_{i}^{T}``.
 The ``N`` exact flows are composed by a splitting method, by default [`Strang`](@ref) of
 order two; [`TripleJump`](@ref) gives order four. Each flow is exact, so the method is explicit
 and symplectic in ``\mathbb{R}^{2d}``, and its only error is the splitting error of the
 composition. Every polynomial Hamiltonian is a finite sum of ridges: the homogeneous part of
 degree ``k`` is a linear combination of the powers ``(w_{i}^{T} z)^{k}`` for
-``N \geq \binom{2d+k-1}{k}`` generic directions.
+``N \geq \binom{2d+k-1}{k}`` generic directions, and for ``d = 1`` a polynomial of degree ``n``
+is a sum of at most ``n + 1`` ridges (Feng and Wang, Theorem 5).
+
+The extended phase-space methods [`Tao`](@ref) and [`Pihajoki`](@ref) treat a general
+nonseparable Hamiltonian by doubling the phase space; `RidgeSplitting` needs the Hamiltonian as
+a finite sum of ridges and stays in ``(q, p)``.
 
 The decomposition is part of the method, and the method does not check it against the
 Hamiltonian of the problem: of the [`HODEProblem`](@extref GeometricEquations.HODEProblem) it
@@ -33,6 +41,14 @@ RidgeSplitting(W, dϕ, splitting = Strang())
 where `W` is the ``2d \times N`` matrix whose columns are the directions ``w_{i}``, `dϕ(i, u)`
 returns the derivative ``\phi_{i}' (u)`` of the ``i``-th profile, and `splitting` is an
 `AbstractSplittingMethod`.
+
+Reference:
+
+    Kang Feng and Daoliu Wang.
+    Variations on a Theme by Euler.
+    Journal of Computational Mathematics, Volume 16, Number 2, Pages 97-106, 1998.
+    doi: 10.4208/jcm.v16.n2.p97.
+
 """
 struct RidgeSplitting{WT <: AbstractMatrix, FT, ST <: AbstractSplittingMethod, CT} <:
        HODEMethod
