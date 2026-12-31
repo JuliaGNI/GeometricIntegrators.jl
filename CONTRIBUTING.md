@@ -67,8 +67,9 @@ file that also has unstaged changes, because the stages read files on disk. It r
 - **Test layout** (stage 0), on a commit that touches `test/` (any file type): **blocks** when the
   tests do not follow the shared test-layout convention (`.githooks/test-layout.jl`).
 - **Tense lint** (stage 0.5), via `.githooks/check.jl` on the staged diff: **advisory** — warns
-  when added lines in comments, docstrings, `README.md`, `KNOWN_ISSUES.md`, `docs/src/`,
-  `CLAUDE.md`, or `AGENTS.md` date their text or narrate history. The `Static checks` CI job runs
+  when added lines in comments or docstrings of `.jl` files under `src/` or `ext/`, or in Markdown
+  prose of `README.md`, `KNOWN_ISSUES.md`, `.md` files under `docs/src/`, or any `CLAUDE.md` or
+  `AGENTS.md`, date their text or narrate history. The `Static checks` CI job runs
   `.githooks/check.jl range` on pull requests and blocks on `changelog`, `tense`, and `format`.
 - **JuliaFormatter** (stage 1), on staged `.jl` files, with this repository's `.JuliaFormatter.toml`:
   **blocks** a file that is not formatted or fails to parse. Requires JuliaFormatter 2.14 or newer,
@@ -78,8 +79,11 @@ file that also has unstaged changes, because the stages read files on disk. It r
   **advisory**, because some findings are false positives.
 - **Unicode NFC** (stage 2.5), on staged `.jl` files: **blocks** a file that is not NFC-normalised
   (`s == Unicode.normalize(s, :NFC)`). Characters without a precomposed code point (`q̇`, `v̄`, `f̄`)
-  remain two code points in NFC. The script `githooks/nfc.jl` from the shared hook set normalises a
-  file (`julia --startup-file=no nfc.jl --apply <files>`).
+  remain two code points in NFC. The helper
+  [`githooks/nfc.jl`](https://github.com/michakraus/ResearchHarness/blob/main/githooks/nfc.jl) is
+  not bundled in this repository; clone
+  [michakraus/ResearchHarness](https://github.com/michakraus/ResearchHarness) (or download the
+  script) and run `julia --startup-file=no <path/to/nfc.jl> --apply <files>`.
 - **ast-grep** (stage 2.7), on staged `.jl` files, when `ast-grep` is on `PATH` and a
   `sgconfig.yml` lies in the repository root or a directory above it (60 s limit): **blocks** on
   `error`-severity hits on lines added by the commit, and is **advisory** on existing lines and on
