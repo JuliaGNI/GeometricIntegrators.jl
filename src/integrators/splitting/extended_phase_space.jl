@@ -89,14 +89,16 @@ This is Pihajoki's mixed leapfrog (Section 3.1, Equation (29)) with the identity
 mixing map and the exchange of momenta as the second.
 The extended state is cloned once, at the first step of a run, and carried from step to step;
 the solution holds its projection ``(q, \tilde{p})``.
-With these choices the second order coefficient of Pihajoki's error expansion (Section 3.2)
-vanishes, and the method is explicit and of order two. The exchange of momenta as both mixing
-maps, which Pihajoki prefers in his experiments (Section 5.1), leaves that coefficient nonzero
-for the projection ``(q, \tilde{p})`` and gives a method of order one.
+The method is explicit and of order two, which the convergence tests measure. For these mixing
+maps the second order coefficients of Pihajoki's expansion of the energy error (Section 3.2)
+vanish. The exchange of momenta as both mixing maps, which Pihajoki prefers in his experiments
+(Section 5.1), leaves them nonzero for the projection ``(q, \tilde{p})`` and gives a method of
+order one.
 The exchange of momenta pulls the symplectic form ``dq \wedge dp + d\tilde{q} \wedge d\tilde{p}`` back to
-``dq \wedge d\tilde{p} + d\tilde{q} \wedge dp``, so the method is symplectic neither in the extended
-phase space nor as a map of ``(q, p)``. The exchange follows the symmetric leapfrog on one side
-only, so the step is not symmetric and its triple jump does not have order four.
+``dq \wedge d\tilde{p} + d\tilde{q} \wedge dp``, so the method is not symplectic in the extended phase
+space. As a map of ``(q, p)`` its symplecticity defect is small, of order ``\tau^{3}``, but not zero.
+The exchange follows the symmetric leapfrog on one side only, so the step is not symmetric, and
+its triple jump has order three, not four.
 For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
 and symplectic in ``(q, p)`` without an extended phase space.
 

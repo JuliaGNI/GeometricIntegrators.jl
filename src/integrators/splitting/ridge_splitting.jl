@@ -41,7 +41,8 @@ RidgeSplitting(W, dϕ, splitting = Strang())
 where `W` is the ``2d \times N`` matrix whose columns are the directions ``w_{i}``, `dϕ(i, u)`
 returns the derivative ``\phi_{i}' (u)`` of the ``i``-th profile, and `splitting` is a splitting
 method for any number of pieces, such as [`LieA`](@ref), [`Strang`](@ref), [`McLachlan4`](@ref) or
-[`TripleJump`](@ref); `StrangA` and `StrangB` apply to two pieces only and cannot be used here.
+[`TripleJump`](@ref); `StrangA` and `StrangB` apply to two pieces only, that is, to exactly two
+directions.
 
 Reference:
 
