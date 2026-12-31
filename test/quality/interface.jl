@@ -132,8 +132,6 @@ const METHOD_INSTANCES = [
     "Composition(Strang())" => Composition(Strang()),
     "Splitting([1, 2], [0.5, 0.5])" => Splitting([1, 2], [0.5, 0.5]),
     "Tao(20.0)" => Tao(20.0),
-    "RidgeSplitting([1.0 0.0; 0.0 1.0], dϕ)" =>
-        RidgeSplitting([1.0 0.0; 0.0 1.0], (i, u) -> u),
     # projection methods
     "StandardProjection([0, 1], [0, 1])" => StandardProjection([0, 1], [0, 1]),
     "PostProjection(Gauss(1))" => PostProjection(Gauss(1)),

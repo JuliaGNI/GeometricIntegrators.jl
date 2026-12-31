@@ -29,7 +29,7 @@ The composition is symplectic in the extended phase space, but not as a map of `
 The coupling ``\omega`` must be large enough to bind the copies, but not so large that it
 dominates the error, which Tao bounds for integrable systems by
 ``\mathcal{O} (T \tau^{l} \omega)`` up to the time ``T`` for a method of order ``l``.
-For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
+For a Hamiltonian that is a finite sum of ridge functions, `RidgeSplitting` of NonlinearIntegrators.jl is explicit
 and symplectic in ``(q, p)`` without an extended phase space.
 
 The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)
@@ -99,7 +99,7 @@ The exchange of momenta pulls the symplectic form ``dq \wedge dp + d\tilde{q} \w
 space. As a map of ``(q, p)`` its symplecticity defect is small, of order ``\tau^{3}``, but not zero.
 The exchange follows the symmetric leapfrog on one side only, so the step is not symmetric, and
 its triple jump has order three, not four.
-For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
+For a Hamiltonian that is a finite sum of ridge functions, `RidgeSplitting` of NonlinearIntegrators.jl is explicit
 and symplectic in ``(q, p)`` without an extended phase space.
 
 The method uses the vector fields `v` and `f` of a [`HODEProblem`](@extref GeometricEquations.HODEProblem)

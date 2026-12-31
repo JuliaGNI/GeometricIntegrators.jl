@@ -147,8 +147,8 @@ Let us note that not all symplectic integrators can be obtained as splitting met
 ## Explicit Methods for Nonseparable Hamiltonians
 
 For a nonseparable Hamiltonian $H(q,p)$, the splitting into kinetic and potential energy is not available, and the symplectic Runge-Kutta methods are implicit.
-GeometricIntegrators provides three explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows.
-[`Tao`](@ref) and [`RidgeSplitting`](@ref) compose them with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four, and [`Pihajoki`](@ref) with a fixed leapfrog step.
+GeometricIntegrators provides two explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows.
+[`Tao`](@ref) composes them with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four, and [`Pihajoki`](@ref) with a fixed leapfrog step.
 
 The extended phase-space methods [`Pihajoki`](@ref) [[Pihajoki:2015](@cite)] and [`Tao`](@ref) [[Tao:2016](@cite)] integrate a copy $(\tilde{q}, \tilde{p})$ of the state $(q, p)$ alongside it, with the pieces $H_A = H(q, \tilde{p})$ and $H_B = H(\tilde{q}, p)$ of an extended Hamiltonian.
 Each piece is constant in two of the four variables, so its flow is explicit: the flow of $H_A$ moves $p$ and $\tilde{q}$ by $t \, f(q, \tilde{p})$ and $t \, v(q, \tilde{p})$, the flow of $H_B$ moves $q$ and $\tilde{p}$ by $t \, v(\tilde{q}, p)$ and $t \, f(\tilde{q}, p)$.
@@ -163,19 +163,6 @@ Tao's method is symplectic in the extended phase space, but neither method is sy
 integrate(problem, Tao(20.0))                 # order 2
 integrate(problem, Tao(20.0, TripleJump()))   # order 4
 integrate(problem, Pihajoki())                # order 2
-```
-
-The ridge splitting [`RidgeSplitting`](@ref) [[FengWang:1998](@cite)] applies to a Hamiltonian that is a finite sum of ridge functions,
-```math
-H (z) = \sum \limits_{i=1}^{N} \phi_{i} (w_{i}^{T} z) , \qquad z = (q, p) .
-```
-As $w_{i}^{T} J w_{i} = 0$, the argument $w_{i}^{T} z$ is constant along the flow of each ridge, which is the explicit shear $z \mapsto z + t \, \phi_{i}' (w_{i}^{T} z) \, J w_{i}$.
-The composition of these exact flows is explicit and symplectic in $(q, p)$, and its only error is the splitting error.
-Every polynomial Hamiltonian is a finite sum of ridges.
-The method takes the directions as the columns of a matrix `W` and the derivatives of the profiles as a function `dϕ(i, u)`:
-```julia
-integrate(problem, RidgeSplitting(W, dϕ))                 # order 2
-integrate(problem, RidgeSplitting(W, dϕ, TripleJump()))   # order 4
 ```
 
 

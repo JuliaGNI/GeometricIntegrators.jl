@@ -15,11 +15,6 @@ efinal(sol, ref) = norm(vcat(sol.q[end] - ref.q[end], sol.p[end] - ref.p[end]))
 const timesteps = T ./ (1000 .* 2 .^ (0:3))
 
 @testset "Convergence of the explicit methods for nonseparable Hamiltonians" begin
-    test_convergence_order(build, RidgeSplitting(nso_W, nso_dridge), timesteps;
-        reference, errormetric = efinal, expected = 2, label = "RidgeSplitting, Strang")
-    test_convergence_order(
-        build, RidgeSplitting(nso_W, nso_dridge, TripleJump()), timesteps;
-        reference, errormetric = efinal, expected = 4, label = "RidgeSplitting, TripleJump")
     test_convergence_order(build, Tao(20.0), timesteps;
         reference, errormetric = efinal, expected = 2, label = "Tao, Strang")
     test_convergence_order(build, Tao(20.0, TripleJump()), timesteps;
