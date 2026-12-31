@@ -85,8 +85,8 @@ file that also has unstaged changes, because the stages read files on disk. It r
   [michakraus/ResearchHarness](https://github.com/michakraus/ResearchHarness) (or download the
   script) and run `julia --startup-file=no <path/to/nfc.jl> --apply <files>`.
 - **ast-grep** (stage 2.7), on staged `.jl` files, when `ast-grep` is on `PATH` and a trusted
-  `sgconfig.yml` lies in a parent directory strictly above the checkout (or in
-  `RESEARCH_HARNESS_AST_GREP_CONFIG` outside the checkout; configurations inside the checkout are
+  `sgconfig.yml` lies in a parent directory strictly above the checkout (or at the absolute file path
+  in `RESEARCH_HARNESS_AST_GREP_CONFIG` outside the checkout; configurations inside the checkout are
   refused; 60 s limit): **blocks** on `error`-severity hits on lines added by the commit, and is
   **advisory** on existing lines and on `warning` or `hint` hits. Skipped when `ast-grep` or a
   trusted configuration is absent.
