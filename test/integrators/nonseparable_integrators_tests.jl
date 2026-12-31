@@ -66,7 +66,7 @@ end
             (RidgeSplitting(nso_W, nso_dridge, TripleJump()), 4e-5),
             (Tao(20.0), 1e-4),
             (Tao(20.0, TripleJump()), 2e-6),
-            (Pihajoki(), 2e-2))
+            (Pihajoki(), 1e-4))
             sol = integrate(prob, method)
             @test norm(state(sol, lastindex(sol.q)) - zref) < tol
         end
