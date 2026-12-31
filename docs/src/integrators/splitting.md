@@ -144,6 +144,28 @@ This particular splitting is often referred to as *Strang splitting* [[Strang:19
 Let us note that not all symplectic integrators can be obtained as splitting methods. For the symplectic Euler methods and the Störmer-Verlet methods, this is only possible for separable Hamiltonian systems. For general Hamiltonians, these methods cannot be obtained from any splitting but are nevertheless symplectic.
 
 
+## Explicit Methods for Nonseparable Hamiltonians
+
+For a nonseparable Hamiltonian $H(q,p)$, the splitting into kinetic and potential energy is not available, and the symplectic Runge-Kutta methods are implicit.
+GeometricIntegrators provides two explicit alternatives for a [`HODEProblem`](@extref GeometricEquations.HODEProblem), each of which composes exact flows.
+[`Tao`](@ref) composes them with one of the splitting methods of this page, [`Strang`](@ref) by default or [`TripleJump`](@ref) for order four, and [`Pihajoki`](@ref) with a fixed leapfrog step.
+
+The extended phase-space methods [`Pihajoki`](@ref) [[Pihajoki:2015](@cite)] and [`Tao`](@ref) [[Tao:2016](@cite)] integrate a copy $(\tilde{q}, \tilde{p})$ of the state $(q, p)$ alongside it, with the pieces $H_A = H(q, \tilde{p})$ and $H_B = H(\tilde{q}, p)$ of an extended Hamiltonian.
+Each piece is constant in two of the four variables, so its flow is explicit: the flow of $H_A$ moves $p$ and $\tilde{q}$ by $t \, f(q, \tilde{p})$ and $t \, v(q, \tilde{p})$, the flow of $H_B$ moves $q$ and $\tilde{p}$ by $t \, v(\tilde{q}, p)$ and $t \, f(\tilde{q}, p)$.
+A splitting of $H_A + H_B$ lets the two copies drift apart.
+[`Pihajoki`](@ref) exchanges the momenta $p$ and $\tilde{p}$ after each leapfrog step, which gives a method of order two.
+[`Tao`](@ref) adds the binding term $\omega \big( \tfrac{1}{2} \vert q - \tilde{q} \vert^2 + \tfrac{1}{2} \vert p - \tilde{p} \vert^2 \big)$, whose flow is a rotation of $(q - \tilde{q}, p - \tilde{p})$ by the angle $2 \omega t$, and composes the three exact flows,
+```math
+\varphi_{\tau} = \phi^{A}_{\tau/2} \circ \phi^{B}_{\tau/2} \circ \phi^{\omega C}_{\tau} \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau/2} .
+```
+Tao's method is symplectic in the extended phase space, but neither method is symplectic as a map of $(q, p)$.
+```julia
+integrate(problem, Tao(20.0))                 # order 2
+integrate(problem, Tao(20.0, TripleJump()))   # order 4
+integrate(problem, Pihajoki())                # order 2
+```
+
+
 ## Fourth Order Methods
 
 The general form of a fourth order symplectic integrator for separable Hamiltonian systems is given by

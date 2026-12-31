@@ -142,5 +142,6 @@ Pages   = [
             "integrators/splitting/splitting_integrator.jl",
             "integrators/splitting/composition_integrator.jl",
             "integrators/splitting/composition_methods.jl",
+            "integrators/splitting/extended_phase_space.jl",
         ]
 ```
