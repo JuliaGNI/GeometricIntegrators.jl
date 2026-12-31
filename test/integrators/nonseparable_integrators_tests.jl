@@ -83,12 +83,13 @@ end
         end
     end
 
-    # the energy error of the symplectic ridge splitting and of Tao's method stays bounded up to
-    # T = 1000, with no growth from the first half of the run to the second
+    # the energy error of the ridge splitting, of Tao's method and of Pihajoki's method stays
+    # bounded up to T = 1000, with no growth from the first half of the run to the second
     @testset "Energy behaviour" begin
         prob = nso_problem(; timespan = (0.0, 1000.0), timestep = 0.05)
         H₀ = nso_hamiltonian(0.0, [-3.0], [0.0], nothing)
-        for (method, tol) in ((RidgeSplitting(nso_W, nso_dridge), 1.0), (Tao(20.0), 0.1))
+        for (method, tol) in ((RidgeSplitting(nso_W, nso_dridge), 1.0), (Tao(20.0), 0.1),
+            (Pihajoki(), 0.2))
             sol = integrate(prob, method)
             ΔH = [abs(nso_hamiltonian(0.0, sol.q[n], sol.p[n], nothing) - H₀)
                   for n in eachindex(sol.q)]

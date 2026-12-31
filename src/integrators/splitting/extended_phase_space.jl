@@ -40,7 +40,9 @@ Constructor:
 ```julia
 Tao(ω, splitting = Strang())
 ```
-where `ω` is the coupling constant and `splitting` an `AbstractSplittingMethod`.
+where `ω` is the coupling constant and `splitting` a splitting method for any number of pieces,
+such as [`LieA`](@ref), [`Strang`](@ref), [`McLachlan4`](@ref) or [`TripleJump`](@ref); `StrangA`
+and `StrangB` apply to two pieces only and cannot be used here.
 
 Reference:
 
@@ -83,14 +85,18 @@ To keep the copies together, a mixing map ``M`` that exchanges the momenta,
 ```math
 \phi_{\tau} = M \circ \phi^{B}_{\tau/2} \circ \phi^{A}_{\tau} \circ \phi^{B}_{\tau/2} .
 ```
-This is Pihajoki's mixed leapfrog (Section 3.1) with the identity as the first mixing map and the
-exchange of momenta as the second; the exchange of momenta as both mixing maps, which Pihajoki
-prefers in his experiments, gives a method of order one.
+This is Pihajoki's mixed leapfrog (Section 3.1, Equation (29)) with the identity as the first
+mixing map and the exchange of momenta as the second.
 The extended state is cloned once, at the first step of a run, and carried from step to step;
 the solution holds its projection ``(q, \tilde{p})``.
-The method is explicit and of order two. The mixing map is not the flow of a Hamiltonian, so the
-method is symplectic neither in the extended phase space nor as a map of ``(q, p)``, and it is
-not symmetric, so its triple jump does not have order four.
+With these choices the second order coefficient of Pihajoki's error expansion (Section 3.2)
+vanishes, and the method is explicit and of order two. The exchange of momenta as both mixing
+maps, which Pihajoki prefers in his experiments (Section 5.1), leaves that coefficient nonzero
+for the projection ``(q, \tilde{p})`` and gives a method of order one.
+The exchange of momenta pulls the symplectic form ``dq \wedge dp + d\tilde{q} \wedge d\tilde{p}`` back to
+``dq \wedge d\tilde{p} + d\tilde{q} \wedge dp``, so the method is symplectic neither in the extended
+phase space nor as a map of ``(q, p)``. The exchange follows the symmetric leapfrog on one side
+only, so the step is not symmetric and its triple jump does not have order four.
 For a Hamiltonian that is a finite sum of ridge functions, [`RidgeSplitting`](@ref) is explicit
 and symplectic in ``(q, p)`` without an extended phase space.
 
