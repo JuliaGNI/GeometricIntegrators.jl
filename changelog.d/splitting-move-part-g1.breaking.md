@@ -6,11 +6,13 @@
   `Yoshida8` and the `SplittingCoefficients*` tableaus stay in this package. GeometricIntegrators
   re-exports GeometricIntegratorsBase whole, so its breaking changes reach the users of this package.
   The export of `AbstractTableauSplitting`, a name without a definition, goes away.
-* **A `Splitting` merges adjacent stages of one piece.** With two pieces, `Strang` solves three flows
-  per step instead of four, `TripleJump` seven instead of twelve and `Yoshida8` 31 instead of 60. The
-  result changes by round-off where each piece is autonomous and its solution is exact. Where a piece
-  depends on time, or where the solutions of a problem are approximations, the merged splitting is
-  another map and gives other results, which can be more or less accurate.
+* **A `Splitting` that is built from a splitting method and a problem merges adjacent stages of one
+  piece.** So does a `Composition` whose methods are all the `ExactSolution`. `Splitting(f, c)` keeps
+  its stages as they are. With two pieces, `Strang` solves three flows per step instead of four,
+  `TripleJump` seven instead of twelve and `Yoshida8` 31 instead of 60. The result changes by
+  round-off where each piece is autonomous and its solution is exact. Where a piece depends on time,
+  or where the solutions of a problem are approximations, the merged splitting is another map and
+  gives other results, which can be more or less accurate.
 * **`coefficients(splitting, r, T)` replaces `coefficients(splitting, T)` for the higher-order
   splittings, and extends `GeometricBase.coefficients`.** It returns the stages `(f, c)` for `r`
   pieces, with no zero weight. The `SplittingCoefficients*` object of a method is

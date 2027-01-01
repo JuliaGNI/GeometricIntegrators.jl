@@ -4,8 +4,8 @@ using Test
 
 include("../helpers/verification_utilities.jl")
 
-# Splitting/composition methods are tested on the harmonic oscillator SODE; the
-# reference is the analytic solution of the corresponding ODE.
+# The splitting methods are tested on the harmonic oscillator SODE; the reference
+# is the analytic solution of the corresponding ODE.
 const T = 1.0
 build(Δt) = sodeproblem(; timespan = (0.0, T), timestep = Δt)
 function sref(prob)
