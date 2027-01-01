@@ -22,9 +22,6 @@ Reexport = "189a3867-3050-52da-a836-e630ba90ab69"
 RungeKutta = "fb486d5c-30a0-4a8a-8415-a8b4ace5a6f7"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
-[sources]
-GeometricIntegratorsBase = {url = "https://github.com/JuliaGNI/GeometricIntegratorsBase.jl", rev = "splitting-move/v0.9.0"}
-
 [compat]
 CompactBasisFunctions = "0.4.2"
 ForwardDiff = "1.4"
