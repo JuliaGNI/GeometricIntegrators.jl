@@ -42,3 +42,26 @@ emq(sol, ref) = relative_maximum_error(sol.q, ref.q)
             errormetric = emq, expected = 8, label = "Yoshida8")
     end
 end
+
+# The pendulum has one vector field, so that each weight of a splitting method is one step of the
+# symmetric method of order 2.
+function pendulum(Δt)
+    ODEProblem((v, t, q, params) -> (v[1] = q[2]; v[2] = -sin(q[1])),
+        (0.0, 1.0), Δt, [1.0, 0.3])
+end
+emend(sol, ref) = maximum(abs, sol.q[end] - ref.q[end])
+
+@testset "Composition on a problem with one vector field" begin
+    pref = integrate(pendulum(1 / 512), Gauss(4))
+    for (m, dts) in (
+        (TripleJump(), (1 / 8, 1 / 16)),
+        (SuzukiFractal(), (1 / 8, 1 / 16)),
+        (McLachlan4(), (1 / 8, 1 / 16)),
+        (Yoshida6(), (1 / 8, 1 / 16)),
+        (Yoshida8(), (1 / 4, 1 / 8))
+    )
+        test_convergence_order(pendulum, Composition(ImplicitMidpoint(), m), dts;
+            reference = Returns(pref), errormetric = emend, expected = order(m), atol = 0.3,
+            plateau = 1e-14, minpoints = 2, label = "ImplicitMidpoint with $(nameof(typeof(m)))")
+    end
+end

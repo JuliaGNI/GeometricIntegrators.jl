@@ -1,106 +1,3 @@
-
-abstract type AbstractSplittingMethod <: SODEMethod end
-
-function coefficients(::T) where {T <: AbstractSplittingMethod}
-    error("Splitting method $T does not have a coefficients() method.")
-end
-function coefficients(problem::SODEProblem, splitting::AbstractSplittingMethod)
-    coefficients(problem, coefficients(splitting))
-end
-
-isexplicit(::Union{AbstractSplittingMethod, Type{<:AbstractSplittingMethod}}) = true
-isimplicit(::Union{AbstractSplittingMethod, Type{<:AbstractSplittingMethod}}) = false
-
-@doc raw"""
-Lie-Trotter Splitting A
-
-For a vector field $\dot{x} = f_1 (t,x) +  f_2 (t,x)$, the splitting reads
-```math
-\Phi_{\Delta t} = \varphi^{2}_{\Delta t} \circ \varphi^{1}_{\Delta t}
-```
-
-Reference:
-
-    H. F. Trotter.
-    On the product of semi-groups of operators.
-    Proceedings of the American Mathematical Society, Volume 10, Pages 545-551, 1959.
-    doi: 10.1090/S0002-9939-1959-0108732-6.
-
-"""
-struct LieA <: AbstractSplittingMethod end
-
-GeometricBase.order(::Union{LieA, Type{LieA}}) = 1
-
-function coefficients(::LieA, ::Type{T} = Float64) where {T}
-    a = Array{T}([1])
-    b = Array{T}([0])
-    SplittingCoefficientsNonSymmetric(:LieTrotterSplittingA, 1, a, b)
-end
-
-@doc raw"""
-Lie-Trotter Splitting B
-
-For a vector field $\dot{x} = f_1 (t,x) +  f_2 (t,x)$, the splitting reads
-```math
-\Phi_{\Delta t} = \varphi^{1}_{\Delta t} \circ \varphi^{2}_{\Delta t}
-```
-
-Reference:
-
-    H. F. Trotter.
-    On the product of semi-groups of operators.
-    Proceedings of the American Mathematical Society, Volume 10, Pages 545-551, 1959.
-    doi: 10.1090/S0002-9939-1959-0108732-6.
-
-"""
-struct LieB <: AbstractSplittingMethod end
-
-GeometricBase.order(::Union{LieB, Type{LieB}}) = 1
-
-function coefficients(::LieB, ::Type{T} = Float64) where {T}
-    a = Array{T}([0])
-    b = Array{T}([1])
-    SplittingCoefficientsNonSymmetric(:LieTrotterSplittingB, 1, a, b)
-end
-
-@doc raw"""
-Strang Splitting
-
-For a vector field $\dot{x} = f_1 (t,x) + f_2 (t,x)$, the splitting reads
-```math
-\Phi_{\Delta t} = \varphi^{1}_{\Delta t / 2} \circ \varphi^{2}_{\Delta t / 2} \circ \varphi^{2}_{\Delta t / 2} \circ \varphi^{1}_{\Delta t / 2}
-```
-
-For vector fields with two components, this is not the most efficient implementation.
-For such cases [`StrangA`](@ref) or [`StrangB`](@ref) should be used instead.
-
-
-References:
-
-    Gilbert Strang.
-    On the construction and comparison of difference schemes.
-    SIAM Journal on Numerical Analysis, Volume 5, Pages 506-517, 1968.
-    doi: 10.1137/0705041.
-
-    Gurij Ivanovich Marchuk.
-    Some applications of splitting-up methods to the solution of mathematical physics problems.
-    Aplikace Matematiky, Volume 13, Pages 103-132, 1968.
-    doi: 10.21136/AM.1968.103142.
-
-"""
-struct Strang <: AbstractSplittingMethod end
-
-"Alias for [`Strang`](@ref)"
-struct Marchuk <: AbstractSplittingMethod end
-
-GeometricBase.order(::Union{Strang, Type{Strang}, Marchuk, Type{Marchuk}}) = 2
-
-function coefficients(::Union{Strang, Marchuk}, ::Type{T} = Float64) where {T}
-    a = Array{T}([1//2])
-    b = Array{T}([1//2])
-    SplittingCoefficientsNonSymmetric(:StrangSplitting, 2, a, b)
-end
-
 @doc raw"""
 Strang Splitting A for a vector field $\dot{x} = f_1 (t,x) + f_2 (t,x)$.
 
@@ -125,8 +22,9 @@ References:
 struct StrangA <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{StrangA, Type{StrangA}}) = 2
+issymmetric(::StrangA) = true
 
-function coefficients(::StrangA, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::StrangA, ::Type{T} = Float64) where {T}
     a = Array{T}([1//2, 1//2])
     b = Array{T}([1//1, 0//1])
     SplittingCoefficientsGeneral(:StrangSplittingA, 2, a, b)
@@ -156,8 +54,9 @@ References:
 struct StrangB <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{StrangB, Type{StrangB}}) = 2
+issymmetric(::StrangB) = true
 
-function coefficients(::StrangB, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::StrangB, ::Type{T} = Float64) where {T}
     a = Array{T}([0//1, 1//1])
     b = Array{T}([1//2, 1//2])
     SplittingCoefficientsGeneral(:StrangSplittingB, 2, a, b)
@@ -184,10 +83,12 @@ Reference:
 struct McLachlan2 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{McLachlan2, Type{McLachlan2}}) = 2
+issymmetric(::McLachlan2) = true
 
-function coefficients(::McLachlan2, ::Type{T} = Float64; α = 0.1932) where {T}
-    a = Array{T}([α, 0.5 - α])
-    b = Array{T}([0.5 - α, α])
+function GeometricBase.tableau(::McLachlan2, ::Type{T} = Float64; α = 0.1932) where {T}
+    β = one(T) / 2 - T(α)
+    a = Array{T}([α, β])
+    b = Array{T}([β, α])
     SplittingCoefficientsNonSymmetric(:McLachlanSplitting, 2, a, b)
 end
 
@@ -221,8 +122,9 @@ Reference:
 struct McLachlan4 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{McLachlan4, Type{McLachlan4}}) = 4
+issymmetric(::McLachlan4) = true
 
-function coefficients(::McLachlan4, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::McLachlan4, ::Type{T} = Float64) where {T}
     a = Array{T}(@big [(146 + 5*√19) / 540,
         (-2 + 10*√19) / 135,
         1 / 5,
@@ -270,8 +172,9 @@ References:
 struct TripleJump <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{TripleJump, Type{TripleJump}}) = 4
+issymmetric(::TripleJump) = true
 
-function coefficients(::TripleJump, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::TripleJump, ::Type{T} = Float64) where {T}
     fac = @big 2^(1/3)
     den = @big 1/(2-fac)
     a = Array{T}([den, -fac*den])
@@ -302,8 +205,9 @@ Reference:
 struct SuzukiFractal <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{SuzukiFractal, Type{SuzukiFractal}}) = 4
+issymmetric(::SuzukiFractal) = true
 
-function coefficients(::SuzukiFractal, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::SuzukiFractal, ::Type{T} = Float64) where {T}
     fac = @big 4^(1/3)
     den = @big 1/(4-fac)
     a = Array{T}([den, den, -fac*den])
@@ -337,8 +241,9 @@ References:
 struct Yoshida6 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{Yoshida6, Type{Yoshida6}}) = 6
+issymmetric(::Yoshida6) = true
 
-function coefficients(::Yoshida6, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::Yoshida6, ::Type{T} = Float64) where {T}
     w = parse.(T,
         ("0.78451361047755726381949763",
             "0.23557321335935813368479318",
@@ -377,8 +282,9 @@ References:
 struct Yoshida8 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{Yoshida8, Type{Yoshida8}}) = 8
+issymmetric(::Yoshida8) = true
 
-function coefficients(::Yoshida8, ::Type{T} = Float64) where {T}
+function GeometricBase.tableau(::Yoshida8, ::Type{T} = Float64) where {T}
     w = parse.(T,
         ("0.74167036435061295345", "-0.40910082580003159400",
             "0.19075471029623837995", "-0.57386247111608226464",
@@ -386,4 +292,27 @@ function coefficients(::Yoshida8, ::Type{T} = Float64) where {T}
             "0.31529309239676659663"))
     a = T[w..., 1 - 2 * sum(w)]
     SplittingCoefficientsSS(:Yoshida8Splitting, 8, a)
+end
+
+# The splitting methods that are defined by a tableau.
+const TableauSplittingMethod = Union{StrangA, StrangB, McLachlan2, McLachlan4,
+    TripleJump, SuzukiFractal, Yoshida6, Yoshida8}
+
+"""
+    coefficients(splitting, r::Int, ::Type{T} = Float64)
+
+The stages `(f, c)` of `splitting` for a vector field of `r` pieces, with the piece indices
+`f::Vector{Int}` and the weights `c::Vector{T}`, none of them zero. The `splitting` is one of
+[`StrangA`](@ref), [`StrangB`](@ref), [`McLachlan2`](@ref), [`McLachlan4`](@ref),
+[`TripleJump`](@ref), [`SuzukiFractal`](@ref), [`Yoshida6`](@ref) and [`Yoshida8`](@ref). Its
+stages are those of its tableau `tableau(splitting, T)`, which holds the weights in `T`. This
+function is `GeometricBase.coefficients`.
+
+An `r` less than 1 and a `T` that is no concrete floating-point type raise an `ArgumentError`, and
+so does an `r` other than 2 for [`StrangA`](@ref) and [`StrangB`](@ref).
+"""
+function coefficients(
+        splitting::TableauSplittingMethod, r::Int, ::Type{T} = Float64) where {T}
+    GeometricIntegratorsBase.check_coefficient_arguments(r, T)
+    return coefficients(r, tableau(splitting, T))
 end
