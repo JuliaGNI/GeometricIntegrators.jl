@@ -3,10 +3,10 @@ using GeometricEquations: DAEProblem, ODEProblem, SODEProblem
 using Logging
 using Test
 
-import GeometricIntegrators.Integrators: cache, merge_status, subints, subint
+import GeometricIntegrators.Integrators: cache, merge_status, subint
 import GeometricIntegratorsBase: current, history, integrate_step!, parameters,
                                  solutionstep,
-                                 solver, withoutsolver
+                                 solver, subints, withoutsolver
 import GeometricProblems: HarmonicOscillator
 import GeometricSolutions: ReturnCode
 import GeometricSolvers
@@ -236,14 +236,17 @@ end
 end
 
 @testset "$(rpad("Composition",80))" begin
-    # `record` is refused for a composition, which has no `solver`, so its steps are read
-    # through `stats`
+    # the status of a step merges those of its sub-steps, each of which solves a linear system in
+    # one iteration
     sode = HO.sodeproblem()
     int = GeometricIntegrator(sode, Composition((Gauss(1), Gauss(1)), Strang()))
-    sol = integrate(int)
+    r = record(Float64)
+    sol = integrate(int; record = r)
     @test sol.retcode == ReturnCode.Success
     @test sol.stats.nnonlinconvfail == 0
     @test sol.stats.nnonliniter == 10 * length(subints(int))
+    @test all(s -> s.code == GS.SUCCESS && s.iterations == length(subints(int)), r)
+    @test sum(s -> Int(s.iterations), r) == sol.stats.nnonliniter
 
     sol = integrate(sode, Composition(Strang()))
     @test sol.retcode == ReturnCode.Success

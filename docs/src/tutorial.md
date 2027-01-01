@@ -405,10 +405,10 @@ All of these tableaus are generated on the fly and take the number of stages `s`
 
 | Function                        | Order | Method                       |
 |:--------------------------------|:------|:-----------------------------|
-| [`LieA`](@ref)                  | 1     | Lie-Trotter Splitting A      |
-| [`LieB`](@ref)                  | 1     | Lie-Trotter Splitting B      |
-| [`Strang`](@ref)                | 2     | Strang / Marchuk Splitting   |
-| [`Marchuk`](@ref)               | 2     | Strang / Marchuk Splitting   |
+| [`LieA`](@extref GeometricIntegratorsBase.LieA)       | 1     | Lie-Trotter Splitting A      |
+| [`LieB`](@extref GeometricIntegratorsBase.LieB)       | 1     | Lie-Trotter Splitting B      |
+| [`Strang`](@extref GeometricIntegratorsBase.Strang)   | 2     | Strang / Marchuk Splitting   |
+| [`Marchuk`](@extref GeometricIntegratorsBase.Marchuk) | 2     | Strang / Marchuk Splitting   |
 | [`StrangA`](@ref)               | 2     | Strang / Marchuk Splitting A |
 | [`StrangB`](@ref)               | 2     | Strang / Marchuk Splitting B |
 | [`McLachlan2`](@ref)            | 2     | McLachlan's 2nd order symmetric, minimum error composition method |

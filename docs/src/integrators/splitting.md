@@ -25,11 +25,13 @@ For reference see the excellent review paper by [McLachlanQuispel:2002](@cite) o
 
 ## Splitting Integrators
 
-In GeometricIntegrators, basic splitting methods are implemented in [`Splitting`](@ref),
-which has two constructors:
+Basic splitting methods are implemented in
+[`Splitting`](@extref GeometricIntegratorsBase.Splitting),
+which has three constructors, of which the last two are the same:
 ```julia
-Splitting(f::Vector{Int}, c::Vector)
+Splitting(f::AbstractVector{<:Integer}, c::AbstractVector)
 Splitting(method::AbstractSplittingMethod, problem::SODEProblem)
+Splitting(problem::SODEProblem, method::AbstractSplittingMethod)
 ```
 The vectors `f` and `c` define the actual splitting method: `f` is a vector
 of indices of the flows in the split equation (that is the exact solution which
@@ -39,15 +41,23 @@ for each splitting step, i.e., the resulting integrator has the form
 ```math
 \varphi_{\tau} = \phi_{c[s] \tau}^{v_{f[s]}} \circ \dotsc \circ \phi_{c[2] \tau}^{v_{f[2]}} \circ \phi_{c[1] \tau}^{v_{f[1]}} .
 ```
-In the second constructor, these vectors are constructed from the splitting method and
-the problem.
+The other two constructors take these vectors from the splitting method and
+the problem, and merge adjacent stages of one flow into one stage with the sum of
+their coefficients. For two vector fields, `Strang()` thus has three stages and not four.
+
+Merging changes the result only by round-off where each $v_i$ is autonomous and solved exactly.
+Each stage solves its flow from the time $t$ of the start of the step to $t + c[i] \tau$.
+So where a $v_i$ depends on time, a splitting has in general only order 1, and the merged
+and the unmerged stages give different results.
 
 ## Composition Integrators
 
-Fully flexible composition methods are implemented in [`Composition`](@ref),
+Fully flexible composition methods are implemented in
+[`Composition`](@extref GeometricIntegratorsBase.Composition),
 which can use any ODE integrator implemented in GeometricIntegrators to solve the
-steps of the splitting. For each step, a different integrator can be chosen as
-well as the exact solution using [`ExactSolution`](@ref), which is a simple
+steps of the splitting. For each vector field, a different integrator can be chosen as
+well as the exact solution using
+[`ExactSolution`](@extref GeometricIntegratorsBase.ExactSolution), which is a simple
 wrapper around the exact flow of a splitting step, implementing the general
 integrator interface.
 
@@ -55,13 +65,22 @@ integrator interface.
 ```julia
 Composition(methods, splitting)
 ```
-The first argument is tuple of methods that are used to solve each substep,
-and the second argument is a splitting method.
-A second convenience constructor uses the [`ExactSolution`](@ref) for all steps:
+The first argument is one method that solves all substeps, or a tuple with one method per
+vector field, and the second argument is a splitting method.
+A second convenience constructor uses the
+[`ExactSolution`](@extref GeometricIntegratorsBase.ExactSolution) for all steps:
 ```julia
 Composition(splitting) = Composition(ExactSolution(), splitting)
 ```
-This constructs a composition method that is equivalent to a plain [`Splitting`](@ref).
+This constructs a composition method that is equivalent to a plain
+[`Splitting`](@extref GeometricIntegratorsBase.Splitting).
+Adjacent stages of one vector field are merged only where all methods are the exact solution,
+because two steps of an approximate method are not one step of the sum of their lengths.
+
+On a problem with one vector field, such as an `ODEProblem`, a composition takes one method,
+which integrates the whole equation, and the coefficients of the splitting for one piece.
+For example, `Composition(ImplicitMidpoint(), TripleJump())` takes three steps of the implicit
+midpoint rule per time step, and has order 4.
 
 
 ## Splitting of Hamiltonian Systems
@@ -275,7 +294,14 @@ Nevertheless, if extremely high accuracy is indispensable, think for example of 
 
 ## Splitting Coefficients
 
+The function `GeometricBase.coefficients(splitting, r, T)` returns the stages of a splitting method
+for `r` vector fields: the indices `f` of the flows and the coefficients `c` in the number type
+`T`, none of them zero. An integrator uses the number type of its problem.
+
 Actually splitting methods are usually prescribed in one of the following forms.
+For `StrangA`, `StrangB`, `McLachlan2`, `McLachlan4`, `TripleJump`, `SuzukiFractal`, `Yoshida6` and
+`Yoshida8`, `GeometricBase.tableau(splitting, T)` returns this form, from which the stages are
+computed.
 
 
 ### [`SplittingCoefficientsGeneral`](@ref)
@@ -331,17 +357,18 @@ and composed as
 ```math
 \varphi_{\tau}^{SS} = \varphi_{a_1 \tau}^{S} \circ \varphi_{a_2 \tau}^{S} \circ \dotsc \circ \varphi_{a_s \tau}^{S} \circ \dotsc \circ \varphi_{a_2 \tau}^{S} \circ \varphi_{a_1 \tau}^{S} ,
 ```
-to obtain an integrator.
+to obtain an integrator. For one vector field, $\varphi_{\tau}^{S}$ is one stage of length $\tau$,
+and not two halves.
 
 
 ### Implemented Splitting Methods
 
 | Function                        | Order | Method                       |
 |:--------------------------------|:------|:-----------------------------|
-| [`LieA`](@ref)                  | 1     | Lie-Trotter Splitting A      |
-| [`LieB`](@ref)                  | 1     | Lie-Trotter Splitting B      |
-| [`Strang`](@ref)                | 2     | Strang / Marchuk Splitting   |
-| [`Marchuk`](@ref)               | 2     | Strang / Marchuk Splitting   |
+| [`LieA`](@extref GeometricIntegratorsBase.LieA)       | 1     | Lie-Trotter Splitting A      |
+| [`LieB`](@extref GeometricIntegratorsBase.LieB)       | 1     | Lie-Trotter Splitting B      |
+| [`Strang`](@extref GeometricIntegratorsBase.Strang)   | 2     | Strang / Marchuk Splitting   |
+| [`Marchuk`](@extref GeometricIntegratorsBase.Marchuk) | 2     | Strang / Marchuk Splitting   |
 | [`StrangA`](@ref)               | 2     | Strang / Marchuk Splitting A |
 | [`StrangB`](@ref)               | 2     | Strang / Marchuk Splitting B |
 | [`McLachlan2`](@ref)            | 2     | McLachlan's 2nd order symmetric, minimum error composition method |

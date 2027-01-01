@@ -60,6 +60,7 @@ const NON_PUBLIC_QUALIFIED = (
     :pickchunksize,
     :value,
     # GeometricIntegratorsBase
+    :check_coefficient_arguments,
     :isfatal,
     :solver_options,
     :step_solution,

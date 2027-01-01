@@ -7,8 +7,10 @@ abstract type SplittingCoefficients end
     s::Int
 end
 
-function coefficients(problem::SODEProblem, splitting::SplittingCoefficients)
-    coefficients(nsteps(equation(problem)), splitting)
+# The stages `(f, c)` whose weights are not zero.
+function _nonzero_stages(f, c)
+    y = .!iszero.(c)
+    return f[y], c[y]
 end
 
 function _splitting_coefficients(r::Int, a::AbstractVector{T}, b::AbstractVector{T}) where {T}
@@ -29,7 +31,7 @@ function _splitting_coefficients(r::Int, a::AbstractVector{T}, b::AbstractVector
         end
     end
 
-    return f, c
+    return _nonzero_stages(f, c)
 end
 
 @doc raw"""
@@ -57,7 +59,8 @@ function SplittingCoefficientsGeneral(name, o, a::Vector{T}, b::Vector{T}) where
 end
 
 function coefficients(nequs::Int, method::SplittingCoefficientsGeneral{T}) where {T}
-    @assert nequs == 2
+    nequs == 2 || throw(ArgumentError(
+        "the tableau $(method.name) is for a problem with 2 pieces, got $(nequs)"))
     @assert length(method.a) == length(method.b)
 
     s = length(method.a)
@@ -71,10 +74,7 @@ function coefficients(nequs::Int, method::SplittingCoefficientsGeneral{T}) where
         c[2 * (i - 1) + 2] = method.b[i]
     end
 
-    # select all entries with non-vanishing coefficients
-    y = c .!= 0
-
-    return f[y], c[y]
+    return _nonzero_stages(f, c)
 end
 
 @doc raw"""
@@ -201,6 +201,8 @@ Integrator:
 ```math
 \varphi_{\tau}^{SS} = \varphi_{a_1 \tau}^{A} \circ \varphi_{a_2 \tau}^{A} \circ \dotsc \circ \varphi_{a_s \tau}^{A} \circ \dotsc \circ \varphi_{a_2 \tau}^{A} \circ \varphi_{a_1 \tau}^{A}
 ```
+
+For one vector field, ``\varphi_{\tau}^{A}`` is one stage of length ``\tau``, and not two halves.
 """
 struct SplittingCoefficientsSS{T} <: SplittingCoefficients
     @CoefficientsHeader
@@ -219,8 +221,13 @@ end
 
 function coefficients(nequs::Int, method::SplittingCoefficientsSS{T}) where {T}
     r = nequs
-    a = vcat(method.a, method.a[(end - 1):-1:1]) ./ 2
-    s = length(a)
+    weights = vcat(method.a, method.a[(end - 1):-1:1])
+    s = length(weights)
+
+    # one piece needs no symmetric sweep, so that each weight is one stage
+    r == 1 && return _nonzero_stages(ones(Int, s), weights)
+
+    a = weights ./ 2
 
     f = zeros(Int, 2r*s)
     c = zeros(T, 2r*s)
@@ -234,5 +241,5 @@ function coefficients(nequs::Int, method::SplittingCoefficientsSS{T}) where {T}
         end
     end
 
-    f, c
+    return _nonzero_stages(f, c)
 end

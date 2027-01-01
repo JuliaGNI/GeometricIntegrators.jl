@@ -22,7 +22,7 @@ import CompactBasisFunctions: Basis
 import CompactBasisFunctions: Legendre
 import CompactBasisFunctions: nbasis
 
-import GeometricBase: description, reference, tableau, order
+import GeometricBase: coefficients, description, reference, tableau, order
 import GeometricBase: basis, nnodes
 import GeometricBase: equations, initialguess, nconstraints, parameters, timestep
 import GeometricBase: integrate, integrate!, reset!, solutionstep!, update!
@@ -52,6 +52,7 @@ import GeometricIntegratorsBase: isdaemethod, ispdaemethod, ishdaemethod, isidae
 import GeometricIntegratorsBase: ispoissonmethod, ismetriplecticmethod
 import GeometricIntegratorsBase: default_solver, default_iguess,
                                  solversize, discrete_gradient!
+import GeometricIntegratorsBase: merge_status
 
 import ForwardDiff
 import GeometricSolvers
@@ -83,7 +84,6 @@ export RKMethod, ERKMethod, IRKMethod, DIRKMethod
 export PRKMethod, EPRKMethod, IPRKMethod, VPRKMethod, DVIMethod
 export AVFMethod
 export DGMethod
-export AbstractSplittingMethod
 export GonzalezGradient, MeanValueGradient, AVFGradient, ItohAbeGradient,
        DiscreteGradientCache
 
@@ -139,7 +139,6 @@ include("integrators/rk/tableaus.jl")
 include("integrators/rk/integrators_erk.jl")
 include("integrators/rk/integrators_irk.jl")
 include("integrators/rk/integrators_irk_implicit.jl")
-include("integrators/merge_status.jl")
 include("integrators/rk/integrators_dirk.jl")
 # include("integrators/rk/integrators_midpoint_implicit.jl")
 # include("integrators/rk/integrators_srk_implicit.jl")
@@ -153,21 +152,13 @@ include("integrators/rk/integrators_pglrk.jl")
 
 include("integrators/rk/methods.jl")
 
-export ExactSolution,
-       AbstractTableauSplitting,
-       Composition,
-       Splitting,
-       SplittingCoefficientsGeneral,
+export SplittingCoefficientsGeneral,
        SplittingCoefficientsNonSymmetric,
        SplittingCoefficientsGS,
        SplittingCoefficientsSS
 
-include("integrators/splitting/exact_solution.jl")
 include("integrators/splitting/splitting_coefficients.jl")
 include("integrators/splitting/splitting_methods.jl")
-include("integrators/splitting/splitting_integrator.jl")
-include("integrators/splitting/composition_methods.jl")
-include("integrators/splitting/composition_integrator.jl")
 
 include("integrators/vi/vi_methods.jl")
 include("integrators/vi/deleqs.jl")
