@@ -22,7 +22,6 @@ References:
 struct StrangA <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{StrangA, Type{StrangA}}) = 2
-issymmetric(::StrangA) = true
 
 function GeometricBase.tableau(::StrangA, ::Type{T} = Float64) where {T}
     a = Array{T}([1//2, 1//2])
@@ -54,7 +53,6 @@ References:
 struct StrangB <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{StrangB, Type{StrangB}}) = 2
-issymmetric(::StrangB) = true
 
 function GeometricBase.tableau(::StrangB, ::Type{T} = Float64) where {T}
     a = Array{T}([0//1, 1//1])
@@ -83,12 +81,12 @@ Reference:
 struct McLachlan2 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{McLachlan2, Type{McLachlan2}}) = 2
-issymmetric(::McLachlan2) = true
 
-function GeometricBase.tableau(::McLachlan2, ::Type{T} = Float64; α = 0.1932) where {T}
-    β = one(T) / 2 - T(α)
-    a = Array{T}([α, β])
-    b = Array{T}([β, α])
+function GeometricBase.tableau(::McLachlan2, ::Type{T} = Float64; α = 483 // 2500) where {T}
+    αT = T(α)
+    β = one(T) / 2 - αT
+    a = T[αT, β]
+    b = T[β, αT]
     SplittingCoefficientsNonSymmetric(:McLachlanSplitting, 2, a, b)
 end
 
@@ -122,7 +120,6 @@ Reference:
 struct McLachlan4 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{McLachlan4, Type{McLachlan4}}) = 4
-issymmetric(::McLachlan4) = true
 
 function GeometricBase.tableau(::McLachlan4, ::Type{T} = Float64) where {T}
     a = Array{T}(@big [(146 + 5*√19) / 540,
@@ -172,7 +169,6 @@ References:
 struct TripleJump <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{TripleJump, Type{TripleJump}}) = 4
-issymmetric(::TripleJump) = true
 
 function GeometricBase.tableau(::TripleJump, ::Type{T} = Float64) where {T}
     fac = @big 2^(1/3)
@@ -205,7 +201,6 @@ Reference:
 struct SuzukiFractal <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{SuzukiFractal, Type{SuzukiFractal}}) = 4
-issymmetric(::SuzukiFractal) = true
 
 function GeometricBase.tableau(::SuzukiFractal, ::Type{T} = Float64) where {T}
     fac = @big 4^(1/3)
@@ -241,7 +236,6 @@ References:
 struct Yoshida6 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{Yoshida6, Type{Yoshida6}}) = 6
-issymmetric(::Yoshida6) = true
 
 function GeometricBase.tableau(::Yoshida6, ::Type{T} = Float64) where {T}
     w = parse.(T,
@@ -282,7 +276,6 @@ References:
 struct Yoshida8 <: AbstractSplittingMethod end
 
 GeometricBase.order(::Union{Yoshida8, Type{Yoshida8}}) = 8
-issymmetric(::Yoshida8) = true
 
 function GeometricBase.tableau(::Yoshida8, ::Type{T} = Float64) where {T}
     w = parse.(T,
@@ -297,6 +290,8 @@ end
 # The splitting methods that are defined by a tableau.
 const TableauSplittingMethod = Union{StrangA, StrangB, McLachlan2, McLachlan4,
     TripleJump, SuzukiFractal, Yoshida6, Yoshida8}
+
+issymmetric(::TableauSplittingMethod) = true
 
 """
     coefficients(splitting, r::Int, ::Type{T} = Float64)

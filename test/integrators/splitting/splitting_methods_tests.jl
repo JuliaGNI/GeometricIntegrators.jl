@@ -154,6 +154,8 @@ end
             @test abs(sum(c .^ 3)) < tolerance
         end
         @test abs(sum(coefficients(McLachlan2(), 1, BigFloat)[2]) - 1) < 1e-70
+        @test isapprox(tableau(McLachlan2(), BigFloat).a[1], parse(BigFloat, "0.1932");
+            rtol = 8 * eps(BigFloat))
     end
 end
 
